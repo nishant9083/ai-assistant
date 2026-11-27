@@ -55,6 +55,8 @@ export interface ChatOptions {
   maxTokens?: number;
   /** request reasoning output from thinking models */
   think?: boolean;
+  /** constrain output to JSON */
+  format?: 'json';
 }
 
 export interface ChatRequest {

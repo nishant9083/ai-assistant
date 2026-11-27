@@ -1,5 +1,6 @@
 import { memo, useState } from 'react';
 import type { Message, Part, ToolResultPart } from '../../../src/core/protocol/messages';
+import type { ApprovalRequest } from '../../../src/core/protocol/permissions';
 import type { ToolRun } from '../state';
 import { Markdown } from './Markdown';
 import { ToolCard } from './ToolCard';
@@ -7,6 +8,8 @@ import { ToolCard } from './ToolCard';
 export interface ToolContext {
   results: Map<string, ToolResultPart>;
   runs: Record<string, ToolRun>;
+  /** pending approvals by call id */
+  approvals: Map<string, ApprovalRequest>;
   /** a turn is running (unresolved calls may still execute) */
   active: boolean;
 }
@@ -54,6 +57,7 @@ function PartView({
           call={part}
           result={tools.results.get(part.id)}
           run={tools.runs[part.id]}
+          approval={tools.approvals.get(part.id)}
           interrupted={!tools.active}
         />
       );

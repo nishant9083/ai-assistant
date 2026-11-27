@@ -1,5 +1,5 @@
 import * as vscode from 'vscode';
-import { ChatController } from './host/vscode/chatController';
+import { ChatController, PROPOSED_SCHEME } from './host/vscode/chatController';
 import { CHAT_VIEW_ID, ChatViewProvider } from './host/vscode/chatViewProvider';
 import { buildCodeActionPrompt, CodeActionKind, CodePilotCodeActions } from './host/vscode/codeActions';
 import { migrateLegacySettings, VsCodeConfigSource } from './host/vscode/config';
@@ -32,6 +32,9 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
       { pattern: '**' },
       new InlineCompletionProvider(controller, config)
     ),
+    vscode.workspace.registerTextDocumentContentProvider(PROPOSED_SCHEME, {
+      provideTextDocumentContent: uri => controller?.proposed.get(uri.path) ?? '',
+    }),
     vscode.languages.registerCodeActionsProvider({ pattern: '**' }, new CodePilotCodeActions(), {
       providedCodeActionKinds: CodePilotCodeActions.kinds,
     })

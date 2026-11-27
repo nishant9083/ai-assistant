@@ -7,6 +7,8 @@ import type { Host } from '../../core/host';
 import { Message, newId } from '../../core/protocol/messages';
 import type { ChatChunk, ChatRequest, LLMProvider, ModelCapabilities } from '../../core/providers/types';
 import { ToolRegistry } from '../../core/tools/registry';
+import { ApprovalBroker } from '../../core/permissions/approvalBroker';
+import { PermissionService } from '../../core/permissions/permissionService';
 import type { Tool } from '../../core/tools/types';
 
 const caps = (tools: boolean): ModelCapabilities => ({
@@ -58,11 +60,11 @@ const echoTool: Tool<{ value: string }> = {
   },
 };
 
-function call(name: string, args: Record<string, unknown>): ChatChunk {
+export function call(name: string, args: Record<string, unknown>): ChatChunk {
   return { type: 'tool_call', call: { type: 'tool_call', id: newId('call'), name, args } };
 }
 
-function setup(script: ChatChunk[][], opts: { tools?: boolean; config?: Partial<CoreConfig['agent']> } = {}) {
+export function setup(script: ChatChunk[][], opts: { tools?: boolean; config?: Partial<CoreConfig['agent']> } = {}) {
   const provider = new FakeProvider(script, caps(opts.tools ?? true));
   const cfg: CoreConfig = { ...DEFAULT_CONFIG, agent: { ...DEFAULT_CONFIG.agent, ...opts.config } };
   const capabilities = new CapabilityService(() => provider, () => cfg);
@@ -76,15 +78,17 @@ function setup(script: ChatChunk[][], opts: { tools?: boolean; config?: Partial<
   };
   const tools = new ToolRegistry();
   tools.register(echoTool as Tool<never>);
-  const agent = new Agent({ provider: () => provider, capabilities, config: () => cfg, host, tools });
-  return { agent, provider };
+  const approvals = new ApprovalBroker();
+  const permissions = new PermissionService({ config: () => cfg, host });
+  const agent = new Agent({ provider: () => provider, capabilities, config: () => cfg, host, tools, permissions, approvals });
+  return { agent, provider, approvals, tools, cfg };
 }
 
-const user = (text: string): Message => ({ id: newId('m'), role: 'user', createdAt: Date.now(), parts: [{ type: 'text', text }] });
+export const user = (text: string): Message => ({ id: newId('m'), role: 'user', createdAt: Date.now(), parts: [{ type: 'text', text }] });
 
-async function run(agent: Agent, mode: 'ask' | 'plan' | 'agent' = 'agent', history = [user('go')]) {
+export async function run(agent: Agent, mode: 'ask' | 'plan' | 'agent' = 'agent', history = [user('go')]) {
   const events: AgentEvent[] = [];
-  for await (const ev of agent.runTurn(history, { model: 'm', mode, signal: new AbortController().signal })) {
+  for await (const ev of agent.runTurn(history, { model: 'm', mode, signal: new AbortController().signal, sessionId: 's1' })) {
     events.push(ev);
   }
   const messages = events.filter(e => e.type === 'message_end').map(e => (e as { message: Message }).message);

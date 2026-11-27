@@ -25,6 +25,18 @@ function read(): CoreConfig {
       maxSteps: c.get<number>('agent.maxSteps') ?? d.agent.maxSteps,
       compatToolCalling: c.get<boolean>('agent.compatToolCalling') ?? d.agent.compatToolCalling,
     },
+    permissions: {
+      mode: (['manual', 'auto', 'custom'] as const).find(m => m === c.get<string>('permissions.mode')) ?? d.permissions.mode,
+      allow: c.get<string[]>('permissions.allow') ?? [],
+      ask: c.get<string[]>('permissions.ask') ?? [],
+      deny: c.get<string[]>('permissions.deny') ?? [],
+      autoAllowReads: c.get<boolean>('permissions.autoAllowReads') ?? d.permissions.autoAllowReads,
+      modelClassifier: c.get<boolean>('permissions.modelClassifier') ?? d.permissions.modelClassifier,
+    },
+    commands: {
+      timeoutSeconds: c.get<number>('commands.timeoutSeconds') ?? d.commands.timeoutSeconds,
+      shell: c.get<string>('commands.shell') ?? '',
+    },
     context: { maxContextTokens: c.get<number>('context.maxContextTokens') ?? 0 },
     history: { maxSessions: c.get<number>('history.maxSessions') ?? d.history.maxSessions },
     inline: {

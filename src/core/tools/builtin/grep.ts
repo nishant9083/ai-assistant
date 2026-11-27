@@ -31,6 +31,8 @@ export const grepTool: Tool<GrepArgs> = {
   },
   risk: 'read',
   modes: ['ask', 'plan', 'agent'],
+  ruleKind: 'path',
+  ruleTarget: a => a.path || '.',
   summarize: a => `Search "${a.pattern}"${a.glob ? ` in ${a.glob}` : ''}${a.path ? ` under ${a.path}` : ''}`,
   async execute(a, ctx) {
     const abs = resolveInWorkspace(ctx.workspaceRoot, a.path);

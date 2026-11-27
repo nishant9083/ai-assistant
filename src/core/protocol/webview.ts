@@ -3,6 +3,7 @@
  */
 import type { AgentEvent } from '../agent/events';
 import type { ChatMode, ModelSummary, SessionMeta } from './models';
+import type { ApprovalDecision, ApprovalRequest, CheckpointInfo, PermissionMode } from './permissions';
 import type { Message } from './messages';
 
 export interface ConnectionState {
@@ -17,6 +18,7 @@ export interface SessionView {
   id: string;
   title: string;
   messages: Message[];
+  checkpoints?: CheckpointInfo[];
 }
 
 export interface WebviewState {
@@ -30,6 +32,9 @@ export interface WebviewState {
   mode: ChatMode;
   /** whether a workspace folder is open (tools need one) */
   hasWorkspace: boolean;
+  permissionMode: PermissionMode;
+  /** approvals waiting for the user in this session */
+  approvals: ApprovalRequest[];
   settings: { showThinking: boolean };
 }
 
@@ -50,6 +55,12 @@ export type FromWebview =
   | { type: 'rename_session'; id: string; title: string }
   | { type: 'select_model'; model: string }
   | { type: 'select_mode'; mode: ChatMode }
+  | { type: 'select_permission_mode'; mode: PermissionMode }
+  | { type: 'approval_response'; id: string; decision: ApprovalDecision }
+  | { type: 'undo_turn'; turnId: string }
+  | { type: 'open_diff'; path: string; proposed: string }
+  | { type: 'open_file'; path: string; line?: number }
+  | { type: 'open_terminal'; command: string; cwd?: string }
   | { type: 'refresh_models' }
   | { type: 'open_settings' }
   | { type: 'insert_code'; code: string }

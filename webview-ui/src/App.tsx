@@ -1,5 +1,6 @@
-import { useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from 'react';
+import { Fragment, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from 'react';
 import type { Message, ToolCallPart, ToolResultPart } from '../../src/core/protocol/messages';
+import type { ApprovalRequest, CheckpointInfo } from '../../src/core/protocol/permissions';
 import { Composer } from './components/Composer';
 import { HistoryPanel } from './components/HistoryPanel';
 import { MessageView, ToolContext } from './components/MessageView';
@@ -90,6 +91,24 @@ function Notices({ state }: { state: UiState }) {
   );
 }
 
+function CheckpointBar({ cp, busy }: { cp: CheckpointInfo; busy: boolean }) {
+  const n = cp.files.length;
+  return (
+    <div className={`checkpoint ${cp.restored ? 'restored' : ''}`}>
+      <span className={`codicon codicon-${cp.restored ? 'discard' : 'files'}`} />
+      <span className="checkpoint-text" title={cp.files.join('\n')}>
+        {cp.restored ? 'Reverted' : 'Changed'} {n} file{n === 1 ? '' : 's'}: {cp.files.slice(0, 3).join(', ')}
+        {n > 3 ? ` +${n - 3} more` : ''}
+      </span>
+      {!cp.restored && (
+        <button className="link-btn" disabled={busy} onClick={() => post({ type: 'undo_turn', turnId: cp.turnId })} title="Restore these files to how they were before this turn">
+          <span className="codicon codicon-discard" /> Undo
+        </button>
+      )}
+    </div>
+  );
+}
+
 function latestTodos(messages: Message[], pending: Message | null): TodoItem[] | undefined {
   const all = pending ? [...messages, pending] : messages;
   for (let i = all.length - 1; i >= 0; i--) {
@@ -149,7 +168,7 @@ export function App() {
     if (el && stickToBottom.current) {
       el.scrollTop = el.scrollHeight;
     }
-  }, [state.session.messages, state.pending, state.toolRuns, state.notices]);
+  }, [state.session.messages, state.pending, state.toolRuns, state.notices, state.approvals]);
 
   useEffect(() => {
     stickToBottom.current = true;
@@ -169,8 +188,26 @@ export function App() {
         }
       }
     }
-    return { results, runs: state.toolRuns, active: state.busy };
-  }, [messages, state.toolRuns, state.busy]);
+    const approvals = new Map<string, ApprovalRequest>(state.approvals.map(a => [a.callId, a]));
+    return { results, runs: state.toolRuns, active: state.busy, approvals };
+  }, [messages, state.toolRuns, state.busy, state.approvals]);
+
+  /** checkpoint bars, shown after the last message of the turn that made the changes */
+  const checkpointsAt = useMemo(() => {
+    const map = new Map<number, CheckpointInfo[]>();
+    for (const cp of state.session.checkpoints ?? []) {
+      const start = messages.findIndex(m => m.id === cp.userMessageId);
+      if (start < 0) {
+        continue;
+      }
+      let end = start;
+      for (let i = start + 1; i < messages.length && messages[i].role !== 'user'; i++) {
+        end = i;
+      }
+      map.set(end, [...(map.get(end) ?? []), cp]);
+    }
+    return map;
+  }, [messages, state.session.checkpoints]);
 
   /** index of the last assistant message before each user message / end → shows the footer */
   const footerAt = useMemo(() => {
@@ -209,13 +246,10 @@ export function App() {
         ) : (
           <>
             {messages.map((m, i) => (
-              <MessageView
-                key={m.id}
-                message={m}
-                showThinking={state.settings.showThinking}
-                showFooter={footerAt.has(i)}
-                tools={tools}
-              />
+              <Fragment key={m.id}>
+                <MessageView message={m} showThinking={state.settings.showThinking} showFooter={footerAt.has(i)} tools={tools} />
+                {checkpointsAt.get(i)?.map(cp => <CheckpointBar key={cp.turnId} cp={cp} busy={state.busy} />)}
+              </Fragment>
             ))}
             {state.pending && (
               <MessageView message={state.pending} streaming showThinking={state.settings.showThinking} showFooter={false} tools={tools} />

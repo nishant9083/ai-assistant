@@ -37,6 +37,8 @@ export const readFileTool: Tool<ReadArgs> = {
   },
   risk: 'read',
   modes: ['ask', 'plan', 'agent'],
+  ruleKind: 'path',
+  ruleTarget: a => a.path,
   summarize: a =>
     `Read ${a.path}${a.start_line ? ` (lines ${a.start_line}-${a.end_line ?? 'end'})` : ''}`,
   async execute(a, ctx) {
@@ -57,7 +59,9 @@ export const readFileTool: Tool<ReadArgs> = {
     if (looksBinary(buf)) {
       throw new ToolError(`${a.path} looks like a binary file.`);
     }
-    const lines = buf.toString('utf8').split(/\r?\n/);
+    // prefer the editor's (possibly unsaved) content
+    const text = (await ctx.fs.read(abs)) ?? buf.toString('utf8');
+    const lines = text.split(/\r?\n/);
     const total = lines.length;
     const start = Math.max(1, a.start_line ?? 1);
     const end = Math.min(total, a.end_line ?? (a.start_line ? total : Math.min(total, DEFAULT_LINES)));
@@ -100,6 +104,8 @@ export const listDirTool: Tool<ListArgs> = {
   },
   risk: 'read',
   modes: ['ask', 'plan', 'agent'],
+  ruleKind: 'path',
+  ruleTarget: a => a.path || '.',
   summarize: a => `Listed ${a.path || '.'}`,
   async execute(a, ctx) {
     const abs = resolveInWorkspace(ctx.workspaceRoot, a.path);
@@ -150,6 +156,8 @@ export const globTool: Tool<GlobArgs> = {
   },
   risk: 'read',
   modes: ['ask', 'plan', 'agent'],
+  ruleKind: 'path',
+  ruleTarget: a => a.path || '.',
   summarize: a => `Find files ${a.pattern}${a.path ? ` in ${a.path}` : ''}`,
   async execute(a, ctx) {
     const abs = resolveInWorkspace(ctx.workspaceRoot, a.path);

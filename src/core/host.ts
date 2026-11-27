@@ -45,6 +45,13 @@ export interface Host {
   ripgrepPath?(): string | undefined;
   /** extra ignore globs from host settings (e.g. files.exclude) */
   extraIgnores?(): string[];
+  /** read a file, preferring unsaved editor content; undefined if it does not exist */
+  readText?(abs: string): Promise<string | undefined>;
+  /** write a file through the editor (keeps open documents and undo in sync) */
+  writeText?(abs: string, content: string): Promise<void>;
+  deleteFile?(abs: string): Promise<void>;
+  /** preferred shell executable for commands */
+  shell?(): string | undefined;
   /** directory for sessions, checkpoints, caches */
   storageDir(): string;
   workspaceRoot(): string | undefined;

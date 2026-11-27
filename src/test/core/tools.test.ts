@@ -10,10 +10,11 @@ import { todoTool } from '../../core/tools/builtin/misc';
 import { ToolContext, validateArgs } from '../../core/tools/types';
 import { parseCompatCalls, toCompatHistory } from '../../core/agent/compat';
 import type { Host } from '../../core/host';
+import { createWorkspaceFs } from '../../core/tools/workspaceFs';
 
 const silent = { info() {}, warn() {}, error() {} };
 
-function makeWorkspace(): string {
+export function makeWorkspace(): string {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'codepilot-test-'));
   const files: Record<string, string> = {
     'src/app.ts': 'export function hello() {\n  return "hi";\n}\n',
@@ -31,7 +32,7 @@ function makeWorkspace(): string {
   return root;
 }
 
-function ctxFor(root: string): ToolContext {
+export function ctxFor(root: string): ToolContext {
   const host: Host = {
     name: 'cli',
     log: silent,
@@ -40,7 +41,16 @@ function ctxFor(root: string): ToolContext {
     workspaceId: () => 'w',
     environment: async () => ({ os: 'test' }),
   };
-  return { workspaceRoot: root, signal: new AbortController().signal, host, maxResultChars: 20000 };
+  return {
+    workspaceRoot: root,
+    signal: new AbortController().signal,
+    host,
+    maxResultChars: 20000,
+    fs: createWorkspaceFs(host),
+    beforeWrite: async () => undefined,
+    emit: () => undefined,
+    commandTimeoutMs: 30000,
+  };
 }
 
 suite('core: ndjson', () => {

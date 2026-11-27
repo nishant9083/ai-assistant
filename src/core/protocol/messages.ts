@@ -29,6 +29,18 @@ export interface ToolCallPart {
   args: Record<string, unknown>;
 }
 
+export interface ToolResultMeta {
+  /** unified diff of a file change */
+  diff?: string;
+  path?: string;
+  added?: number;
+  removed?: number;
+  exitCode?: number | null;
+  timedOut?: boolean;
+  command?: string;
+  cwd?: string;
+}
+
 export interface ToolResultPart {
   type: 'tool_result';
   callId: string;
@@ -38,6 +50,9 @@ export interface ToolResultPart {
   /** one-line description of the call, e.g. "Read src/app.ts" */
   summary?: string;
   durationMs?: number;
+  meta?: ToolResultMeta;
+  /** how the call was approved */
+  approval?: { by: 'rule' | 'mode' | 'classifier' | 'user' | 'session'; detail?: string };
 }
 
 export type Part = TextPart | ThinkingPart | ImagePart | ToolCallPart | ToolResultPart;

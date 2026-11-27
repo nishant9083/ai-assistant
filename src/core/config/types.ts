@@ -1,4 +1,5 @@
 import type { ChatMode } from '../protocol/models';
+import type { PermissionMode } from '../protocol/permissions';
 import type { ModelCapabilities } from '../providers/types';
 
 /** Host-independent configuration. Hosts map their own settings onto this shape. */
@@ -28,6 +29,21 @@ export interface CoreConfig {
     /** experimental: prompt-based tool calling for models without native tool support */
     compatToolCalling: boolean;
   };
+  permissions: {
+    mode: PermissionMode;
+    allow: string[];
+    ask: string[];
+    deny: string[];
+    /** in Manual mode, run read-only workspace tools without asking */
+    autoAllowReads: boolean;
+    /** in Auto mode, ask a model about commands the static rules can't classify */
+    modelClassifier: boolean;
+  };
+  commands: {
+    timeoutSeconds: number;
+    /** shell executable; empty = editor / platform default */
+    shell: string;
+  };
   context: {
     /** 0 = automatic (based on model + hardware) */
     maxContextTokens: number;
@@ -46,6 +62,8 @@ export const DEFAULT_CONFIG: CoreConfig = {
   models: { chat: '', completion: '', utility: '', overrides: {} },
   chat: { temperature: 0.4, showThinking: true },
   agent: { defaultMode: 'agent', maxSteps: 0, compatToolCalling: false },
+  permissions: { mode: 'manual', allow: [], ask: [], deny: [], autoAllowReads: true, modelClassifier: true },
+  commands: { timeoutSeconds: 120, shell: '' },
   context: { maxContextTokens: 0 },
   history: { maxSessions: 100 },
   inline: { enabled: true, debounceMs: 350 },

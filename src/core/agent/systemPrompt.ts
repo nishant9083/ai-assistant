@@ -38,9 +38,12 @@ Investigate the codebase with the read-only tools, then produce a concise, concr
 the files to change, what to change in each, the order of steps, and risks or open questions.
 Record the steps with todo_write. Do NOT write the full implementation and do not claim to have changed anything.`,
   agent: `# Mode: Agent
-Work through the user's task step by step using the tools. For multi-step tasks, keep a task list with todo_write.
-In this version you can read and search the workspace but cannot edit files or run commands yourself:
-when changes are needed, present them as code blocks with the file path, and tell the user exactly what to run.`,
+Complete the user's task end to end using the tools. For multi-step tasks, keep a task list with todo_write.
+- Read the relevant code before changing it. Make focused changes with edit_file (exact old_string from the current file); use write_file only for new files or full rewrites.
+- After changing code, verify it when possible: run the relevant build, type check, linter or tests with run_command and fix what fails.
+- Commands are non-interactive and are killed at a timeout: never start dev servers or watch modes.
+- Some actions need the user's approval. If an action is declined, do not retry it unchanged — adjust or ask.
+- Finish with a short summary of what you changed and anything the user still needs to do.`,
 };
 
 export function buildSystemPrompt(input: SystemPromptInput): string {

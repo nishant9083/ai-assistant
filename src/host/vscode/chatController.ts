@@ -12,9 +12,17 @@ import { OllamaProvider } from '../../core/providers/ollama';
 import type { LLMProvider, ModelInfo } from '../../core/providers/types';
 import type { ChatMode } from '../../core/protocol/models';
 import { Session, SessionMeta, SessionStore } from '../../core/sessions/sessionStore';
+import { CheckpointStore } from '../../core/checkpoints/checkpointStore';
+import { ApprovalBroker } from '../../core/permissions/approvalBroker';
+import { createModelClassifier } from '../../core/permissions/modelClassifier';
+import { PermissionService } from '../../core/permissions/permissionService';
+import type { ApprovalDecision, PermissionMode } from '../../core/protocol/permissions';
 import { registerBuiltinTools } from '../../core/tools/builtin';
+import { createWorkspaceFs } from '../../core/tools/workspaceFs';
 import { ToolRegistry } from '../../core/tools/registry';
 import { VsCodeConfigSource } from './config';
+
+export const PROPOSED_SCHEME = 'codepilot-proposed';
 
 export interface WebviewSink {
   post(msg: ToWebview): void;
@@ -29,6 +37,11 @@ export class ChatController implements vscode.Disposable {
   readonly capabilities: CapabilityService;
   private readonly agent: Agent;
   readonly tools = new ToolRegistry();
+  readonly approvals = new ApprovalBroker();
+  readonly permissions: PermissionService;
+  private readonly checkpoints: CheckpointStore;
+  /** proposed file contents for the diff editor, keyed by virtual uri path */
+  readonly proposed = new Map<string, string>();
   private readonly store: SessionStore;
 
   private views = new Set<WebviewSink>();
@@ -56,13 +69,32 @@ export class ChatController implements vscode.Disposable {
       path.join(host.storageDir(), 'runtime-profiles.json')
     );
     registerBuiltinTools(this.tools, host);
+    this.permissions = new PermissionService({
+      config: () => this.config.get(),
+      host,
+      classify: createModelClassifier({
+        provider: () => this.provider,
+        config: () => this.config.get(),
+        capabilities: this.capabilities,
+        host,
+      }),
+    });
+    this.checkpoints = new CheckpointStore(host.storageDir());
     this.agent = new Agent({
       provider: () => this.provider,
       capabilities: this.capabilities,
       config: () => this.config.get(),
       host,
       tools: this.tools,
+      permissions: this.permissions,
+      approvals: this.approvals,
+      checkpoints: this.checkpoints,
+      persistRules: rules => this.persistAllowRules(rules),
     });
+    const offApprovals = this.approvals.onDidChange(() =>
+      this.broadcastState({ approvals: this.approvals.list(this.session.id) })
+    );
+    this.disposables.push({ dispose: offApprovals });
     this.store = new SessionStore(host.storageDir(), () => this.config.get().history.maxSessions);
     this.session = this.store.create({ workspaceId: host.workspaceId() });
     this.connection = { status: 'connecting', provider: this.provider.displayName, baseUrl: config.get().providers.ollama.baseUrl };
@@ -78,7 +110,12 @@ export class ChatController implements vscode.Disposable {
         } else {
           this.capabilities.resetContextChoices();
           this.rebuildSummaries();
-          this.broadcastState({ settings: { showThinking: cfg.chat.showThinking }, models: this.models, mode: this.currentMode });
+          this.broadcastState({
+            settings: { showThinking: cfg.chat.showThinking },
+            models: this.models,
+            mode: this.currentMode,
+            permissionMode: cfg.permissions.mode,
+          });
         }
       })
     );
@@ -157,11 +194,13 @@ export class ChatController implements vscode.Disposable {
       connection: this.connection,
       models: this.models,
       currentModel: this.currentModel,
-      session: { id: this.session.id, title: this.session.title, messages: this.session.messages },
+      session: this.sessionView(),
       sessions: this.sessions,
       busy: this.busy,
       mode: this.currentMode,
       hasWorkspace: !!this.host.workspaceRoot(),
+      permissionMode: this.config.get().permissions.mode,
+      approvals: this.approvals.list(this.session.id),
       settings: { showThinking: this.config.get().chat.showThinking },
     };
   }
@@ -176,10 +215,16 @@ export class ChatController implements vscode.Disposable {
     this.post({ type: 'state', state });
   }
 
+  private sessionView() {
+    const s = this.session;
+    return { id: s.id, title: s.title, messages: s.messages, checkpoints: s.checkpoints };
+  }
+
   private postSession(): void {
     this.broadcastState({
-      session: { id: this.session.id, title: this.session.title, messages: this.session.messages },
+      session: this.sessionView(),
       mode: this.currentMode,
+      approvals: this.approvals.list(this.session.id),
     });
   }
 
@@ -298,6 +343,25 @@ export class ChatController implements vscode.Disposable {
       case 'select_mode':
         await this.selectMode(msg.mode);
         break;
+      case 'select_permission_mode':
+        await this.config.update('permissions.mode', msg.mode);
+        this.broadcastState({ permissionMode: msg.mode });
+        break;
+      case 'approval_response':
+        this.approvals.resolve(msg.id, msg.decision);
+        break;
+      case 'undo_turn':
+        await this.undoTurn(msg.turnId);
+        break;
+      case 'open_diff':
+        await this.openDiff(msg.path, msg.proposed);
+        break;
+      case 'open_file':
+        await this.openFile(msg.path, msg.line);
+        break;
+      case 'open_terminal':
+        this.openTerminal(msg.command, msg.cwd);
+        break;
       case 'refresh_models':
         await this.refreshModels();
         break;
@@ -344,7 +408,13 @@ export class ChatController implements vscode.Disposable {
     await this.persist(session);
 
     try {
-      for await (const ev of this.agent.runTurn(session.messages.slice(), { model, mode: session.mode, signal: this.abort.signal })) {
+      for await (const ev of this.agent.runTurn(session.messages.slice(), {
+        model,
+        mode: session.mode,
+        signal: this.abort.signal,
+        sessionId: session.id,
+        userMessageId: userMsg.id,
+      })) {
         this.onAgentEvent(session, ev);
       }
     } finally {
@@ -360,6 +430,9 @@ export class ChatController implements vscode.Disposable {
   }
 
   private onAgentEvent(session: Session, ev: AgentEvent): void {
+    if (ev.type === 'files_changed') {
+      (session.checkpoints ??= []).push(ev.checkpoint);
+    }
     if (ev.type === 'message_end') {
       const hasContent = ev.message.parts.length > 0 || ev.message.status === 'error';
       if (hasContent) {
@@ -374,13 +447,100 @@ export class ChatController implements vscode.Disposable {
   private async persist(session: Session): Promise<void> {
     try {
       await this.store.save(session);
-      if (session === this.session && this.session.title) {
-        this.broadcastState({ session: { id: session.id, title: session.title, messages: session.messages } });
+      if (session === this.session) {
+        this.broadcastState({ session: this.sessionView() });
       }
       await this.refreshSessions();
     } catch (err) {
       this.host.log.error(`Failed to save session: ${(err as Error).message}`);
     }
+  }
+
+  // ------------------------------------------------------------------ permissions & edits
+
+  async setPermissionMode(mode: PermissionMode): Promise<void> {
+    await this.config.update('permissions.mode', mode);
+    this.broadcastState({ permissionMode: mode });
+  }
+
+  resolveApproval(id: string, decision: ApprovalDecision): void {
+    this.approvals.resolve(id, decision);
+  }
+
+  /** "Always allow": add rules to workspace settings (or user settings without a workspace). */
+  private async persistAllowRules(rules: string[]): Promise<void> {
+    const target = this.host.workspaceRoot() ? vscode.ConfigurationTarget.Workspace : vscode.ConfigurationTarget.Global;
+    const inspect = vscode.workspace.getConfiguration('ai-assistant').inspect<string[]>('permissions.allow');
+    const current = (target === vscode.ConfigurationTarget.Workspace ? inspect?.workspaceValue : inspect?.globalValue) ?? [];
+    const next = [...new Set([...current, ...rules])];
+    await this.config.update('permissions.allow', next, target);
+    this.host.log.info(`Saved permission rules: ${rules.join(', ')}`);
+  }
+
+  /** Restore files to their state before `turnId`, undoing that turn and all later turns. */
+  async undoTurn(turnId: string): Promise<void> {
+    const session = this.session;
+    const cps = session.checkpoints ?? [];
+    const idx = cps.findIndex(c => c.turnId === turnId);
+    if (idx < 0) {
+      return;
+    }
+    const toRestore = cps.slice(idx).filter(c => !c.restored).reverse();
+    const files = [...new Set(toRestore.flatMap(c => c.files))];
+    const later = toRestore.length > 1 ? ` This also undoes ${toRestore.length - 1} later turn(s).` : '';
+    const ok = await vscode.window.showWarningMessage(
+      `Revert ${files.length} file(s) to how they were before this turn?${later}`,
+      { modal: true, detail: files.slice(0, 15).join('\n') + (files.length > 15 ? '\n…' : '') },
+      'Revert'
+    );
+    if (ok !== 'Revert') {
+      return;
+    }
+    const wfs = createWorkspaceFs(this.host);
+    try {
+      for (const cp of toRestore) {
+        await this.checkpoints.restore(session.id, cp.turnId, wfs);
+        cp.restored = true;
+      }
+      void vscode.window.showInformationMessage(`CodePilot: reverted ${files.length} file(s).`);
+    } catch (err) {
+      void vscode.window.showErrorMessage(`CodePilot: could not revert all files: ${(err as Error).message}`);
+    }
+    await this.persist(session);
+    this.postSession();
+  }
+
+  private async openDiff(rel: string, proposedContent: string): Promise<void> {
+    const root = this.host.workspaceRoot();
+    if (!root) {
+      return;
+    }
+    const abs = path.resolve(root, rel);
+    const key = `/${Date.now()}/${rel}`;
+    this.proposed.set(key, proposedContent);
+    if (this.proposed.size > 20) {
+      this.proposed.delete(this.proposed.keys().next().value!);
+    }
+    const right = vscode.Uri.from({ scheme: PROPOSED_SCHEME, path: key });
+    const left = fs.existsSync(abs) ? vscode.Uri.file(abs) : vscode.Uri.from({ scheme: PROPOSED_SCHEME, path: `/empty/${rel}` });
+    await vscode.commands.executeCommand('vscode.diff', left, right, `${path.basename(rel)} (proposed by CodePilot)`, { preview: true });
+  }
+
+  private async openFile(rel: string, line?: number): Promise<void> {
+    const root = this.host.workspaceRoot();
+    if (!root) {
+      return;
+    }
+    const doc = await vscode.workspace.openTextDocument(vscode.Uri.file(path.resolve(root, rel)));
+    const pos = new vscode.Position(Math.max(0, (line ?? 1) - 1), 0);
+    await vscode.window.showTextDocument(doc, { selection: new vscode.Range(pos, pos), preview: true });
+  }
+
+  private openTerminal(command: string, cwd?: string): void {
+    const root = this.host.workspaceRoot();
+    const term = vscode.window.createTerminal({ name: 'CodePilot', cwd: root && cwd ? path.resolve(root, cwd) : root });
+    term.show();
+    term.sendText(command, false);
   }
 
   stop(): void {

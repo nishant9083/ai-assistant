@@ -914,3 +914,207 @@ kbd {
 .notice-text {
   flex: 1;
 }
+
+/* ---------------------------------------------------------------- phase 2: approvals, diffs, commands */
+
+.btn.danger {
+  background: var(--vscode-inputValidation-errorBorder, #be1100);
+  color: #fff;
+}
+
+.link-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--vscode-textLink-foreground);
+  font-size: 12px;
+  cursor: pointer;
+}
+.link-btn:hover:not(:disabled) {
+  text-decoration: underline;
+}
+.link-btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.tool-card.awaiting {
+  border-color: var(--accent);
+}
+.tool-card.awaiting .tool-head > .codicon:first-child {
+  color: var(--accent);
+}
+.approval-by {
+  font-size: 11px;
+  white-space: nowrap;
+}
+.exit {
+  font-size: 11px;
+  padding: 0 4px;
+  border-radius: 3px;
+}
+.exit.ok {
+  color: var(--vscode-testing-iconPassed, var(--vscode-charts-green));
+}
+.exit.bad {
+  color: var(--vscode-errorForeground);
+}
+.diff-stat {
+  font-size: 11px;
+  font-family: var(--vscode-editor-font-family);
+  white-space: nowrap;
+}
+.diff-stat .add,
+.diff-line.add {
+  color: var(--vscode-gitDecoration-addedResourceForeground, #81b88b);
+}
+.diff-stat .del,
+.diff-line.del {
+  color: var(--vscode-gitDecoration-deletedResourceForeground, #c74e39);
+}
+
+.diff {
+  margin: 0;
+  padding: 4px 0;
+  max-height: 320px;
+  overflow: auto;
+  font-size: 11px;
+  line-height: 1.45;
+}
+.diff-line {
+  padding: 0 8px;
+  white-space: pre;
+}
+.diff-line.add {
+  background: var(--vscode-diffEditor-insertedLineBackground, rgba(155, 185, 85, 0.15));
+}
+.diff-line.del {
+  background: var(--vscode-diffEditor-removedLineBackground, rgba(255, 0, 0, 0.12));
+}
+.diff-line.hunk {
+  color: var(--muted);
+  background: var(--code-bg);
+}
+
+.tool-output.live {
+  margin: 0;
+  padding: 6px 8px;
+  max-height: 200px;
+  overflow: auto;
+  border-top: 1px solid var(--border);
+  white-space: pre-wrap;
+  word-break: break-word;
+  font-size: 11px;
+}
+.tool-actions {
+  display: flex;
+  gap: 12px;
+  padding: 4px 8px 6px;
+  border-top: 1px solid var(--border);
+}
+
+.approval {
+  border-top: 1px solid var(--border);
+  padding: 8px;
+}
+.approval-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+}
+.approval-head .codicon {
+  color: var(--accent);
+}
+.approval-reason {
+  margin: 2px 0 6px;
+  font-size: 12px;
+}
+.approval-preview {
+  margin-bottom: 8px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  overflow: hidden;
+  background: var(--code-bg);
+}
+.approval-file {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 8px;
+  border-bottom: 1px solid var(--border);
+  font-family: var(--vscode-editor-font-family);
+}
+.approval-file .link-btn {
+  margin-left: auto;
+}
+.command-line {
+  margin: 0;
+  padding: 6px 8px;
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+.approval-actions,
+.approval-deny {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.approval-actions .btn,
+.approval-deny .btn {
+  font-size: 12px;
+  padding: 3px 10px;
+}
+.approval-deny input {
+  flex: 1;
+  min-width: 140px;
+  padding: 3px 6px;
+  border: 1px solid var(--vscode-input-border, var(--border));
+  border-radius: 2px;
+  outline: none;
+  background: var(--vscode-input-background);
+  color: var(--vscode-input-foreground);
+  font: inherit;
+}
+
+.checkpoint {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: -6px 0 14px;
+  padding: 4px 8px;
+  border-radius: var(--radius);
+  background: var(--code-bg);
+  font-size: 12px;
+  color: var(--muted);
+}
+.checkpoint-text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.checkpoint.restored {
+  opacity: 0.7;
+}
+
+.popup-foot {
+  padding: 6px 8px 4px;
+  border-top: 1px solid var(--border);
+  font-size: 11px;
+}
+
+.composer-bar {
+  container-type: inline-size;
+}
+@container (max-width: 360px) {
+  .hide-narrow,
+  .model-picker > .badges {
+    display: none;
+  }
+}

@@ -2,6 +2,7 @@ import * as fs from 'fs/promises';
 import * as path from 'path';
 import { Message, newId, textOf } from '../protocol/messages';
 import type { ChatMode, SessionMeta } from '../protocol/models';
+import type { CheckpointInfo } from '../protocol/permissions';
 
 export type { SessionMeta } from '../protocol/models';
 
@@ -20,6 +21,8 @@ export interface Session {
   model?: string;
   mode?: ChatMode;
   messages: Message[];
+  /** file snapshots taken before turns that changed files */
+  checkpoints?: CheckpointInfo[];
 }
 
 function metaOf(s: Session): SessionMeta {

@@ -83,6 +83,61 @@ export class VsCodeHost implements Host {
     return out;
   }
 
+  private openDocument(abs: string): vscode.TextDocument | undefined {
+    const norm = (p: string) => (process.platform === 'win32' ? path.resolve(p).toLowerCase() : path.resolve(p));
+    const target = norm(abs);
+    return vscode.workspace.textDocuments.find(d => d.uri.scheme === 'file' && norm(d.uri.fsPath) === target);
+  }
+
+  async readText(abs: string): Promise<string | undefined> {
+    const doc = this.openDocument(abs);
+    if (doc) {
+      return doc.getText();
+    }
+    try {
+      const bytes = await vscode.workspace.fs.readFile(vscode.Uri.file(abs));
+      return new TextDecoder().decode(bytes);
+    } catch (err) {
+      if (err instanceof vscode.FileSystemError && err.code === 'FileNotFound') {
+        return undefined;
+      }
+      if (!fs.existsSync(abs)) {
+        return undefined;
+      }
+      throw err;
+    }
+  }
+
+  async writeText(abs: string, content: string): Promise<void> {
+    const uri = vscode.Uri.file(abs);
+    const doc = this.openDocument(abs);
+    if (doc) {
+      const edit = new vscode.WorkspaceEdit();
+      edit.replace(uri, new vscode.Range(doc.positionAt(0), doc.positionAt(doc.getText().length)), content);
+      if (!(await vscode.workspace.applyEdit(edit))) {
+        throw new Error(`Could not apply edit to ${vscode.workspace.asRelativePath(uri)}`);
+      }
+      await doc.save();
+      return;
+    }
+    await vscode.workspace.fs.createDirectory(vscode.Uri.file(path.dirname(abs)));
+    await vscode.workspace.fs.writeFile(uri, new TextEncoder().encode(content));
+  }
+
+  async deleteFile(abs: string): Promise<void> {
+    try {
+      await vscode.workspace.fs.delete(vscode.Uri.file(abs), { useTrash: false });
+    } catch (err) {
+      if (!(err instanceof vscode.FileSystemError && err.code === 'FileNotFound')) {
+        throw err;
+      }
+    }
+  }
+
+  shell(): string | undefined {
+    return vscode.env.shell || undefined;
+  }
+
   storageDir(): string {
     return this.context.globalStorageUri.fsPath;
   }

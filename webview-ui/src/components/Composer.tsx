@@ -3,6 +3,7 @@ import type { UiState } from '../state';
 import { post } from '../vscode';
 import { ModeSelector } from './ModeSelector';
 import { ModelPicker } from './ModelPicker';
+import { PermissionSelector } from './PermissionSelector';
 
 const PLACEHOLDER = {
   ask: 'Ask a question about your code…',
@@ -89,6 +90,7 @@ export function Composer({ state }: { state: UiState }) {
             models={state.models}
             disabled={state.busy}
           />
+          {state.mode === 'agent' && <PermissionSelector mode={state.permissionMode} />}
           <ModelPicker models={state.models} current={state.currentModel} disabled={!connected} />
           <span className="spacer" />
           <ContextMeter usage={state.lastUsage} />

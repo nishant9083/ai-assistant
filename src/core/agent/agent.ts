@@ -4,9 +4,14 @@ import type { Host } from '../host';
 import { Message, newId, Part, ToolCallPart, ToolResultPart, Usage } from '../protocol/messages';
 import type { ChatMode } from '../protocol/models';
 import { isAbortError, LLMProvider, ModelCapabilities, ProviderError } from '../providers/types';
+import type { CheckpointStore } from '../checkpoints/checkpointStore';
+import type { ApprovalBroker } from '../permissions/approvalBroker';
+import type { PermissionService } from '../permissions/permissionService';
+import type { ApprovalInfo, ApprovalRequest } from '../protocol/permissions';
 import { PathError } from '../tools/fsutil';
 import type { ToolRegistry } from '../tools/registry';
-import { Tool, ToolError, toSpec, truncate, validateArgs } from '../tools/types';
+import { Tool, ToolContext, ToolError, toSpec, truncate, validateArgs } from '../tools/types';
+import { createWorkspaceFs, WorkspaceFs } from '../tools/workspaceFs';
 import { parseCompatCalls, toCompatHistory } from './compat';
 import type { AgentEvent } from './events';
 import { buildSystemPrompt } from './systemPrompt';
@@ -17,12 +22,30 @@ export interface AgentDeps {
   config: () => CoreConfig;
   host: Host;
   tools: ToolRegistry;
+  permissions: PermissionService;
+  approvals: ApprovalBroker;
+  checkpoints?: CheckpointStore;
+  /** persist "always allow" rules (host settings) */
+  persistRules?(rules: string[]): Promise<void>;
 }
 
 export interface RunTurnOptions {
   model: string;
   mode: ChatMode;
   signal: AbortSignal;
+  sessionId: string;
+  /** user message that started this turn (for checkpoints) */
+  userMessageId?: string;
+}
+
+/** Per-turn state shared by tool executions. */
+interface TurnState {
+  sessionId: string;
+  signal: AbortSignal;
+  maxResultChars: number;
+  fs: WorkspaceFs;
+  /** original contents of files changed during the turn (null = did not exist) */
+  originals: Map<string, string | null>;
 }
 
 export type ToolCalling = 'native' | 'compat' | 'none';
@@ -176,6 +199,13 @@ export class Agent {
 
     const working = history.slice();
     let status: 'complete' | 'cancelled' | 'error' = 'complete';
+    const turn: TurnState = {
+      sessionId: opts.sessionId,
+      signal: opts.signal,
+      maxResultChars,
+      fs: createWorkspaceFs(host),
+      originals: new Map(),
+    };
 
     for (let step = 0; step <= maxSteps; step++) {
       // After the last allowed tool step, make one final call without tools so the user
@@ -201,10 +231,7 @@ export class Agent {
         break;
       }
 
-      const results: ToolResultPart[] = yield* this.executeCalls(result.calls, tools, {
-        signal: opts.signal,
-        maxResultChars,
-      });
+      const results: ToolResultPart[] = yield* this.executeCalls(result.calls, tools, turn);
       for (const err of result.parseErrors) {
         results.push({ type: 'tool_result', callId: newId('call'), name: 'invalid_tool_call', content: err, isError: true });
       }
@@ -223,6 +250,18 @@ export class Agent {
           code: 'step_limit',
           message: `Reached the limit of ${maxSteps} tool steps for one turn. Send "continue" to let the agent keep going.`,
         };
+      }
+    }
+
+    if (turn.originals.size > 0 && this.deps.checkpoints) {
+      try {
+        const files = await this.deps.checkpoints.save(opts.sessionId, turnId, host.workspaceRoot(), turn.originals);
+        yield {
+          type: 'files_changed',
+          checkpoint: { turnId, userMessageId: opts.userMessageId, files, createdAt: Date.now() },
+        };
+      } catch (err) {
+        host.log.error(`Could not save checkpoint: ${(err as Error).message}`);
       }
     }
 
@@ -356,40 +395,174 @@ export class Agent {
   private async *executeCalls(
     calls: ToolCallPart[],
     available: Tool<never>[],
-    o: { signal: AbortSignal; maxResultChars: number }
+    turn: TurnState
   ): AsyncGenerator<AgentEvent, ToolResultPart[]> {
     const byName = new Map(available.map(t => [t.name, t]));
-    const results: ToolResultPart[] = [];
+    const results = new Map<string, ToolResultPart>();
+    const approved: { call: ToolCallPart; tool: Tool<never>; approval?: ApprovalInfo }[] = [];
 
-    // Read-only tools run in parallel; anything else runs one by one (in call order).
-    const isParallel = (c: ToolCallPart) => {
-      const t = byName.get(c.name);
-      return !t || t.risk === 'read' || t.risk === 'none';
-    };
-    const batches: ToolCallPart[][] = [];
+    // 1. validate + permission phase (sequential: approvals are asked one at a time)
     for (const c of calls) {
-      const last = batches[batches.length - 1];
-      if (last && isParallel(c) && last.every(isParallel)) {
-        last.push(c);
-      } else {
-        batches.push([c]);
+      const tool = byName.get(c.name);
+      yield { type: 'tool_start', callId: c.id, name: c.name, summary: this.summarize(tool, c) };
+      const base = { type: 'tool_result' as const, callId: c.id, name: c.name, summary: this.summarize(tool, c) };
+      if (!tool) {
+        results.set(c.id, {
+          ...base,
+          isError: true,
+          content: `Unknown tool "${c.name}". Available tools: ${available.map(t => t.name).join(', ') || 'none'}.`,
+        });
+        continue;
       }
+      const invalid = validateArgs(tool.parameters, c.args);
+      if (invalid) {
+        results.set(c.id, { ...base, isError: true, content: `Invalid arguments for ${tool.name}: ${invalid}` });
+        continue;
+      }
+      if (turn.signal.aborted) {
+        results.set(c.id, { ...base, isError: true, content: 'Cancelled by the user.' });
+        continue;
+      }
+
+      const check = await this.deps.permissions.check(tool, c.args, turn.sessionId, turn.signal);
+      if (check.decision === 'deny') {
+        results.set(c.id, { ...base, isError: true, content: `Not allowed: ${check.reason}. Do not retry this action.` });
+        continue;
+      }
+      if (check.decision === 'allow') {
+        approved.push({ call: c, tool, approval: check.approval });
+        continue;
+      }
+
+      // ask the user
+      let preview;
+      try {
+        preview = await tool.preview?.(c.args as never, this.toolContext(turn, () => undefined));
+      } catch (err) {
+        // the call cannot succeed (e.g. old_string not found): report without bothering the user
+        results.set(c.id, { ...base, isError: true, content: this.errorText(err, turn.signal) });
+        continue;
+      }
+      const suggestion = tool.suggestRules?.(c.args as never) ?? { rules: [tool.name], label: `all ${tool.name} calls` };
+      const request: ApprovalRequest = {
+        id: newId('apr'),
+        sessionId: turn.sessionId,
+        callId: c.id,
+        tool: tool.name,
+        summary: base.summary,
+        risk: tool.risk,
+        reason: check.reason,
+        preview: preview ?? { kind: 'args', args: c.args },
+        suggestedRules: suggestion.rules,
+        suggestedLabel: suggestion.label,
+      };
+      yield { type: 'approval_request', request };
+      const decision = await this.deps.approvals.request(request, turn.signal);
+      yield { type: 'approval_resolved', requestId: request.id, callId: c.id, action: decision.action };
+
+      if (decision.action === 'deny') {
+        const note = decision.feedback?.trim();
+        results.set(c.id, {
+          ...base,
+          isError: true,
+          content: turn.signal.aborted
+            ? 'Cancelled by the user.'
+            : `The user declined this action.${note ? ` Their feedback: "${note}"` : ''} Do not retry it unchanged; adjust your approach or ask the user.`,
+        });
+        continue;
+      }
+      if (decision.action === 'allow_session' || decision.action === 'allow_always') {
+        this.deps.permissions.allowForSession(turn.sessionId, suggestion.rules);
+      }
+      if (decision.action === 'allow_always') {
+        await this.deps.persistRules?.(suggestion.rules).catch(err =>
+          this.deps.host.log.error(`Could not save permission rule: ${(err as Error).message}`)
+        );
+      }
+      approved.push({ call: c, tool, approval: { by: 'user', detail: decision.action.replace('allow_', '') } });
     }
 
-    for (const batch of batches) {
-      for (const c of batch) {
-        yield { type: 'tool_start', callId: c.id, name: c.name, summary: this.summarize(byName.get(c.name), c) };
+    // 2. execution: read-only calls in parallel, everything else one by one with live output
+    const parallel = approved.filter(a => a.tool.risk === 'read' || a.tool.risk === 'none');
+    const sequential = approved.filter(a => !parallel.includes(a));
+    if (parallel.length) {
+      const done = await Promise.all(parallel.map(a => this.runTool(a.tool, a.call, turn, () => undefined, a.approval)));
+      done.forEach(r => results.set(r.callId, r));
+    }
+    for (const a of sequential) {
+      if (turn.signal.aborted) {
+        results.set(a.call.id, {
+          type: 'tool_result',
+          callId: a.call.id,
+          name: a.call.name,
+          summary: this.summarize(a.tool, a.call),
+          isError: true,
+          content: 'Cancelled by the user.',
+        });
+        continue;
       }
-      const done = await Promise.all(batch.map(c => this.runTool(byName.get(c.name), c, available, o)));
-      for (const r of done) {
-        results.push(r);
+      const r: ToolResultPart = yield* this.runWithOutput(a.tool, a.call, turn, a.approval);
+      results.set(r.callId, r);
+    }
+
+    // results in call order
+    const ordered: ToolResultPart[] = [];
+    for (const c of calls) {
+      const r = results.get(c.id);
+      if (r) {
+        ordered.push(r);
         yield { type: 'tool_end', result: r };
       }
-      if (o.signal.aborted) {
-        break;
-      }
     }
-    return results;
+    return ordered;
+  }
+
+  /** Run a tool while forwarding its live output as events. */
+  private async *runWithOutput(
+    tool: Tool<never>,
+    call: ToolCallPart,
+    turn: TurnState,
+    approval: ApprovalInfo | undefined
+  ): AsyncGenerator<AgentEvent, ToolResultPart> {
+    const queue: string[] = [];
+    let wake: (() => void) | undefined;
+    let done = false;
+    const emit = (chunk: string) => {
+      queue.push(chunk);
+      wake?.();
+    };
+    const promise = this.runTool(tool, call, turn, emit, approval).finally(() => {
+      done = true;
+      wake?.();
+    });
+    while (!done || queue.length) {
+      if (queue.length) {
+        yield { type: 'tool_output', callId: call.id, chunk: queue.splice(0).join('') };
+        continue;
+      }
+      await new Promise<void>(r => (wake = r));
+      wake = undefined;
+    }
+    return promise;
+  }
+
+  private toolContext(turn: TurnState, emit: (chunk: string) => void): ToolContext {
+    const cfg = this.deps.config();
+    return {
+      workspaceRoot: this.deps.host.workspaceRoot(),
+      signal: turn.signal,
+      host: this.deps.host,
+      maxResultChars: turn.maxResultChars,
+      fs: turn.fs,
+      emit,
+      shell: cfg.commands.shell || this.deps.host.shell?.() || undefined,
+      commandTimeoutMs: Math.max(1, cfg.commands.timeoutSeconds) * 1000,
+      beforeWrite: async abs => {
+        if (!turn.originals.has(abs)) {
+          turn.originals.set(abs, (await turn.fs.read(abs)) ?? null);
+        }
+      },
+    };
   }
 
   private summarize(tool: Tool<never> | undefined, call: ToolCallPart): string {
@@ -403,48 +576,43 @@ export class Agent {
     }
   }
 
+  private errorText(err: unknown, signal: AbortSignal): string {
+    if (signal.aborted) {
+      return 'Cancelled by the user.';
+    }
+    const msg = err instanceof Error ? err.message : String(err);
+    return err instanceof ToolError || err instanceof PathError ? msg : `Tool failed: ${msg}`;
+  }
+
   private async runTool(
-    tool: Tool<never> | undefined,
+    tool: Tool<never>,
     call: ToolCallPart,
-    available: Tool<never>[],
-    o: { signal: AbortSignal; maxResultChars: number }
+    turn: TurnState,
+    emit: (chunk: string) => void,
+    approval: ApprovalInfo | undefined
   ): Promise<ToolResultPart> {
-    const base = { type: 'tool_result' as const, callId: call.id, name: call.name, summary: this.summarize(tool, call) };
-    if (!tool) {
-      return {
-        ...base,
-        isError: true,
-        content: `Unknown tool "${call.name}". Available tools: ${available.map(t => t.name).join(', ') || 'none'}.`,
-      };
-    }
-    const invalid = validateArgs(tool.parameters, call.args);
-    if (invalid) {
-      return { ...base, isError: true, content: `Invalid arguments for ${tool.name}: ${invalid}` };
-    }
-    if (o.signal.aborted) {
-      return { ...base, isError: true, content: 'Cancelled by the user.' };
-    }
+    const base = {
+      type: 'tool_result' as const,
+      callId: call.id,
+      name: call.name,
+      summary: this.summarize(tool, call),
+      approval,
+    };
     const started = Date.now();
     try {
-      const r = await tool.execute(call.args as never, {
-        workspaceRoot: this.deps.host.workspaceRoot(),
-        signal: o.signal,
-        host: this.deps.host,
-        maxResultChars: o.maxResultChars,
-      });
-      return { ...base, content: truncate(r.content, o.maxResultChars), isError: r.isError, durationMs: Date.now() - started };
-    } catch (err) {
-      const expected = err instanceof ToolError || err instanceof PathError;
-      const msg = err instanceof Error ? err.message : String(err);
-      if (!expected) {
-        this.deps.host.log.error(`Tool ${tool.name} failed: ${msg}`);
-      }
+      const r = await tool.execute(call.args as never, this.toolContext(turn, emit));
       return {
         ...base,
-        isError: true,
-        content: o.signal.aborted ? 'Cancelled by the user.' : expected ? msg : `Tool failed: ${msg}`,
+        content: truncate(r.content, turn.maxResultChars),
+        isError: r.isError,
+        meta: r.meta,
         durationMs: Date.now() - started,
       };
+    } catch (err) {
+      if (!(err instanceof ToolError || err instanceof PathError)) {
+        this.deps.host.log.error(`Tool ${tool.name} failed: ${(err as Error).message}`);
+      }
+      return { ...base, isError: true, content: this.errorText(err, turn.signal), durationMs: Date.now() - started };
     }
   }
 }

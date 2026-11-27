@@ -7,6 +7,8 @@ export interface ToolRun {
   summary: string;
   status: 'running' | 'done' | 'error';
   result?: ToolResultPart;
+  /** live output (commands) */
+  output?: string;
 }
 
 export interface Notice {
@@ -40,6 +42,8 @@ export const initialState: UiState = {
   busy: false,
   mode: 'agent',
   hasWorkspace: true,
+  permissionMode: 'manual',
+  approvals: [],
   toolRuns: {},
   notices: [],
   settings: { showThinking: true },
@@ -103,6 +107,14 @@ export function reducer(s: UiState, a: Action): UiState {
             ...s,
             toolRuns: { ...s.toolRuns, [ev.callId]: { callId: ev.callId, name: ev.name, summary: ev.summary, status: 'running' } },
           };
+        case 'tool_output': {
+          const prev = s.toolRuns[ev.callId];
+          if (!prev) {
+            return s;
+          }
+          const output = ((prev.output ?? '') + ev.chunk).slice(-100_000);
+          return { ...s, toolRuns: { ...s.toolRuns, [ev.callId]: { ...prev, output } } };
+        }
         case 'tool_end': {
           const prev = s.toolRuns[ev.result.callId];
           return {
@@ -115,6 +127,7 @@ export function reducer(s: UiState, a: Action): UiState {
                 summary: ev.result.summary ?? prev?.summary ?? ev.result.name,
                 status: ev.result.isError ? 'error' : 'done',
                 result: ev.result,
+                output: prev?.output,
               },
             },
           };

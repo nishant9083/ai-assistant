@@ -1,6 +1,10 @@
-import { memo, useState } from 'react';
+import { memo, useEffect, useRef, useState } from 'react';
 import type { ToolCallPart, ToolResultPart } from '../../../src/core/protocol/messages';
+import type { ApprovalRequest } from '../../../src/core/protocol/permissions';
 import type { ToolRun } from '../state';
+import { post } from '../vscode';
+import { ApprovalCard } from './ApprovalCard';
+import { DiffView } from './DiffView';
 
 const ICONS: Record<string, string> = {
   read_file: 'file',
@@ -9,6 +13,9 @@ const ICONS: Record<string, string> = {
   grep: 'search',
   get_diagnostics: 'warning',
   todo_write: 'checklist',
+  edit_file: 'edit',
+  write_file: 'new-file',
+  run_command: 'terminal',
 };
 
 export interface TodoItem {
@@ -45,21 +52,56 @@ function formatDuration(ms?: number): string {
   return ms < 1000 ? `${ms}ms` : `${(ms / 1000).toFixed(1)}s`;
 }
 
+const APPROVAL_LABEL: Record<string, string> = {
+  rule: 'allowed by rule',
+  session: 'allowed for this chat',
+  classifier: 'auto-approved',
+  user: 'approved',
+};
+
+function LiveOutput({ text }: { text: string }) {
+  const ref = useRef<HTMLPreElement>(null);
+  useEffect(() => {
+    if (ref.current) {
+      ref.current.scrollTop = ref.current.scrollHeight;
+    }
+  }, [text]);
+  return (
+    <pre className="tool-output live" ref={ref}>
+      {text}
+    </pre>
+  );
+}
+
 export const ToolCard = memo(function ToolCard({
   call,
   result,
   run,
+  approval,
   interrupted,
 }: {
   call: ToolCallPart;
   result?: ToolResultPart;
   run?: ToolRun;
+  approval?: ApprovalRequest;
   /** turn ended without a result for this call */
   interrupted: boolean;
 }) {
-  const [open, setOpen] = useState(false);
   const res = result ?? run?.result;
-  const status = res ? (res.isError ? 'error' : 'done') : run?.status === 'running' ? 'running' : interrupted ? 'skipped' : 'pending';
+  const isCommand = call.name === 'run_command';
+  const isEdit = call.name === 'edit_file' || call.name === 'write_file';
+  const [open, setOpen] = useState(false);
+  const status = approval
+    ? 'awaiting'
+    : res
+      ? res.isError
+        ? 'error'
+        : 'done'
+      : run?.status === 'running'
+        ? 'running'
+        : interrupted
+          ? 'skipped'
+          : 'pending';
   const summary = res?.summary ?? run?.summary ?? call.name;
 
   if (call.name === 'todo_write' && status !== 'error') {
@@ -80,23 +122,76 @@ export const ToolCard = memo(function ToolCard({
   const icon =
     status === 'running' || status === 'pending'
       ? 'codicon-loading codicon-modifier-spin'
-      : status === 'error'
-        ? 'codicon-error'
-        : `codicon-${ICONS[call.name] ?? 'tools'}`;
+      : status === 'awaiting'
+        ? 'codicon-shield'
+        : status === 'error'
+          ? 'codicon-error'
+          : `codicon-${ICONS[call.name] ?? 'tools'}`;
+
+  const liveOutput = isCommand && status === 'running' && run?.output;
+  const diff = res?.meta?.diff;
+  // file edits show their diff by default; other results stay collapsed
+  const expanded = open || (isEdit && !!diff && !res?.isError) || !!liveOutput;
+  const canToggle = !!res && !approval;
+  const by = res?.approval?.by;
 
   return (
     <div className={`tool-card ${status}`}>
-      <button className="tool-head" onClick={() => setOpen(o => !o)} disabled={!res} title={res ? 'Show details' : undefined}>
+      <button className="tool-head" onClick={() => setOpen(o => !o)} disabled={!canToggle} title={canToggle ? 'Show details' : undefined}>
         <span className={`codicon ${icon}`} />
         <span className="tool-summary">{summary}</span>
+        {res?.meta?.added !== undefined && (
+          <span className="diff-stat">
+            <span className="add">+{res.meta.added}</span> <span className="del">-{res.meta.removed}</span>
+          </span>
+        )}
+        {isCommand && res?.meta && res.meta.exitCode !== undefined && !res.meta.timedOut && (
+          <span className={`exit ${res.meta.exitCode === 0 ? 'ok' : 'bad'}`}>exit {res.meta.exitCode ?? '?'}</span>
+        )}
         {status === 'skipped' && <span className="muted">not run</span>}
+        {status === 'awaiting' && <span className="muted">needs approval</span>}
+        {by && by !== 'mode' && APPROVAL_LABEL[by] && (
+          <span className="muted approval-by" title={res?.approval?.detail}>
+            {APPROVAL_LABEL[by]}
+          </span>
+        )}
         {res?.durationMs !== undefined && <span className="muted tool-time">{formatDuration(res.durationMs)}</span>}
-        {res && <span className={`codicon codicon-chevron-${open ? 'up' : 'down'}`} />}
+        {canToggle && <span className={`codicon codicon-chevron-${expanded ? 'up' : 'down'}`} />}
       </button>
-      {open && res && (
+
+      {approval && <ApprovalCard request={approval} />}
+
+      {liveOutput && <LiveOutput text={run!.output!} />}
+
+      {expanded && res && !liveOutput && (
         <div className="tool-body">
-          {Object.keys(call.args).length > 0 && <pre className="tool-args">{JSON.stringify(call.args, null, 2)}</pre>}
-          <pre className="tool-output">{res.content.length > 20000 ? res.content.slice(0, 20000) + '\n…' : res.content}</pre>
+          {isEdit && diff ? (
+            <>
+              <DiffView diff={diff} />
+              {res.meta?.path && (
+                <div className="tool-actions">
+                  <button className="link-btn" onClick={() => post({ type: 'open_file', path: res.meta!.path! })}>
+                    Open file
+                  </button>
+                </div>
+              )}
+            </>
+          ) : (
+            <>
+              {!isCommand && Object.keys(call.args).length > 0 && <pre className="tool-args">{JSON.stringify(call.args, null, 2)}</pre>}
+              <pre className="tool-output">{res.content.length > 20000 ? res.content.slice(0, 20000) + '\n…' : res.content}</pre>
+              {isCommand && res.meta?.command && (
+                <div className="tool-actions">
+                  <button
+                    className="link-btn"
+                    onClick={() => post({ type: 'open_terminal', command: res.meta!.command!, cwd: res.meta!.cwd })}
+                  >
+                    Open in terminal
+                  </button>
+                </div>
+              )}
+            </>
+          )}
         </div>
       )}
     </div>

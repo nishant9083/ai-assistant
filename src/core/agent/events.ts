@@ -1,5 +1,6 @@
 import type { Message, ToolCallPart, ToolResultPart, Usage } from '../protocol/messages';
 import type { ChatMode } from '../protocol/models';
+import type { ApprovalAction, ApprovalRequest, CheckpointInfo } from '../protocol/permissions';
 
 /**
  * Events emitted while running a turn. UIs (webview, VS Code chat participant, CLI)
@@ -13,6 +14,10 @@ export type AgentEvent =
   | { type: 'tool_call'; messageId: string; call: ToolCallPart }
   | { type: 'tool_start'; callId: string; name: string; summary: string }
   | { type: 'tool_end'; result: ToolResultPart }
+  | { type: 'tool_output'; callId: string; chunk: string }
+  | { type: 'approval_request'; request: ApprovalRequest }
+  | { type: 'approval_resolved'; requestId: string; callId: string; action: ApprovalAction }
+  | { type: 'files_changed'; checkpoint: CheckpointInfo }
   | { type: 'notice'; level: 'info' | 'warning'; code?: 'step_limit' | 'mode_fallback' | 'compat'; message: string }
   | { type: 'usage'; messageId: string; usage: Usage; contextWindow: number }
   | { type: 'message_end'; message: Message }

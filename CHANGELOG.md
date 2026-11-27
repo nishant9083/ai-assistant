@@ -6,6 +6,15 @@ All notable changes to the "CodePilot AI Assistant" extension will be documented
 
 Work in progress on branch `feat/agentic-v2`. See [docs/UPGRADE_PLAN.md](docs/UPGRADE_PLAN.md).
 
+### Phase 2 — Edits, commands, permissions
+- **Agent can change code**: `edit_file` (exact search/replace, CRLF-safe, clear errors for missing/ambiguous snippets) and `write_file`. Edits go through the editor, so open files update and stay in sync.
+- **`run_command`**: runs in a hidden, non-interactive process with live output in the chat, exit code, timeout (`ai-assistant.commands.timeoutSeconds`), Stop support and *Open in terminal*.
+- **Permission modes**: *Manual* (ask before every change/command), *Auto* (workspace edits and safe commands run automatically, risky ones ask; unknown commands can be checked by a model), *Custom* (only allow rules run automatically).
+- **Rules**: `ai-assistant.permissions.allow / ask / deny` and `.codepilot/settings.json`, e.g. `run_command(npm test*)`, `edit_file(src/**)`. Deny always wins; sensitive files (.env, keys, CI workflows, settings) always ask.
+- **Approval cards** with inline diff / command preview, *Open diff* in VS Code's diff editor, and *Allow once / for this chat / Always / Deny with feedback*. "Always" saves a rule to workspace settings.
+- **Checkpoints & undo**: files are snapshotted before a turn changes them; a "Changed N files · Undo" bar restores them.
+- Tool cards show diffs for edits, live command output, and how each action was approved.
+
 ### Phase 1 — Agent core
 - **Ask / Plan / Agent modes** with a mode picker in the composer. Modes are enabled per model from its detected capabilities; unavailable modes explain why and suggest tool-capable models. Plan/Agent fall back to Ask (with a notice) on models without tool support.
 - **Agent loop**: the model can call tools over multiple steps; read-only tools run in parallel; unknown tools / invalid arguments are reported back to the model so it can correct itself; configurable step limit with an automatic final summary and a *Continue* button.

@@ -1,9 +1,12 @@
 import type { Host } from '../host';
+import type { ToolResultMeta } from '../protocol/messages';
 import type { ChatMode } from '../protocol/models';
+import type { ApprovalPreview, ToolRisk } from '../protocol/permissions';
+import type { RuleTargetKind } from '../permissions/rules';
 import type { JsonSchema, ToolSpec } from '../providers/types';
+import type { WorkspaceFs } from './workspaceFs';
 
-/** How dangerous a tool is; drives permissions (Phase 2). */
-export type ToolRisk = 'none' | 'read' | 'write' | 'execute' | 'network';
+export type { ToolRisk } from '../protocol/permissions';
 
 export interface ToolContext {
   workspaceRoot: string | undefined;
@@ -11,11 +14,21 @@ export interface ToolContext {
   host: Host;
   /** max characters a result may contain before it is truncated */
   maxResultChars: number;
+  /** file access that respects unsaved editor buffers when the host supports it */
+  fs: WorkspaceFs;
+  /** must be called before a file is modified (records a checkpoint) */
+  beforeWrite(abs: string): Promise<void>;
+  /** stream live output (e.g. command output) to the UI */
+  emit(chunk: string): void;
+  /** shell executable for run_command (undefined = platform default) */
+  shell?: string;
+  commandTimeoutMs: number;
 }
 
 export interface ToolResult {
   content: string;
   isError?: boolean;
+  meta?: ToolResultMeta;
 }
 
 export interface Tool<A = Record<string, unknown>> {
@@ -25,6 +38,13 @@ export interface Tool<A = Record<string, unknown>> {
   risk: ToolRisk;
   /** chat modes in which the tool is offered */
   modes: ChatMode[];
+  /** what permission rule patterns are matched against */
+  ruleKind?: RuleTargetKind;
+  ruleTarget?(args: A): string | undefined;
+  /** rules offered by "allow for this session / always" */
+  suggestRules?(args: A): { rules: string[]; label: string };
+  /** what the user sees when asked for approval; throw ToolError if the call cannot succeed */
+  preview?(args: A, ctx: ToolContext): Promise<ApprovalPreview | undefined>;
   /** one-line human description of a call, e.g. "Read src/app.ts" */
   summarize(args: A): string;
   execute(args: A, ctx: ToolContext): Promise<ToolResult>;

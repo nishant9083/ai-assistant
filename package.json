@@ -394,6 +394,73 @@
         }
       },
       {
+        "title": "Permissions",
+        "order": 3.6,
+        "properties": {
+          "ai-assistant.permissions.mode": {
+            "type": "string",
+            "enum": [
+              "manual",
+              "auto",
+              "custom"
+            ],
+            "enumDescriptions": [
+              "Ask before every file change and command",
+              "Apply edits inside the workspace and run commands judged safe automatically; ask for risky ones",
+              "Only actions matching allow rules run automatically; everything else asks"
+            ],
+            "default": "manual",
+            "description": "How the agent's actions are approved."
+          },
+          "ai-assistant.permissions.allow": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "default": [],
+            "markdownDescription": "Rules for actions that run without asking, e.g. `run_command(npm test*)`, `edit_file(src/**)`, `read_file`. Applies in every mode. Rules can also be placed in `.codepilot/settings.json` under `permissions`."
+          },
+          "ai-assistant.permissions.ask": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "default": [],
+            "markdownDescription": "Rules for actions that always ask, even in Auto mode, e.g. `run_command(git commit*)`."
+          },
+          "ai-assistant.permissions.deny": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "default": [],
+            "markdownDescription": "Rules for actions that are always blocked, e.g. `run_command(git push*)`, `read_file(**/.env*)`. Deny rules win over everything."
+          },
+          "ai-assistant.permissions.autoAllowReads": {
+            "type": "boolean",
+            "default": true,
+            "description": "In Manual mode, let the agent read and search workspace files without asking."
+          },
+          "ai-assistant.permissions.modelClassifier": {
+            "type": "boolean",
+            "default": true,
+            "markdownDescription": "In Auto mode, ask a model (`#ai-assistant.models.utility#` or the chat model) whether commands the built-in rules can't classify are safe. When off, such commands always ask."
+          },
+          "ai-assistant.commands.timeoutSeconds": {
+            "type": "number",
+            "default": 120,
+            "minimum": 1,
+            "maximum": 1800,
+            "description": "Kill agent commands that run longer than this."
+          },
+          "ai-assistant.commands.shell": {
+            "type": "string",
+            "default": "",
+            "description": "Shell used for agent commands. Empty = VS Code's default terminal shell."
+          }
+        }
+      },
+      {
         "title": "Inline Suggestions",
         "order": 4,
         "properties": {

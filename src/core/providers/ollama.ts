@@ -225,6 +225,9 @@ export class OllamaProvider implements LLMProvider {
     if (req.options?.think !== undefined) {
       body.think = req.options.think;
     }
+    if (req.options?.format) {
+      body.format = req.options.format;
+    }
 
     const res = await this.request('/api/chat', { method: 'POST', body: JSON.stringify(body), signal });
     if (!res.body) {
