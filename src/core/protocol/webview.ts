@@ -37,7 +37,7 @@ export type AttachmentRef =
   | { kind: 'file'; path: string }
   | { kind: 'folder'; path: string }
   | { kind: 'selection' }
-  | { kind: 'problems' }
+  | { kind: 'problems'; path?: string }
   | { kind: 'image'; mimeType: string; data: string; name: string };
 
 export interface MentionItem {

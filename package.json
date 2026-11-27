@@ -169,6 +169,31 @@
         "command": "ai-assistant.clearMcpInputs",
         "title": "Clear Stored MCP Input Values",
         "category": "CodePilot"
+      },
+      {
+        "command": "ai-assistant.writeTests",
+        "title": "Write Tests",
+        "category": "CodePilot"
+      },
+      {
+        "command": "ai-assistant.fixCode",
+        "title": "Fix with CodePilot",
+        "category": "CodePilot"
+      },
+      {
+        "command": "ai-assistant.setApiKey",
+        "title": "Set API Key (OpenAI-compatible provider)",
+        "category": "CodePilot"
+      },
+      {
+        "command": "ai-assistant.resolveApproval",
+        "title": "Resolve Approval",
+        "category": "CodePilot"
+      },
+      {
+        "command": "ai-assistant.undoCheckpoint",
+        "title": "Undo Checkpoint",
+        "category": "CodePilot"
       }
     ],
     "keybindings": [
@@ -266,7 +291,7 @@
         {
           "submenu": "codepilot.editor",
           "group": "1_codepilot",
-          "when": "editorHasSelection"
+          "when": "editorTextFocus"
         }
       ],
       "codepilot.editor": [
@@ -285,6 +310,14 @@
         {
           "command": "ai-assistant.documentCode",
           "group": "2@3"
+        },
+        {
+          "command": "ai-assistant.writeTests",
+          "group": "2@4"
+        },
+        {
+          "command": "ai-assistant.fixCode",
+          "group": "2@5"
         }
       ],
       "commandPalette": [
@@ -311,6 +344,18 @@
         {
           "command": "ai-assistant.addSelectionToChat",
           "when": "editorHasSelection"
+        },
+        {
+          "command": "ai-assistant.resolveApproval",
+          "when": "false"
+        },
+        {
+          "command": "ai-assistant.undoCheckpoint",
+          "when": "false"
+        },
+        {
+          "command": "ai-assistant.writeTests",
+          "when": "editorHasSelection"
         }
       ]
     },
@@ -325,10 +370,34 @@
         "title": "Provider",
         "order": 1,
         "properties": {
+          "ai-assistant.providers.active": {
+            "type": "string",
+            "enum": [
+              "ollama",
+              "openai-compatible"
+            ],
+            "enumDescriptions": [
+              "Ollama (recommended for local models)",
+              "Any OpenAI-compatible server: LM Studio, llama.cpp, vLLM, Jan, LocalAI, or a hosted API"
+            ],
+            "default": "ollama",
+            "description": "Which model server CodePilot talks to.",
+            "order": 0
+          },
           "ai-assistant.providers.ollama.baseUrl": {
             "type": "string",
             "default": "http://localhost:11434",
             "description": "URL of the Ollama server."
+          },
+          "ai-assistant.providers.openaiCompatible.baseUrl": {
+            "type": "string",
+            "default": "http://localhost:1234/v1",
+            "markdownDescription": "Base URL of the OpenAI-compatible API (ending in `/v1`). LM Studio: `http://localhost:1234/v1`, llama.cpp: `http://localhost:8080/v1`. Set an API key with **CodePilot: Set API Key**."
+          },
+          "ai-assistant.providers.openaiCompatible.name": {
+            "type": "string",
+            "default": "LM Studio",
+            "description": "Display name for the OpenAI-compatible server."
           }
         }
       },
@@ -590,6 +659,49 @@
             "markdownDeprecationMessage": "Replaced by `#ai-assistant.history.maxSessions#` (migrated automatically)."
           }
         }
+      }
+    ],
+    "chatParticipants": [
+      {
+        "id": "codepilot.chat",
+        "name": "codepilot",
+        "fullName": "CodePilot",
+        "description": "Local AI coding agent (Ollama / LM Studio)",
+        "isSticky": true,
+        "commands": [
+          {
+            "name": "ask",
+            "description": "Ask a question (no changes)"
+          },
+          {
+            "name": "plan",
+            "description": "Investigate and write a plan"
+          },
+          {
+            "name": "agent",
+            "description": "Let the agent work on a task"
+          },
+          {
+            "name": "explain",
+            "description": "Explain the selected code"
+          },
+          {
+            "name": "fix",
+            "description": "Fix problems in the selected code / current file"
+          },
+          {
+            "name": "doc",
+            "description": "Add documentation comments"
+          },
+          {
+            "name": "refactor",
+            "description": "Refactor for readability without changing behaviour"
+          },
+          {
+            "name": "tests",
+            "description": "Write unit tests for the selected code"
+          }
+        ]
       }
     ]
   },

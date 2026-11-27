@@ -8,7 +8,12 @@ function read(): CoreConfig {
   const d = DEFAULT_CONFIG;
   return {
     providers: {
+      active: c.get<string>('providers.active') === 'openai-compatible' ? 'openai-compatible' : 'ollama',
       ollama: { baseUrl: c.get<string>('providers.ollama.baseUrl') || d.providers.ollama.baseUrl },
+      openaiCompatible: {
+        baseUrl: c.get<string>('providers.openaiCompatible.baseUrl') || d.providers.openaiCompatible.baseUrl,
+        name: c.get<string>('providers.openaiCompatible.name') || d.providers.openaiCompatible.name,
+      },
     },
     models: {
       chat: c.get<string>('models.chat') ?? '',

@@ -9,6 +9,7 @@ import type { Host } from '../../core/host';
 import { Message, newId, Part, textOf } from '../../core/protocol/messages';
 import type { ConnectionState, FromWebview, ToWebview, WebviewState } from '../../core/protocol/webview';
 import { OllamaProvider } from '../../core/providers/ollama';
+import { OpenAICompatibleProvider } from '../../core/providers/openaiCompatible';
 import type { LLMProvider, ModelInfo } from '../../core/providers/types';
 import type { ChatMode } from '../../core/protocol/models';
 import { Session, SessionMeta, SessionStore } from '../../core/sessions/sessionStore';
@@ -29,6 +30,7 @@ import type { AttachmentRef } from '../../core/protocol/webview';
 import { resolveAttachments, searchMentions } from './attachments';
 import { McpManager } from '../../core/mcp/manager';
 import type { SlashCommandInfo } from '../../core/protocol/webview';
+import { expandPromptCommand, loadPromptCommands } from '../../core/context/promptCommands';
 import { inputResolver, openMcpConfig, vscodeUserSources } from './mcpHost';
 import type { VsCodeHost } from './vscodeHost';
 
@@ -45,12 +47,13 @@ export interface WebviewSink {
 export class ChatController implements vscode.Disposable {
   private provider: LLMProvider;
   readonly capabilities: CapabilityService;
-  private readonly agent: Agent;
+  readonly agent: Agent;
   readonly tools = new ToolRegistry();
   readonly approvals = new ApprovalBroker();
   readonly mcp: McpManager;
+  private readonly secrets: vscode.SecretStorage;
   readonly permissions: PermissionService;
-  private readonly checkpoints: CheckpointStore;
+  readonly checkpoints: CheckpointStore;
   /** proposed file contents for the diff editor, keyed by virtual uri path */
   readonly proposed = new Map<string, string>();
   private readonly store: SessionStore;
@@ -73,6 +76,7 @@ export class ChatController implements vscode.Disposable {
     private readonly config: VsCodeConfigSource,
     context: vscode.ExtensionContext
   ) {
+    this.secrets = context.secrets;
     fs.mkdirSync(host.storageDir(), { recursive: true });
     this.provider = this.createProvider(config.get());
     this.capabilities = new CapabilityService(
@@ -126,13 +130,13 @@ export class ChatController implements vscode.Disposable {
     this.disposables.push({ dispose: offApprovals });
     this.store = new SessionStore(host.storageDir(), () => this.config.get().history.maxSessions);
     this.session = this.store.create({ workspaceId: host.workspaceId() });
-    this.connection = { status: 'connecting', provider: this.provider.displayName, baseUrl: config.get().providers.ollama.baseUrl };
+    this.connection = { status: 'connecting', provider: this.provider.displayName, baseUrl: this.providerUrl(config.get()) };
 
-    let lastUrl = config.get().providers.ollama.baseUrl;
+    let lastKey = this.providerKey(config.get());
     this.disposables.push(
       config.onDidChange(cfg => {
-        if (cfg.providers.ollama.baseUrl !== lastUrl) {
-          lastUrl = cfg.providers.ollama.baseUrl;
+        if (this.providerKey(cfg) !== lastKey) {
+          lastKey = this.providerKey(cfg);
           this.provider = this.createProvider(cfg);
           this.capabilities.clear();
           void this.refreshModels();
@@ -151,13 +155,48 @@ export class ChatController implements vscode.Disposable {
     );
   }
 
+  /** API key for the OpenAI-compatible provider (SecretStorage) */
+  private apiKey: string | undefined;
+
+  private providerKey(cfg: CoreConfig): string {
+    return JSON.stringify([cfg.providers.active, this.providerUrl(cfg), cfg.providers.openaiCompatible.name]);
+  }
+
+  private providerUrl(cfg: CoreConfig): string {
+    return cfg.providers.active === 'openai-compatible' ? cfg.providers.openaiCompatible.baseUrl : cfg.providers.ollama.baseUrl;
+  }
+
   private createProvider(cfg: CoreConfig): LLMProvider {
+    if (cfg.providers.active === 'openai-compatible') {
+      return new OpenAICompatibleProvider({
+        baseUrl: cfg.providers.openaiCompatible.baseUrl,
+        apiKey: this.apiKey,
+        displayName: cfg.providers.openaiCompatible.name,
+      });
+    }
     return new OllamaProvider({ baseUrl: cfg.providers.ollama.baseUrl });
+  }
+
+  /** Set (or clear) the API key and reconnect. */
+  async setApiKey(key: string | undefined): Promise<void> {
+    this.apiKey = key || undefined;
+    if (key) {
+      await this.secrets.store('openaiCompatible.apiKey', key);
+    } else {
+      await this.secrets.delete('openaiCompatible.apiKey');
+    }
+    this.provider = this.createProvider(this.config.get());
+    this.capabilities.clear();
+    await this.refreshModels();
   }
 
   // ------------------------------------------------------------------ lifecycle
 
   async init(): Promise<void> {
+    this.apiKey = await this.secrets.get('openaiCompatible.apiKey');
+    if (this.apiKey && this.config.get().providers.active === 'openai-compatible') {
+      this.provider = this.createProvider(this.config.get());
+    }
     const recent = (await this.store.list(this.host.workspaceId()))[0];
     if (recent) {
       const s = await this.store.load(recent.id);
@@ -193,9 +232,13 @@ export class ChatController implements vscode.Disposable {
     return [...builtin, ...this.extraSlashCommands(), ...mcp];
   }
 
-  /** hook for prompt-file commands (Phase 5) */
-  protected extraSlashCommands(): SlashCommandInfo[] {
-    return [];
+  /** /explain, /fix … and prompt files from .codepilot/prompts */
+  private extraSlashCommands(): SlashCommandInfo[] {
+    return loadPromptCommands(this.host.workspaceRoot()).map(c => ({
+      name: c.name,
+      description: c.description + (c.source === 'prompt-file' ? ` (${path.basename(c.file ?? '')})` : ''),
+      source: c.source,
+    }));
   }
 
   async mcpAction(server: string, action: 'start' | 'stop' | 'restart' | 'enable' | 'disable' | 'trust' | 'log'): Promise<void> {
@@ -284,6 +327,28 @@ export class ChatController implements vscode.Disposable {
   }
 
   // ------------------------------------------------------------------ state
+
+  get vscodeHost(): VsCodeHost {
+    return this.host;
+  }
+
+  get defaultMode(): ChatMode {
+    return this.config.get().agent.defaultMode;
+  }
+
+  /** Restore a checkpoint taken outside the sidebar (e.g. native chat). */
+  async restoreCheckpoint(sessionId: string, turnId: string): Promise<void> {
+    const ok = await vscode.window.showWarningMessage('Revert the files changed in this response?', { modal: true }, 'Revert');
+    if (ok !== 'Revert') {
+      return;
+    }
+    try {
+      const files = await this.checkpoints.restore(sessionId, turnId, createWorkspaceFs(this.host));
+      void vscode.window.showInformationMessage(`CodePilot: reverted ${files.length} file(s).`);
+    } catch (err) {
+      void vscode.window.showErrorMessage(`CodePilot: could not revert: ${(err as Error).message}`);
+    }
+  }
 
   getProvider(): LLMProvider {
     return this.provider;
@@ -388,7 +453,7 @@ export class ChatController implements vscode.Disposable {
   private modelInfos: ModelInfo[] = [];
 
   private async doRefreshModels(): Promise<void> {
-    const baseUrl = this.config.get().providers.ollama.baseUrl;
+    const baseUrl = this.providerUrl(this.config.get());
     this.connection = { status: 'connecting', provider: this.provider.displayName, baseUrl };
     this.broadcastState({ connection: this.connection });
     this.stateEmitter.fire();
@@ -558,6 +623,25 @@ export class ChatController implements vscode.Disposable {
 
   async send(text: string, attachments: AttachmentRef[] = []): Promise<void> {
     text = text.trim();
+    // /explain, /fix, prompt files …
+    let modeOverride: ChatMode | undefined;
+    const expanded = expandPromptCommand(text, loadPromptCommands(this.host.workspaceRoot()));
+    if (expanded) {
+      text = expanded.text;
+      modeOverride = expanded.command.mode;
+      const editor = vscode.window.activeTextEditor ?? vscode.window.visibleTextEditors[0];
+      const hasContext = attachments.some(a => a.kind === 'selection' || a.kind === 'file');
+      if (expanded.command.attachSelection && !hasContext && editor) {
+        attachments = [...attachments, { kind: 'selection' }];
+      }
+      if (expanded.command.attachProblems && editor && !attachments.some(a => a.kind === 'problems')) {
+        const rel = vscode.workspace.asRelativePath(editor.document.uri);
+        const diags = await this.host.diagnostics(rel);
+        if (diags.some(d => d.severity === 'error' || d.severity === 'warning')) {
+          attachments = [...attachments, { kind: 'problems', path: rel }];
+        }
+      }
+    }
     if ((!text && attachments.length === 0 && !this.pendingParts?.length) || this.busy) {
       return;
     }
@@ -590,6 +674,7 @@ export class ChatController implements vscode.Disposable {
     session.messages.push(userMsg);
     session.model = model;
     session.mode = this.currentMode;
+    const turnMode = modeOverride ?? session.mode;
     this.abort = new AbortController();
     this.broadcastState({ busy: true });
     this.postSession();
@@ -603,7 +688,7 @@ export class ChatController implements vscode.Disposable {
       }
       for await (const ev of this.agent.runTurn(this.historyForModel(session), {
         model,
-        mode: session.mode,
+        mode: turnMode,
         signal: this.abort.signal,
         sessionId: session.id,
         userMessageId: userMsg.id,

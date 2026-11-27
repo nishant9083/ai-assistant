@@ -6,6 +6,14 @@ All notable changes to the "CodePilot AI Assistant" extension will be documented
 
 Work in progress on branch `feat/agentic-v2`. See [docs/UPGRADE_PLAN.md](docs/UPGRADE_PLAN.md).
 
+### Phase 5 — Native chat, providers, inline, commands
+- **`@codepilot` in VS Code's Chat view**: same agent, modes and tools. Edits show as diffs, commands with their output, approvals as buttons, and an *Undo these changes* button after file edits. Commands: `/ask /plan /agent /explain /fix /doc /refactor /tests`; `#file` / selection references become attachments.
+- **OpenAI-compatible provider** (`ai-assistant.providers.active`): LM Studio, llama.cpp server, vLLM, Jan, LocalAI or hosted APIs. Streaming, tool calls, vision, reasoning output; LM Studio's model capabilities are read from its REST API, otherwise tool support is probed once. API key via *CodePilot: Set API Key* (secret storage).
+- **Prompt commands** in the sidebar: `/explain /fix /doc /refactor /tests` attach the selection (and problems for `/fix`) and pick a suitable mode; custom commands from `.codepilot/prompts/*.md` and `~/.codepilot/prompts/*.md` (front matter: `description`, `mode`, `selection`; `$ARGUMENTS` placeholder).
+- **Code actions**: *Fix with CodePilot* quick fix on errors/warnings; Explain / Refactor / Document / Write Tests on selections — all routed through the chat.
+- **Inline completions rewrite**: fill-in-the-middle for models that support it, single- vs multi-line by context, type-through cache, no mid-word suggestions, overlap trimming with the text after the cursor, speed-adaptive debounce, respects `editor.inlineSuggest.enabled`.
+- Integration tests run in a real VS Code (`npm test`).
+
 ### Phase 4 — MCP
 - **MCP client** (official SDK) with stdio, Streamable HTTP and SSE transports (URL-only configs try HTTP, then SSE).
 - **Reads every common config format** and merges them (later wins): `~/.codepilot/mcp.json`, VS Code user `mcp.json` / `mcp` setting, `.mcp.json` (Claude), `.cursor/mcp.json`, `.vscode/mcp.json`, `.codepilot/mcp.json`, and `ai-assistant.mcp.servers`. JSON with comments, `${workspaceFolder}`, `${env:…}`, `${input:…}` (asked once, stored in SecretStorage) and `envFile` are supported. Config files are watched and servers restart when they change.

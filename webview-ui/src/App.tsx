@@ -23,7 +23,13 @@ function ConnectionBanner({ state }: { state: UiState }) {
         <strong>Cannot reach {c.provider}</strong>
         <div className="muted">{c.error}</div>
         <div className="muted">
-          Make sure Ollama is installed and running (<code>ollama serve</code>), or change the server URL in settings.
+          {c.provider === 'Ollama' ? (
+            <>
+              Make sure Ollama is installed and running (<code>ollama serve</code>), or change the server URL in settings.
+            </>
+          ) : (
+            <>Make sure {c.provider} is running at <code>{c.baseUrl}</code> with its server enabled, or change the URL in settings.</>
+          )}
         </div>
       </div>
       <div className="banner-actions">

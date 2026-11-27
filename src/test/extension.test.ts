@@ -6,6 +6,15 @@ suite('Extension Test Suite', () => {
 		assert.ok(vscode.extensions.getExtension('nishant-vscode-ext.code-pilot'));
 	});
 
+	test('Extension activates without errors', async () => {
+		const ext = vscode.extensions.getExtension('nishant-vscode-ext.code-pilot');
+		await ext?.activate();
+		assert.ok(ext?.isActive);
+		const cfg = vscode.workspace.getConfiguration('ai-assistant');
+		assert.strictEqual(cfg.get('permissions.mode'), 'manual');
+		assert.strictEqual(cfg.get('providers.active'), 'ollama');
+	});
+
 	test('Should register commands', async () => {
 		await vscode.extensions.getExtension('nishant-vscode-ext.code-pilot')?.activate();
 		const commands = await vscode.commands.getCommands(true);
@@ -19,6 +28,12 @@ suite('Extension Test Suite', () => {
 			'ai-assistant.refactorCode',
 			'ai-assistant.documentCode',
 			'ai-assistant.toggleInlineSuggestions',
+			'ai-assistant.showMcp',
+			'ai-assistant.compactChat',
+			'ai-assistant.exportChat',
+			'ai-assistant.fixCode',
+			'ai-assistant.setApiKey',
+			'ai-assistant.resolveApproval',
 			// v1 aliases
 			'ai-assistant.askOllama',
 			'ai-assistant.configureOllama',

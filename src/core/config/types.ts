@@ -5,7 +5,10 @@ import type { ModelCapabilities } from '../providers/types';
 /** Host-independent configuration. Hosts map their own settings onto this shape. */
 export interface CoreConfig {
   providers: {
+    active: 'ollama' | 'openai-compatible';
     ollama: { baseUrl: string };
+    /** LM Studio, llama.cpp server, vLLM, Jan, hosted APIs… (API key lives in secret storage) */
+    openaiCompatible: { baseUrl: string; name: string };
   };
   models: {
     /** model used for chat / agent */
@@ -71,7 +74,11 @@ export interface CoreConfig {
 }
 
 export const DEFAULT_CONFIG: CoreConfig = {
-  providers: { ollama: { baseUrl: 'http://localhost:11434' } },
+  providers: {
+    active: 'ollama',
+    ollama: { baseUrl: 'http://localhost:11434' },
+    openaiCompatible: { baseUrl: 'http://localhost:1234/v1', name: 'LM Studio' },
+  },
   models: { chat: '', completion: '', utility: '', overrides: {} },
   chat: { temperature: 0.4, showThinking: true },
   agent: { defaultMode: 'agent', maxSteps: 0, compatToolCalling: false },

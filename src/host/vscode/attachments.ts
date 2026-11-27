@@ -83,11 +83,17 @@ export async function resolveAttachments(
           break;
         }
         case 'problems': {
-          const diags = (await host.diagnostics()).filter(d => d.severity === 'error' || d.severity === 'warning');
+          const diags = (await host.diagnostics(ref.path)).filter(d => d.severity === 'error' || d.severity === 'warning');
           const text = diags.length
             ? diags.slice(0, 150).map(d => `${d.path}:${d.line}:${d.column} ${d.severity}: ${d.message}${d.source ? ` (${d.source})` : ''}`).join('\n')
             : 'No errors or warnings.';
-          parts.push({ type: 'attachment', kind: 'problems', label: `Problems (${diags.length})`, ...clip(text, perItem) });
+          parts.push({
+            type: 'attachment',
+            kind: 'problems',
+            label: `Problems${ref.path ? ` in ${path.basename(ref.path)}` : ''} (${diags.length})`,
+            path: ref.path,
+            ...clip(text, perItem),
+          });
           break;
         }
       }

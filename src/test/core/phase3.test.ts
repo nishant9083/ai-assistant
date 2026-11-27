@@ -153,7 +153,7 @@ suite('core: agent context handling', () => {
       [call('write_file', { path: 'a.js', content: 'function a() {}' })],
       [{ type: 'text', text: 'Created a.js' }],
     ]);
-    env.cfg.permissions.mode = 'auto';
+    env.cfg.permissions = { ...env.cfg.permissions, mode: 'auto' };
     env.tools.register(writeTool as Tool<never>);
     const { events, messages } = await run(env.agent, 'agent', [user('create a.js with a function a')]);
     assert.ok(events.some(e => e.type === 'notice' && e.code === 'apply_nudge'));

@@ -1,12 +1,13 @@
 import * as vscode from 'vscode';
 import { ChatController, PROPOSED_SCHEME } from './host/vscode/chatController';
 import { CHAT_VIEW_ID, ChatViewProvider } from './host/vscode/chatViewProvider';
-import { buildCodeActionPrompt, CodeActionKind, CodePilotCodeActions } from './host/vscode/codeActions';
+import { CodeActionKind, CodePilotCodeActions, selectForFix } from './host/vscode/codeActions';
 import { migrateLegacySettings, VsCodeConfigSource } from './host/vscode/config';
 import { InlineCompletionProvider } from './host/vscode/inlineCompletions';
 import { ModelStatusBar, pickModel } from './host/vscode/modelStatusBar';
 import { clearStoredInputs, openMcpConfig } from './host/vscode/mcpHost';
 import { OutputLogger, VsCodeHost } from './host/vscode/vscodeHost';
+import { registerChatParticipant } from './host/vscode/chatParticipant';
 
 let controller: ChatController | undefined;
 
@@ -21,6 +22,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
   controller = new ChatController(host, config, context);
   const chatView = new ChatViewProvider(context.extensionUri, controller);
   const statusBar = new ModelStatusBar(controller);
+  const inline = new InlineCompletionProvider(controller, config);
 
   context.subscriptions.push(
     config,
@@ -29,10 +31,8 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     vscode.window.registerWebviewViewProvider(CHAT_VIEW_ID, chatView, {
       webviewOptions: { retainContextWhenHidden: true },
     }),
-    vscode.languages.registerInlineCompletionItemProvider(
-      { pattern: '**' },
-      new InlineCompletionProvider(controller, config)
-    ),
+    inline,
+    vscode.languages.registerInlineCompletionItemProvider({ pattern: '**' }, inline),
     vscode.workspace.registerTextDocumentContentProvider(PROPOSED_SCHEME, {
       provideTextDocumentContent: uri => controller?.proposed.get(uri.path) ?? '',
     }),
@@ -43,11 +43,12 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
 
   const c = controller;
   const runCodeAction = async (kind: CodeActionKind) => {
-    const prompt = buildCodeActionPrompt(kind);
-    if (prompt) {
-      await chatView.reveal();
-      await c.send(prompt);
+    if (!vscode.window.activeTextEditor) {
+      void vscode.window.showWarningMessage('CodePilot: open a file first.');
+      return;
     }
+    await chatView.reveal();
+    await c.send(`/${kind}`);
   };
 
   const commands: Record<string, (...args: unknown[]) => unknown> = {
@@ -88,7 +89,14 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     },
     'ai-assistant.explainCode': () => runCodeAction('explain'),
     'ai-assistant.refactorCode': () => runCodeAction('refactor'),
-    'ai-assistant.documentCode': () => runCodeAction('document'),
+    'ai-assistant.documentCode': () => runCodeAction('doc'),
+    'ai-assistant.writeTests': () => runCodeAction('tests'),
+    'ai-assistant.fixCode': async (uri?: unknown, range?: unknown) => {
+      if (uri instanceof vscode.Uri && range instanceof vscode.Range) {
+        await selectForFix(uri, range);
+      }
+      await runCodeAction('fix');
+    },
     'ai-assistant.addSelectionToChat': async () => {
       const editor = vscode.window.activeTextEditor;
       if (!editor || editor.selection.isEmpty) {
@@ -116,6 +124,24 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
   for (const [legacy, target] of Object.entries(aliases)) {
     context.subscriptions.push(vscode.commands.registerCommand(legacy, () => commands[target]()));
   }
+
+  const participant = registerChatParticipant(context, controller);
+  if (participant) {
+    context.subscriptions.push(participant);
+  }
+  context.subscriptions.push(
+    vscode.commands.registerCommand('ai-assistant.setApiKey', async () => {
+      const key = await vscode.window.showInputBox({
+        title: 'API key for the OpenAI-compatible provider',
+        prompt: 'Stored in VS Code secret storage. Leave empty to remove the key.',
+        password: true,
+        ignoreFocusOut: true,
+      });
+      if (key !== undefined) {
+        await c.setApiKey(key.trim());
+      }
+    })
+  );
 
   void controller.init().catch(err => logger.error(`Init failed: ${(err as Error).message}`));
 }

@@ -1,46 +1,46 @@
 import * as vscode from 'vscode';
 
-export type CodeActionKind = 'explain' | 'refactor' | 'document';
+export type CodeActionKind = 'explain' | 'refactor' | 'doc' | 'fix' | 'tests';
 
-const ACTIONS: { kind: CodeActionKind; title: string; command: string }[] = [
-  { kind: 'explain', title: 'CodePilot: Explain Code', command: 'ai-assistant.explainCode' },
-  { kind: 'refactor', title: 'CodePilot: Refactor Code', command: 'ai-assistant.refactorCode' },
-  { kind: 'document', title: 'CodePilot: Document Code', command: 'ai-assistant.documentCode' },
+const ACTIONS: { title: string; command: string }[] = [
+  { title: 'CodePilot: Explain', command: 'ai-assistant.explainCode' },
+  { title: 'CodePilot: Refactor', command: 'ai-assistant.refactorCode' },
+  { title: 'CodePilot: Document', command: 'ai-assistant.documentCode' },
+  { title: 'CodePilot: Write Tests', command: 'ai-assistant.writeTests' },
 ];
 
-const INSTRUCTIONS: Record<CodeActionKind, string> = {
-  explain: 'Explain what this code does, step by step, and point out anything surprising or risky.',
-  refactor:
-    'Refactor this code to improve readability and maintainability without changing behaviour. Show the refactored code and briefly list the changes.',
-  document:
-    'Add documentation comments to this code following the conventions of the language. Return the documented code.',
-};
-
-/** Lightbulb entries for the current selection. */
+/** Lightbulb entries: quick fix for diagnostics, plus explain/refactor/document for selections. */
 export class CodePilotCodeActions implements vscode.CodeActionProvider {
-  static readonly kinds = [vscode.CodeActionKind.RefactorRewrite];
+  static readonly kinds = [vscode.CodeActionKind.QuickFix, vscode.CodeActionKind.RefactorRewrite];
 
-  provideCodeActions(_doc: vscode.TextDocument, range: vscode.Range | vscode.Selection): vscode.CodeAction[] {
-    if (range.isEmpty) {
-      return [];
+  provideCodeActions(doc: vscode.TextDocument, range: vscode.Range | vscode.Selection, context: vscode.CodeActionContext): vscode.CodeAction[] {
+    const out: vscode.CodeAction[] = [];
+    const problems = context.diagnostics.filter(
+      d => d.severity === vscode.DiagnosticSeverity.Error || d.severity === vscode.DiagnosticSeverity.Warning
+    );
+    if (problems.length) {
+      const fix = new vscode.CodeAction('Fix with CodePilot', vscode.CodeActionKind.QuickFix);
+      fix.diagnostics = problems;
+      const r = problems.reduce((acc, d) => acc.union(d.range), problems[0].range);
+      fix.command = { command: 'ai-assistant.fixCode', title: 'Fix with CodePilot', arguments: [doc.uri, r] };
+      out.push(fix);
     }
-    return ACTIONS.map(a => {
-      const action = new vscode.CodeAction(a.title, vscode.CodeActionKind.RefactorRewrite);
-      action.command = { command: a.command, title: a.title };
-      return action;
-    });
+    if (!range.isEmpty) {
+      for (const a of ACTIONS) {
+        const action = new vscode.CodeAction(a.title, vscode.CodeActionKind.RefactorRewrite);
+        action.command = { command: a.command, title: a.title };
+        out.push(action);
+      }
+    }
+    return out;
   }
 }
 
-/** Build the chat message for a code action from the active selection. */
-export function buildCodeActionPrompt(kind: CodeActionKind): string | undefined {
-  const editor = vscode.window.activeTextEditor;
-  if (!editor || editor.selection.isEmpty) {
-    void vscode.window.showWarningMessage('CodePilot: select some code first.');
-    return undefined;
-  }
-  const doc = editor.document;
-  const sel = editor.selection;
-  const file = vscode.workspace.asRelativePath(doc.uri);
-  return `${INSTRUCTIONS[kind]}\n\n\`${file}\` lines ${sel.start.line + 1}-${sel.end.line + 1}:\n\`\`\`${doc.languageId}\n${doc.getText(sel)}\n\`\`\``;
+/** Select the lines around a diagnostic range so /fix gets useful context. */
+export async function selectForFix(uri: vscode.Uri, range: vscode.Range): Promise<void> {
+  const doc = await vscode.workspace.openTextDocument(uri);
+  const editor = await vscode.window.showTextDocument(doc, { preserveFocus: true });
+  const start = Math.max(0, range.start.line - 5);
+  const end = Math.min(doc.lineCount - 1, range.end.line + 5);
+  editor.selection = new vscode.Selection(start, 0, end, doc.lineAt(end).text.length);
 }
