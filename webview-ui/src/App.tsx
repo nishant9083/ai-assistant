@@ -4,6 +4,7 @@ import type { ApprovalRequest, CheckpointInfo } from '../../src/core/protocol/pe
 import { Composer } from './components/Composer';
 import { Markdown } from './components/Markdown';
 import { HistoryPanel } from './components/HistoryPanel';
+import { McpPanel } from './components/McpPanel';
 import { MessageView, ToolContext } from './components/MessageView';
 import { MODE_INFO } from './components/ModeSelector';
 import { TodoItem, TodoList, todosOf } from './components/ToolCard';
@@ -282,6 +283,7 @@ export function App() {
           onClose={() => dispatch({ type: 'toggle_history', open: false })}
         />
       )}
+      {state.mcpOpen && <McpPanel servers={state.mcpServers} onClose={() => dispatch({ type: 'toggle_mcp', open: false })} />}
       <ConnectionBanner state={state} />
       <div className="messages" ref={listRef} onScroll={onScroll}>
         {!state.ready ? null : showEmpty ? (

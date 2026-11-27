@@ -6,6 +6,14 @@ All notable changes to the "CodePilot AI Assistant" extension will be documented
 
 Work in progress on branch `feat/agentic-v2`. See [docs/UPGRADE_PLAN.md](docs/UPGRADE_PLAN.md).
 
+### Phase 4 — MCP
+- **MCP client** (official SDK) with stdio, Streamable HTTP and SSE transports (URL-only configs try HTTP, then SSE).
+- **Reads every common config format** and merges them (later wins): `~/.codepilot/mcp.json`, VS Code user `mcp.json` / `mcp` setting, `.mcp.json` (Claude), `.cursor/mcp.json`, `.vscode/mcp.json`, `.codepilot/mcp.json`, and `ai-assistant.mcp.servers`. JSON with comments, `${workspaceFolder}`, `${env:…}`, `${input:…}` (asked once, stored in SecretStorage) and `envFile` are supported. Config files are watched and servers restart when they change.
+- **Workspace trust**: servers defined in a workspace don't start until you trust them; trust is tied to the exact command / URL.
+- **MCP tools in the agent**: exposed as `mcp__<server>__<tool>`; read-only tools (per server annotations) run freely and are available in Ask/Plan, others follow the permission mode. Rules support wildcards, e.g. `mcp__github__*`.
+- **MCP prompts** appear as `/mcp.<server>.<prompt>` slash commands (arguments are asked for, the result goes into the composer).
+- **MCP panel** (plug icon in the chat title bar): status, errors, logs, start/stop/restart, enable/disable servers, per-tool toggles, add/edit config.
+
 ### Phase 3 — Context and history
 - **Automatic compaction**: when a chat approaches the model's context window, older messages are summarized (goal, decisions, work done, current state, next steps) and the model continues from the summary. `/compact`, the context meter or *CodePilot: Compact Chat* do it on demand. A divider in the chat shows where the summary starts.
 - Older tool output is shortened before being re-sent, so long agent sessions use far less context.

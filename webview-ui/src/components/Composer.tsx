@@ -19,12 +19,7 @@ interface Chip {
   title?: string;
 }
 
-const SLASH_COMMANDS = [
-  { name: 'compact', description: 'Summarize older messages to free up context' },
-  { name: 'new', description: 'Start a new chat' },
-  { name: 'retry', description: 'Run the last message again' },
-  { name: 'export', description: 'Export this chat as Markdown' },
-];
+const BUILTIN_ACTIONS = new Set(['compact', 'new', 'retry', 'export']);
 
 const CHIP_ICON: Record<AttachmentRef['kind'], string> = {
   file: 'file',
@@ -138,8 +133,20 @@ export function Composer({ state, onCancelEdit }: { state: UiState; onCancelEdit
   };
 
   const runSlash = (name: string) => {
-    setText('');
+    const cmd = state.slashCommands.find(c => c.name === name);
     setPopup(null);
+    if (cmd?.source === 'mcp') {
+      setText('');
+      post({ type: 'run_mcp_prompt', server: cmd.server!, prompt: cmd.prompt! });
+      return;
+    }
+    if (!BUILTIN_ACTIONS.has(name)) {
+      // prompt commands (e.g. /explain, prompt files) are sent with the message
+      setText(`/${name} `);
+      ref.current?.focus();
+      return;
+    }
+    setText('');
     switch (name) {
       case 'compact':
         post({ type: 'compact' });
@@ -161,13 +168,16 @@ export function Composer({ state, onCancelEdit }: { state: UiState; onCancelEdit
       return [];
     }
     if (popup.kind === 'slash') {
-      return SLASH_COMMANDS.filter(c => c.name.startsWith(popup.query.toLowerCase())).map(c => ({
-        key: c.name,
-        label: `/${c.name}`,
-        detail: c.description,
-        icon: 'symbol-event',
-        pick: () => runSlash(c.name),
-      }));
+      const q = popup.query.toLowerCase();
+      return state.slashCommands
+        .filter(c => c.name.toLowerCase().startsWith(q) || (q.length > 1 && c.name.toLowerCase().includes(q)))
+        .map(c => ({
+          key: c.name,
+          label: `/${c.name}`,
+          detail: c.description,
+          icon: c.source === 'mcp' ? 'plug' : c.source === 'prompt-file' ? 'file-text' : 'symbol-event',
+          pick: () => runSlash(c.name),
+        }));
     }
     const res = state.mentionResults;
     if (!res || res.requestId !== lastRequest.current) {
@@ -186,7 +196,7 @@ export function Composer({ state, onCancelEdit }: { state: UiState; onCancelEdit
 
   const updatePopup = (value: string, caret: number) => {
     const before = value.slice(0, caret);
-    const slash = /^\/(\w*)$/.exec(before);
+    const slash = /^\/([\w.-]*)$/.exec(before);
     if (slash && !chips.length) {
       setPopup({ kind: 'slash', query: slash[1], start: 0 });
       return;
@@ -210,7 +220,7 @@ export function Composer({ state, onCancelEdit }: { state: UiState; onCancelEdit
       return;
     }
     const slash = /^\/(\w+)\s*$/.exec(text.trim());
-    if (slash && SLASH_COMMANDS.some(c => c.name === slash[1]) && !chips.length) {
+    if (slash && BUILTIN_ACTIONS.has(slash[1]) && !chips.length) {
       runSlash(slash[1]);
       return;
     }

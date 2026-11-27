@@ -27,6 +27,7 @@ export interface UiState extends WebviewState {
   pending: Message | null;
   lastUsage?: { usage: Usage; contextWindow: number };
   historyOpen: boolean;
+  mcpOpen: boolean;
   /** composer text injected by the host */
   prefill?: { text: string; send?: boolean; nonce: number };
   focusNonce: number;
@@ -53,12 +54,16 @@ export const initialState: UiState = {
   settings: { showThinking: true },
   pending: null,
   historyOpen: false,
+  mcpOpen: false,
+  mcpServers: [],
+  slashCommands: [],
   focusNonce: 0,
 };
 
 export type Action =
   | ToWebview
   | { type: 'toggle_history'; open?: boolean }
+  | { type: 'toggle_mcp'; open?: boolean }
   | { type: 'start_edit'; messageId: string; text: string }
   | { type: 'cancel_edit' };
 
@@ -172,7 +177,11 @@ export function reducer(s: UiState, a: Action): UiState {
     case 'focus_input':
       return { ...s, focusNonce: s.focusNonce + 1, historyOpen: false };
     case 'show_history':
-      return { ...s, historyOpen: a.visible ?? !s.historyOpen };
+      return { ...s, historyOpen: a.visible ?? !s.historyOpen, mcpOpen: false };
+    case 'show_mcp':
+      return { ...s, mcpOpen: a.visible ?? !s.mcpOpen, historyOpen: false };
+    case 'toggle_mcp':
+      return { ...s, mcpOpen: a.open ?? !s.mcpOpen };
     case 'mention_results':
       return { ...s, mentionResults: { requestId: a.requestId, items: a.items } };
     case 'start_edit':

@@ -27,6 +27,9 @@ import { generateTitle, sessionToMarkdown } from '../../core/context/sessionUtil
 import { messageTokens } from '../../core/agent/agent';
 import type { AttachmentRef } from '../../core/protocol/webview';
 import { resolveAttachments, searchMentions } from './attachments';
+import { McpManager } from '../../core/mcp/manager';
+import type { SlashCommandInfo } from '../../core/protocol/webview';
+import { inputResolver, openMcpConfig, vscodeUserSources } from './mcpHost';
 import type { VsCodeHost } from './vscodeHost';
 
 export const PROPOSED_SCHEME = 'codepilot-proposed';
@@ -45,6 +48,7 @@ export class ChatController implements vscode.Disposable {
   private readonly agent: Agent;
   readonly tools = new ToolRegistry();
   readonly approvals = new ApprovalBroker();
+  readonly mcp: McpManager;
   readonly permissions: PermissionService;
   private readonly checkpoints: CheckpointStore;
   /** proposed file contents for the diff editor, keyed by virtual uri path */
@@ -66,7 +70,8 @@ export class ChatController implements vscode.Disposable {
 
   constructor(
     private readonly host: VsCodeHost,
-    private readonly config: VsCodeConfigSource
+    private readonly config: VsCodeConfigSource,
+    context: vscode.ExtensionContext
   ) {
     fs.mkdirSync(host.storageDir(), { recursive: true });
     this.provider = this.createProvider(config.get());
@@ -76,6 +81,23 @@ export class ChatController implements vscode.Disposable {
       path.join(host.storageDir(), 'runtime-profiles.json')
     );
     registerBuiltinTools(this.tools, host);
+    this.mcp = new McpManager({
+      host,
+      config: () => this.config.get(),
+      registry: this.tools,
+      storageDir: host.storageDir(),
+      hostSources: vscodeUserSources(context),
+      resolveInput: inputResolver(context),
+    });
+    const offMcp = this.mcp.onDidChange(() => this.broadcastState({ mcpServers: this.mcp.list(), slashCommands: this.slashCommands() }));
+    this.disposables.push({ dispose: offMcp });
+    // re-read MCP configs when any of the known files change
+    const watcher = vscode.workspace.createFileSystemWatcher('**/{.mcp.json,.vscode/mcp.json,.cursor/mcp.json,.codepilot/mcp.json}');
+    const onCfg = () => void this.mcp.reload();
+    watcher.onDidChange(onCfg);
+    watcher.onDidCreate(onCfg);
+    watcher.onDidDelete(onCfg);
+    this.disposables.push(watcher);
     this.permissions = new PermissionService({
       config: () => this.config.get(),
       host,
@@ -116,6 +138,7 @@ export class ChatController implements vscode.Disposable {
           void this.refreshModels();
         } else {
           this.capabilities.resetContextChoices();
+          void this.mcp.reload();
           this.rebuildSummaries();
           this.broadcastState({
             settings: { showThinking: cfg.chat.showThinking },
@@ -143,7 +166,109 @@ export class ChatController implements vscode.Disposable {
       }
     }
     await this.refreshSessions();
+    void this.mcp.reload();
     await this.refreshModels();
+  }
+
+  /** Commands for the composer's "/" menu. */
+  slashCommands(): SlashCommandInfo[] {
+    const builtin: SlashCommandInfo[] = [
+      { name: 'compact', description: 'Summarize older messages to free up context', source: 'builtin' },
+      { name: 'new', description: 'Start a new chat', source: 'builtin' },
+      { name: 'retry', description: 'Run the last message again', source: 'builtin' },
+      { name: 'export', description: 'Export this chat as Markdown', source: 'builtin' },
+    ];
+    const mcp: SlashCommandInfo[] = this.mcp
+      .list()
+      .filter(s => s.status === 'running')
+      .flatMap(s =>
+        s.prompts.map(p => ({
+          name: `mcp.${s.name}.${p.name}`,
+          description: p.description ?? `Prompt from MCP server ${s.name}`,
+          source: 'mcp' as const,
+          server: s.name,
+          prompt: p.name,
+        }))
+      );
+    return [...builtin, ...this.extraSlashCommands(), ...mcp];
+  }
+
+  /** hook for prompt-file commands (Phase 5) */
+  protected extraSlashCommands(): SlashCommandInfo[] {
+    return [];
+  }
+
+  async mcpAction(server: string, action: 'start' | 'stop' | 'restart' | 'enable' | 'disable' | 'trust' | 'log'): Promise<void> {
+    const disabled = this.config.get().mcp.disabledServers;
+    switch (action) {
+      case 'trust': {
+        const cfg = this.mcp.configOf(server);
+        const what = cfg?.command ? `run the command:\n\n${[cfg.command, ...(cfg.args ?? [])].join(' ')}` : `connect to ${cfg?.url}`;
+        const ok = await vscode.window.showWarningMessage(
+          `Trust MCP server "${server}" from ${cfg?.source}?`,
+          { modal: true, detail: `This workspace wants CodePilot to ${what}\n\nOnly trust servers from sources you trust — they run with your permissions.` },
+          'Trust and start'
+        );
+        if (ok) {
+          await this.mcp.trustAndStart(server);
+        }
+        break;
+      }
+      case 'start':
+      case 'restart':
+        await this.mcp.restart(server);
+        break;
+      case 'stop':
+        await this.mcp.stop(server);
+        break;
+      case 'enable':
+        await this.config.update('mcp.disabledServers', disabled.filter(s => s !== server));
+        break;
+      case 'disable':
+        await this.config.update('mcp.disabledServers', [...new Set([...disabled, server])]);
+        break;
+      case 'log': {
+        const doc = await vscode.workspace.openTextDocument({ content: this.mcp.log(server).join('\n') || '(no output yet)', language: 'log' });
+        await vscode.window.showTextDocument(doc, { preview: true });
+        break;
+      }
+    }
+  }
+
+  async toggleMcpTool(server: string, tool: string, enabled: boolean): Promise<void> {
+    const key = `${server}/${tool}`;
+    const current = this.config.get().mcp.disabledTools;
+    const next = enabled ? current.filter(t => t !== key) : [...new Set([...current, key])];
+    await this.config.update('mcp.disabledTools', next);
+  }
+
+  async runMcpPrompt(server: string, prompt: string): Promise<void> {
+    const view = this.mcp.list().find(s => s.name === server);
+    const p = view?.prompts.find(x => x.name === prompt);
+    if (!p) {
+      return;
+    }
+    const args: Record<string, string> = {};
+    for (const a of p.arguments) {
+      const v = await vscode.window.showInputBox({
+        title: `${server}: ${prompt}`,
+        prompt: a.description ?? a.name,
+        placeHolder: a.name + (a.required ? '' : ' (optional)'),
+        ignoreFocusOut: true,
+      });
+      if (v === undefined) {
+        return;
+      }
+      if (v || a.required) {
+        args[a.name] = v;
+      }
+    }
+    try {
+      const text = await this.mcp.getPrompt(server, prompt, args);
+      this.prefill(text, false);
+    } catch (err) {
+      void vscode.window.showErrorMessage(`CodePilot: ${(err as Error).message}`);
+    }
   }
 
   attach(view: WebviewSink): vscode.Disposable {
@@ -153,6 +278,7 @@ export class ChatController implements vscode.Disposable {
 
   dispose(): void {
     this.abort?.abort();
+    void this.mcp.dispose();
     this.disposables.forEach(d => d.dispose());
     this.stateEmitter.dispose();
   }
@@ -209,6 +335,8 @@ export class ChatController implements vscode.Disposable {
       permissionMode: this.config.get().permissions.mode,
       approvals: this.approvals.list(this.session.id),
       rulesFiles: this.rulesFiles(),
+      mcpServers: this.mcp.list(),
+      slashCommands: this.slashCommands(),
       workspaceId: this.host.workspaceId(),
       settings: { showThinking: this.config.get().chat.showThinking },
     };
@@ -350,6 +478,21 @@ export class ChatController implements vscode.Disposable {
         break;
       case 'export_session':
         await this.exportSession(msg.id);
+        break;
+      case 'mcp_action':
+        await this.mcpAction(msg.server, msg.action);
+        break;
+      case 'mcp_toggle_tool':
+        await this.toggleMcpTool(msg.server, msg.tool, msg.enabled);
+        break;
+      case 'mcp_open_config':
+        await openMcpConfig(this.host.workspaceRoot());
+        break;
+      case 'mcp_reload':
+        await this.mcp.reload();
+        break;
+      case 'run_mcp_prompt':
+        await this.runMcpPrompt(msg.server, msg.prompt);
         break;
       case 'search_mentions':
         view.post({ type: 'mention_results', requestId: msg.requestId, items: await searchMentions(msg.query, this.host) });
@@ -847,6 +990,10 @@ export class ChatController implements vscode.Disposable {
 
   showHistory(): void {
     this.post({ type: 'show_history' });
+  }
+
+  showMcp(): void {
+    this.post({ type: 'show_mcp' });
   }
 }
 

@@ -55,6 +55,15 @@ export interface CoreConfig {
   history: {
     maxSessions: number;
   };
+  mcp: {
+    enabled: boolean;
+    /** servers defined directly in settings (VS Code / Claude format) */
+    servers: Record<string, unknown>;
+    disabledServers: string[];
+    /** "server/tool" or "mcp__server__tool" */
+    disabledTools: string[];
+    toolTimeoutSeconds: number;
+  };
   inline: {
     enabled: boolean;
     debounceMs: number;
@@ -70,6 +79,7 @@ export const DEFAULT_CONFIG: CoreConfig = {
   commands: { timeoutSeconds: 120, shell: '' },
   context: { maxContextTokens: 0, autoCompact: true, projectRules: true },
   history: { maxSessions: 100 },
+  mcp: { enabled: true, servers: {}, disabledServers: [], disabledTools: [], toolTimeoutSeconds: 120 },
   inline: { enabled: true, debounceMs: 350 },
 };
 

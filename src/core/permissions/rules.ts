@@ -33,7 +33,8 @@ function wildcardToRegExp(p: string): RegExp {
 }
 
 export function ruleMatches(rule: ParsedRule, tool: string, target: string | undefined, kind: RuleTargetKind): boolean {
-  if (rule.tool !== '*' && rule.tool !== tool) {
+  const toolOk = rule.tool.includes('*') ? wildcardToRegExp(rule.tool).test(tool) : rule.tool === tool;
+  if (!toolOk) {
     return false;
   }
   if (!rule.pattern) {

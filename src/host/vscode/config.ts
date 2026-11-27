@@ -42,6 +42,13 @@ function read(): CoreConfig {
       autoCompact: c.get<boolean>('context.autoCompact') ?? d.context.autoCompact,
       projectRules: c.get<boolean>('context.projectRules') ?? d.context.projectRules,
     },
+    mcp: {
+      enabled: c.get<boolean>('mcp.enabled') ?? d.mcp.enabled,
+      servers: c.get<Record<string, unknown>>('mcp.servers') ?? {},
+      disabledServers: c.get<string[]>('mcp.disabledServers') ?? [],
+      disabledTools: c.get<string[]>('mcp.disabledTools') ?? [],
+      toolTimeoutSeconds: c.get<number>('mcp.toolTimeoutSeconds') ?? d.mcp.toolTimeoutSeconds,
+    },
     history: { maxSessions: c.get<number>('history.maxSessions') ?? d.history.maxSessions },
     inline: {
       enabled: c.get<boolean>('inline.enabled') ?? d.inline.enabled,

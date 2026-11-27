@@ -4,6 +4,7 @@
 import type { AgentEvent } from '../agent/events';
 import type { ChatMode, ModelSummary, SessionMeta } from './models';
 import type { ApprovalDecision, ApprovalRequest, CheckpointInfo, PermissionMode } from './permissions';
+import type { McpServerView } from './mcp';
 import type { Message } from './messages';
 
 export interface ConnectionState {
@@ -20,6 +21,15 @@ export interface SessionView {
   messages: Message[];
   checkpoints?: CheckpointInfo[];
   summary?: { text: string; upToMessageId: string; messageCount: number };
+}
+
+export interface SlashCommandInfo {
+  name: string;
+  description: string;
+  source: 'builtin' | 'prompt-file' | 'mcp';
+  /** for MCP prompts */
+  server?: string;
+  prompt?: string;
 }
 
 /** Something the user attached in the composer (resolved by the host when sending). */
@@ -53,6 +63,9 @@ export interface WebviewState {
   rulesFiles: string[];
   /** id of the current workspace (to filter history) */
   workspaceId?: string;
+  mcpServers: McpServerView[];
+  /** slash commands available in the composer */
+  slashCommands: SlashCommandInfo[];
   /** approvals waiting for the user in this session */
   approvals: ApprovalRequest[];
   settings: { showThinking: boolean };
@@ -63,6 +76,7 @@ export type ToWebview =
   | { type: 'agent_event'; sessionId: string; event: AgentEvent }
   | { type: 'prefill'; text: string; send?: boolean }
   | { type: 'show_history'; visible?: boolean }
+  | { type: 'show_mcp'; visible?: boolean }
   | { type: 'focus_input' }
   | { type: 'mention_results'; requestId: number; items: MentionItem[] };
 
@@ -74,6 +88,11 @@ export type FromWebview =
   | { type: 'compact' }
   | { type: 'export_session'; id?: string }
   | { type: 'search_mentions'; query: string; requestId: number }
+  | { type: 'mcp_action'; server: string; action: 'start' | 'stop' | 'restart' | 'enable' | 'disable' | 'trust' | 'log' }
+  | { type: 'mcp_toggle_tool'; server: string; tool: string; enabled: boolean }
+  | { type: 'mcp_open_config' }
+  | { type: 'mcp_reload' }
+  | { type: 'run_mcp_prompt'; server: string; prompt: string }
   | { type: 'stop' }
   | { type: 'new_chat' }
   | { type: 'open_session'; id: string }

@@ -5,6 +5,7 @@ import { buildCodeActionPrompt, CodeActionKind, CodePilotCodeActions } from './h
 import { migrateLegacySettings, VsCodeConfigSource } from './host/vscode/config';
 import { InlineCompletionProvider } from './host/vscode/inlineCompletions';
 import { ModelStatusBar, pickModel } from './host/vscode/modelStatusBar';
+import { clearStoredInputs, openMcpConfig } from './host/vscode/mcpHost';
 import { OutputLogger, VsCodeHost } from './host/vscode/vscodeHost';
 
 let controller: ChatController | undefined;
@@ -17,7 +18,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
 
   const host = new VsCodeHost(context, logger);
   const config = new VsCodeConfigSource();
-  controller = new ChatController(host, config);
+  controller = new ChatController(host, config, context);
   const chatView = new ChatViewProvider(context.extensionUri, controller);
   const statusBar = new ModelStatusBar(controller);
 
@@ -60,6 +61,16 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
       c.showHistory();
     },
     'ai-assistant.selectModel': () => pickModel(c),
+    'ai-assistant.showMcp': async () => {
+      await chatView.reveal();
+      c.showMcp();
+    },
+    'ai-assistant.openMcpConfig': () => openMcpConfig(host.workspaceRoot()),
+    'ai-assistant.reloadMcp': () => c.mcp.reload(),
+    'ai-assistant.clearMcpInputs': async () => {
+      await clearStoredInputs(context, c.mcp);
+      void vscode.window.showInformationMessage('CodePilot: stored MCP input values cleared. Restart servers to enter them again.');
+    },
     'ai-assistant.compactChat': async () => {
       await chatView.reveal();
       await c.compact(true);

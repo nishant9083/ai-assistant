@@ -1306,3 +1306,129 @@ button.context-meter:hover:not(:disabled) {
 .rules-note {
   font-size: 12px;
 }
+
+/* ---------------------------------------------------------------- phase 4: MCP */
+
+.mcp-title {
+  font-size: 12px;
+}
+.mcp-summary {
+  font-size: 11px;
+}
+.mcp-server {
+  border-bottom: 1px solid var(--border);
+  padding: 2px 0;
+}
+.mcp-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.mcp-toggle {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 1;
+  min-width: 0;
+  padding: 4px;
+  border: none;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+}
+.mcp-name {
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mcp-meta {
+  font-size: 11px;
+  white-space: nowrap;
+}
+.mcp-actions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  background: var(--muted);
+}
+.dot.ok {
+  background: var(--vscode-testing-iconPassed, #73c991);
+}
+.dot.bad {
+  background: var(--vscode-errorForeground, #f14c4c);
+}
+.dot.warn {
+  background: var(--vscode-editorWarning-foreground, #cca700);
+}
+.dot.busy {
+  background: var(--accent);
+  animation: blink 1.2s infinite;
+}
+.dot.off {
+  opacity: 0.4;
+}
+.mcp-error {
+  margin: 0 8px 6px 28px;
+  font-size: 11px;
+  color: var(--vscode-errorForeground);
+  word-break: break-word;
+}
+.mcp-details {
+  padding: 0 8px 8px 28px;
+  font-size: 12px;
+}
+.mcp-source {
+  font-size: 11px;
+  margin-bottom: 6px;
+}
+.mcp-target {
+  font-family: var(--vscode-editor-font-family);
+  word-break: break-all;
+}
+.mcp-tools {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.mcp-tools li {
+  padding: 2px 0;
+}
+.mcp-tools label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+}
+.mcp-tool-name {
+  font-family: var(--vscode-editor-font-family);
+}
+.mcp-tool-desc {
+  margin-left: 22px;
+  font-size: 11px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mcp-prompts {
+  margin-top: 6px;
+  font-size: 11px;
+}
+.mcp-empty {
+  padding: 16px;
+  text-align: center;
+}
+.mcp-foot {
+  padding: 10px 8px;
+  font-size: 11px;
+}
+.btn.small {
+  padding: 1px 8px;
+  font-size: 11px;
+}

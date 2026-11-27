@@ -148,6 +148,27 @@
         "command": "ai-assistant.configureOllama",
         "title": "Configure (legacy)",
         "category": "CodePilot"
+      },
+      {
+        "command": "ai-assistant.showMcp",
+        "title": "MCP Servers",
+        "category": "CodePilot",
+        "icon": "$(plug)"
+      },
+      {
+        "command": "ai-assistant.openMcpConfig",
+        "title": "Add / Edit MCP Servers",
+        "category": "CodePilot"
+      },
+      {
+        "command": "ai-assistant.reloadMcp",
+        "title": "Reload MCP Servers",
+        "category": "CodePilot"
+      },
+      {
+        "command": "ai-assistant.clearMcpInputs",
+        "title": "Clear Stored MCP Input Values",
+        "category": "CodePilot"
       }
     ],
     "keybindings": [
@@ -234,6 +255,11 @@
           "command": "ai-assistant.compactChat",
           "when": "view == codepilot.chatView",
           "group": "1_chat@2"
+        },
+        {
+          "command": "ai-assistant.showMcp",
+          "when": "view == codepilot.chatView",
+          "group": "navigation@3"
         }
       ],
       "editor/context": [
@@ -493,6 +519,44 @@
         }
       },
       {
+        "title": "MCP",
+        "order": 3.7,
+        "properties": {
+          "ai-assistant.mcp.enabled": {
+            "type": "boolean",
+            "default": true,
+            "description": "Connect to MCP servers and offer their tools to the agent."
+          },
+          "ai-assistant.mcp.servers": {
+            "type": "object",
+            "default": {},
+            "markdownDescription": "MCP servers defined in settings, in VS Code (`servers`) or Claude (`mcpServers`) format, e.g. `{\"fs\": {\"command\": \"npx\", \"args\": [\"-y\", \"@modelcontextprotocol/server-filesystem\", \".\"]}}`. Servers are also read from `.vscode/mcp.json`, `.mcp.json`, `.cursor/mcp.json`, `.codepilot/mcp.json`, `~/.codepilot/mcp.json` and your VS Code user MCP config."
+          },
+          "ai-assistant.mcp.disabledServers": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "default": [],
+            "description": "MCP servers that should not be started."
+          },
+          "ai-assistant.mcp.disabledTools": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "default": [],
+            "markdownDescription": "MCP tools hidden from the agent, as `server/tool`."
+          },
+          "ai-assistant.mcp.toolTimeoutSeconds": {
+            "type": "number",
+            "default": 120,
+            "minimum": 5,
+            "description": "Timeout for a single MCP tool call."
+          }
+        }
+      },
+      {
         "title": "Inline Suggestions",
         "order": 4,
         "properties": {
@@ -567,5 +631,8 @@
     "vite": "^6.4.6",
     "webpack": "^5.98.0",
     "webpack-cli": "^6.0.1"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2"
   }
 }
