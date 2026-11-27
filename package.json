@@ -1,8 +1,8 @@
 {
   "name": "code-pilot",
   "displayName": "CodePilot AI Assistant",
-  "description": "A powerful AI coding assistant powered by Ollama models",
-  "version": "1.0.0",
+  "description": "Local-first agentic AI coding assistant for VS Code, powered by Ollama models",
+  "version": "2.0.0-dev",
   "publisher": "nishant-vscode-ext",
   "license": "MIT",
   "engines": {
@@ -30,62 +30,124 @@
     "url": "https://github.com/nishant9083/ai-assistant"
   },
   "activationEvents": [
-    "onStartupFinished",
-    "onLanguage"
+    "onStartupFinished"
   ],
   "main": "./dist/extension.js",
   "files": [],
   "contributes": {
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "codepilot",
+          "title": "CodePilot",
+          "icon": "resources/bot.svg"
+        }
+      ]
+    },
+    "views": {
+      "codepilot": [
+        {
+          "type": "webview",
+          "id": "codepilot.chatView",
+          "name": "Chat"
+        }
+      ]
+    },
     "commands": [
       {
-        "command": "ai-assistant.askOllama",
-        "title": "CodePilot: Chat"
+        "command": "ai-assistant.openChat",
+        "title": "Open Chat",
+        "category": "CodePilot",
+        "icon": "$(comment-discussion)"
       },
       {
-        "command": "ai-assistant.toggleInlineSuggestions",
-        "title": "CodePilot: Toggle Inline Suggestions"
+        "command": "ai-assistant.newChat",
+        "title": "New Chat",
+        "category": "CodePilot",
+        "icon": "$(add)"
       },
       {
-        "command": "ai-assistant.configureOllama",
-        "title": "CodePilot: Configure"
+        "command": "ai-assistant.showHistory",
+        "title": "Chat History",
+        "category": "CodePilot",
+        "icon": "$(history)"
       },
       {
         "command": "ai-assistant.selectModel",
-        "title": "CodePilot: Select AI Model"
+        "title": "Select Model",
+        "category": "CodePilot",
+        "icon": "$(hubot)"
       },
       {
-        "command": "ai-assistant.explainCode",
-        "title": "CodePilot: Explain Code"
-      },
-      {
-        "command": "ai-assistant.refactorCode",
-        "title": "CodePilot: Refactor Code"
-      },
-      {
-        "command": "ai-assistant.documentCode",
-        "title": "CodePilot: Document Code"
-      },
-      {
-        "command": "ai-assistant.selectContextFiles",
-        "title": "CodePilot: Select Files for Context"
+        "command": "ai-assistant.refreshModels",
+        "title": "Refresh Models",
+        "category": "CodePilot",
+        "icon": "$(refresh)"
       },
       {
         "command": "ai-assistant.stopGeneration",
-        "title": "CodePilot: Stop AI Generation",
+        "title": "Stop Generation",
+        "category": "CodePilot",
         "icon": "$(debug-stop)"
+      },
+      {
+        "command": "ai-assistant.openSettings",
+        "title": "Open Settings",
+        "category": "CodePilot",
+        "icon": "$(settings-gear)"
+      },
+      {
+        "command": "ai-assistant.showLogs",
+        "title": "Show Logs",
+        "category": "CodePilot",
+        "icon": "$(output)"
+      },
+      {
+        "command": "ai-assistant.toggleInlineSuggestions",
+        "title": "Toggle Inline Suggestions",
+        "category": "CodePilot"
+      },
+      {
+        "command": "ai-assistant.explainCode",
+        "title": "Explain Code",
+        "category": "CodePilot"
+      },
+      {
+        "command": "ai-assistant.refactorCode",
+        "title": "Refactor Code",
+        "category": "CodePilot"
+      },
+      {
+        "command": "ai-assistant.documentCode",
+        "title": "Document Code",
+        "category": "CodePilot"
+      },
+      {
+        "command": "ai-assistant.addSelectionToChat",
+        "title": "Add Selection to Chat",
+        "category": "CodePilot"
+      },
+      {
+        "command": "ai-assistant.askOllama",
+        "title": "Chat (legacy)",
+        "category": "CodePilot"
+      },
+      {
+        "command": "ai-assistant.configureOllama",
+        "title": "Configure (legacy)",
+        "category": "CodePilot"
       }
     ],
-    "keybindings":[
+    "keybindings": [
+      {
+        "command": "ai-assistant.openChat",
+        "key": "ctrl+alt+a",
+        "mac": "cmd+alt+a"
+      },
       {
         "command": "ai-assistant.selectModel",
         "key": "ctrl+alt+s",
         "mac": "cmd+alt+s",
-        "when": "editorTextFocus"
-      },
-      {
-        "command": "ai-assistant.askOllama",
-        "key": "ctrl+alt+a",
-        "mac": "cmd+alt+a",
         "when": "editorTextFocus"
       },
       {
@@ -111,85 +173,266 @@
         "key": "ctrl+alt+d",
         "mac": "cmd+alt+d",
         "when": "editorHasSelection"
+      },
+      {
+        "command": "ai-assistant.addSelectionToChat",
+        "key": "ctrl+alt+l",
+        "mac": "cmd+alt+l",
+        "when": "editorHasSelection"
       }
     ],
     "menus": {
+      "view/title": [
+        {
+          "command": "ai-assistant.newChat",
+          "when": "view == codepilot.chatView",
+          "group": "navigation@1"
+        },
+        {
+          "command": "ai-assistant.showHistory",
+          "when": "view == codepilot.chatView",
+          "group": "navigation@2"
+        },
+        {
+          "command": "ai-assistant.selectModel",
+          "when": "view == codepilot.chatView",
+          "group": "1_model@1"
+        },
+        {
+          "command": "ai-assistant.refreshModels",
+          "when": "view == codepilot.chatView",
+          "group": "1_model@2"
+        },
+        {
+          "command": "ai-assistant.openSettings",
+          "when": "view == codepilot.chatView",
+          "group": "2_settings@1"
+        },
+        {
+          "command": "ai-assistant.showLogs",
+          "when": "view == codepilot.chatView",
+          "group": "2_settings@2"
+        }
+      ],
       "editor/context": [
         {
-          "when": "editorHasSelection",
+          "submenu": "codepilot.editor",
+          "group": "1_codepilot",
+          "when": "editorHasSelection"
+        }
+      ],
+      "codepilot.editor": [
+        {
+          "command": "ai-assistant.addSelectionToChat",
+          "group": "1@1"
+        },
+        {
           "command": "ai-assistant.explainCode",
-          "group": "ai-assistant"
+          "group": "2@1"
         },
         {
-          "when": "editorHasSelection",
           "command": "ai-assistant.refactorCode",
-          "group": "ai-assistant"
+          "group": "2@2"
         },
         {
-          "when": "editorHasSelection",
           "command": "ai-assistant.documentCode",
-          "group": "ai-assistant"
+          "group": "2@3"
+        }
+      ],
+      "commandPalette": [
+        {
+          "command": "ai-assistant.askOllama",
+          "when": "false"
+        },
+        {
+          "command": "ai-assistant.configureOllama",
+          "when": "false"
+        },
+        {
+          "command": "ai-assistant.explainCode",
+          "when": "editorHasSelection"
+        },
+        {
+          "command": "ai-assistant.refactorCode",
+          "when": "editorHasSelection"
+        },
+        {
+          "command": "ai-assistant.documentCode",
+          "when": "editorHasSelection"
+        },
+        {
+          "command": "ai-assistant.addSelectionToChat",
+          "when": "editorHasSelection"
         }
       ]
     },
-    "configuration": {
-      "title": "CodePilot",
-      "properties": {
-        "ai-assistant.ollamaServerUrl": {
-          "type": "string",
-          "default": "http://localhost:11434",
-          "description": "URL of the Ollama server"
-        },
-        "ai-assistant.defaultModel": {
-          "type": "string",
-          "default": "gemma3:1b",
-          "description": "Default Ollama model to use"
-        },
-        "ai-assistant.chatHistoryEnabled": {
-          "type": "boolean",
-          "default": true,
-          "description": "Enable chat history storage"
-        },
-        "ai-assistant.maxChatsToKeep": {
-          "type": "number",
-          "default": 50,
-          "description": "Maximum number of chat histories to keep"
-        },
-        "ai-assistant.autoAssociateWorkspaces": {
-          "type": "boolean",
-          "default": true,
-          "description": "Automatically associate chats with the current workspace"
+    "submenus": [
+      {
+        "id": "codepilot.editor",
+        "label": "CodePilot"
+      }
+    ],
+    "configuration": [
+      {
+        "title": "Provider",
+        "order": 1,
+        "properties": {
+          "ai-assistant.providers.ollama.baseUrl": {
+            "type": "string",
+            "default": "http://localhost:11434",
+            "description": "URL of the Ollama server."
+          }
+        }
+      },
+      {
+        "title": "Models",
+        "order": 2,
+        "properties": {
+          "ai-assistant.models.chat": {
+            "type": "string",
+            "default": "",
+            "markdownDescription": "Model used for chat and the agent. Empty = pick automatically (prefers local models with tool support). Change it quickly with **CodePilot: Select Model**."
+          },
+          "ai-assistant.models.completion": {
+            "type": "string",
+            "default": "",
+            "markdownDescription": "Model for inline completions. Empty = use the chat model. Models with fill-in-the-middle support (e.g. `qwen2.5-coder`) work best."
+          },
+          "ai-assistant.models.utility": {
+            "type": "string",
+            "default": "",
+            "markdownDescription": "Small, fast model for chat titles, summaries and risk checks. Empty = use the chat model."
+          },
+          "ai-assistant.models.overrides": {
+            "type": "object",
+            "default": {},
+            "markdownDescription": "Override detected capabilities per model, e.g. `{\"my-model:latest\": {\"tools\": true, \"contextLength\": 32768}}`.",
+            "additionalProperties": {
+              "type": "object",
+              "properties": {
+                "tools": {
+                  "type": "boolean"
+                },
+                "vision": {
+                  "type": "boolean"
+                },
+                "thinking": {
+                  "type": "boolean"
+                },
+                "insert": {
+                  "type": "boolean"
+                },
+                "contextLength": {
+                  "type": "number"
+                }
+              }
+            }
+          }
+        }
+      },
+      {
+        "title": "Chat",
+        "order": 3,
+        "properties": {
+          "ai-assistant.chat.temperature": {
+            "type": "number",
+            "default": 0.4,
+            "minimum": 0,
+            "maximum": 2,
+            "description": "Sampling temperature for chat."
+          },
+          "ai-assistant.chat.showThinking": {
+            "type": "boolean",
+            "default": true,
+            "description": "Show the reasoning of thinking models (collapsed)."
+          },
+          "ai-assistant.context.maxContextTokens": {
+            "type": "number",
+            "default": 0,
+            "minimum": 0,
+            "markdownDescription": "Context window to request from the model. `0` = automatic, based on the model limit and whether it runs on GPU, partially offloaded, or CPU."
+          },
+          "ai-assistant.history.maxSessions": {
+            "type": "number",
+            "default": 100,
+            "minimum": 1,
+            "description": "Maximum number of chat sessions to keep."
+          }
+        }
+      },
+      {
+        "title": "Inline Suggestions",
+        "order": 4,
+        "properties": {
+          "ai-assistant.inline.enabled": {
+            "type": "boolean",
+            "default": true,
+            "description": "Show AI inline code suggestions while typing."
+          },
+          "ai-assistant.inline.debounceMs": {
+            "type": "number",
+            "default": 350,
+            "minimum": 0,
+            "description": "Delay after typing before requesting a suggestion."
+          }
+        }
+      },
+      {
+        "title": "Deprecated",
+        "order": 99,
+        "properties": {
+          "ai-assistant.ollamaServerUrl": {
+            "type": "string",
+            "markdownDeprecationMessage": "Replaced by `#ai-assistant.providers.ollama.baseUrl#` (migrated automatically)."
+          },
+          "ai-assistant.defaultModel": {
+            "type": "string",
+            "markdownDeprecationMessage": "Replaced by `#ai-assistant.models.chat#` (migrated automatically)."
+          },
+          "ai-assistant.maxChatsToKeep": {
+            "type": "number",
+            "markdownDeprecationMessage": "Replaced by `#ai-assistant.history.maxSessions#` (migrated automatically)."
+          }
         }
       }
-    }
+    ]
   },
   "scripts": {
     "vscode:prepublish": "npm run package",
-    "compile": "webpack",
-    "watch": "webpack --watch",
-    "package": "webpack --mode production --devtool hidden-source-map",
+    "build:webview": "vite build --config webview-ui/vite.config.ts",
+    "watch:webview": "vite build --watch --config webview-ui/vite.config.ts",
+    "compile": "npm run build:webview && webpack",
+    "watch": "npm run build:webview && webpack --watch",
+    "package": "npm run build:webview && webpack --mode production --devtool hidden-source-map",
+    "typecheck": "tsc -p . --noEmit && tsc -p webview-ui --noEmit",
     "compile-tests": "tsc -p . --outDir out",
     "watch-tests": "tsc -p . -w --outDir out",
     "pretest": "npm run compile-tests && npm run compile && npm run lint",
-    "lint": "eslint src",
+    "lint": "eslint src webview-ui/src",
     "test": "vscode-test"
   },
   "devDependencies": {
     "@types/mocha": "^10.0.10",
     "@types/node": "20.x",
+    "@types/react": "^18.3.32",
+    "@types/react-dom": "^18.3.7",
     "@types/vscode": "^1.98.0",
     "@typescript-eslint/eslint-plugin": "^8.25.0",
     "@typescript-eslint/parser": "^8.25.0",
+    "@vitejs/plugin-react": "^4.7.0",
+    "@vscode/codicons": "^0.0.46-24",
     "@vscode/test-cli": "^0.0.10",
     "@vscode/test-electron": "^2.4.1",
+    "dompurify": "^3.5.0",
     "eslint": "^9.21.0",
+    "highlight.js": "^11.12.0",
+    "marked": "^15.0.12",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
     "ts-loader": "^9.5.2",
     "typescript": "^5.7.3",
+    "vite": "^6.4.6",
     "webpack": "^5.98.0",
     "webpack-cli": "^6.0.1"
-  },
-  "dependencies": {
-    "axios": "^1.8.4",
-    "node-fetch": "^3.3.2"
   }
 }

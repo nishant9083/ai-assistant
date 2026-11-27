@@ -1,6 +1,10 @@
 .vscode/**
 .vscode-test/**
 src/**
+webview-ui/**
+out/**
+docs/**
+node_modules/**
 .gitignore
 .yarnrc
 webpack.config.js
@@ -9,16 +13,8 @@ vsc-extension-quickstart.md
 **/*.map
 **/*.ts
 **/.vscode-test.*
-out/test/**
-test/**
-.eslintrc.json
 eslint.config.mjs
-node_modules/**
-!node_modules/marked/**
-!node_modules/glob/**
-!node_modules/mocha/**
 .git/**
 .github/**
 screenshots/**
-docs/**
 examples/**

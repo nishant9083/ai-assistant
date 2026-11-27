@@ -1,0 +1,110 @@
+import type { Message, Usage } from '../../src/core/protocol/messages';
+import type { ToWebview, WebviewState } from '../../src/core/protocol/webview';
+
+export interface UiState extends WebviewState {
+  ready: boolean;
+  /** assistant message currently streaming */
+  pending: Message | null;
+  lastUsage?: { usage: Usage; contextWindow: number };
+  historyOpen: boolean;
+  /** composer text injected by the host */
+  prefill?: { text: string; send?: boolean; nonce: number };
+  focusNonce: number;
+}
+
+export const initialState: UiState = {
+  ready: false,
+  connection: { status: 'connecting', provider: 'Ollama', baseUrl: '' },
+  models: [],
+  currentModel: '',
+  session: { id: '', title: '', messages: [] },
+  sessions: [],
+  busy: false,
+  settings: { showThinking: true },
+  pending: null,
+  historyOpen: false,
+  focusNonce: 0,
+};
+
+export type Action = ToWebview | { type: 'toggle_history'; open?: boolean };
+
+function appendDelta(m: Message, kind: 'text' | 'thinking', text: string): Message {
+  const parts = m.parts.slice();
+  const last = parts[parts.length - 1];
+  if (last && last.type === kind) {
+    parts[parts.length - 1] = { ...last, text: last.text + text };
+  } else {
+    parts.push({ type: kind, text });
+  }
+  return { ...m, parts };
+}
+
+function ensurePending(s: UiState, messageId: string, model?: string): Message {
+  if (s.pending && s.pending.id === messageId) {
+    return s.pending;
+  }
+  return { id: messageId, role: 'assistant', parts: [], createdAt: Date.now(), model };
+}
+
+export function reducer(s: UiState, a: Action): UiState {
+  switch (a.type) {
+    case 'state': {
+      const next: UiState = { ...s, ...a.state, ready: true };
+      if (a.state.session) {
+        if (a.state.session.id !== s.session.id) {
+          next.pending = null;
+          next.lastUsage = undefined;
+        } else if (s.pending && a.state.session.messages.some(m => m.id === s.pending!.id)) {
+          next.pending = null;
+        }
+      }
+      if (a.state.busy === false && s.pending && !next.session.messages.some(m => m.id === s.pending!.id)) {
+        // turn ended without a persisted message (e.g. cancelled before any output)
+        next.pending = null;
+      }
+      return next;
+    }
+    case 'agent_event': {
+      if (a.sessionId !== s.session.id) {
+        return s;
+      }
+      const ev = a.event;
+      switch (ev.type) {
+        case 'message_start':
+          return { ...s, pending: { id: ev.messageId, role: 'assistant', parts: [], createdAt: Date.now(), model: ev.model } };
+        case 'text_delta':
+          return { ...s, pending: appendDelta(ensurePending(s, ev.messageId), 'text', ev.text) };
+        case 'thinking_delta':
+          return { ...s, pending: appendDelta(ensurePending(s, ev.messageId), 'thinking', ev.text) };
+        case 'tool_call': {
+          const p = ensurePending(s, ev.messageId);
+          return { ...s, pending: { ...p, parts: [...p.parts, ev.call] } };
+        }
+        case 'usage':
+          return { ...s, lastUsage: { usage: ev.usage, contextWindow: ev.contextWindow } };
+        case 'message_end': {
+          const exists = s.session.messages.some(m => m.id === ev.message.id);
+          const keep = ev.message.parts.length > 0 || ev.message.status === 'error';
+          return {
+            ...s,
+            pending: null,
+            session:
+              exists || !keep ? s.session : { ...s.session, messages: [...s.session.messages, ev.message] },
+          };
+        }
+        default:
+          return s;
+      }
+    }
+    case 'prefill':
+      return { ...s, prefill: { text: a.text, send: a.send, nonce: Date.now() } };
+    case 'focus_input':
+      return { ...s, focusNonce: s.focusNonce + 1, historyOpen: false };
+    case 'show_history':
+      return { ...s, historyOpen: a.visible ?? !s.historyOpen };
+    case 'toggle_history':
+      return { ...s, historyOpen: a.open ?? !s.historyOpen };
+    default:
+      return s;
+  }
+}

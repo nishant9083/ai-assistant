@@ -1,0 +1,105 @@
+import * as vscode from 'vscode';
+import { ConfigSource, CoreConfig, DEFAULT_CONFIG } from '../../core/config/types';
+
+export const SECTION = 'ai-assistant';
+
+function read(): CoreConfig {
+  const c = vscode.workspace.getConfiguration(SECTION);
+  const d = DEFAULT_CONFIG;
+  return {
+    providers: {
+      ollama: { baseUrl: c.get<string>('providers.ollama.baseUrl') || d.providers.ollama.baseUrl },
+    },
+    models: {
+      chat: c.get<string>('models.chat') ?? '',
+      completion: c.get<string>('models.completion') ?? '',
+      utility: c.get<string>('models.utility') ?? '',
+      overrides: c.get('models.overrides') ?? {},
+    },
+    chat: {
+      temperature: c.get<number>('chat.temperature') ?? d.chat.temperature,
+      showThinking: c.get<boolean>('chat.showThinking') ?? d.chat.showThinking,
+    },
+    context: { maxContextTokens: c.get<number>('context.maxContextTokens') ?? 0 },
+    history: { maxSessions: c.get<number>('history.maxSessions') ?? d.history.maxSessions },
+    inline: {
+      enabled: c.get<boolean>('inline.enabled') ?? d.inline.enabled,
+      debounceMs: c.get<number>('inline.debounceMs') ?? d.inline.debounceMs,
+    },
+  };
+}
+
+export class VsCodeConfigSource implements ConfigSource, vscode.Disposable {
+  private current = read();
+  private readonly emitter = new vscode.EventEmitter<CoreConfig>();
+  private readonly sub: vscode.Disposable;
+
+  constructor() {
+    this.sub = vscode.workspace.onDidChangeConfiguration(e => {
+      if (e.affectsConfiguration(SECTION)) {
+        this.current = read();
+        this.emitter.fire(this.current);
+      }
+    });
+  }
+
+  get(): CoreConfig {
+    return this.current;
+  }
+
+  onDidChange(listener: (cfg: CoreConfig) => void): vscode.Disposable {
+    return this.emitter.event(listener);
+  }
+
+  async update(key: string, value: unknown, target = vscode.ConfigurationTarget.Global): Promise<void> {
+    await vscode.workspace.getConfiguration(SECTION).update(key, value, target);
+  }
+
+  dispose(): void {
+    this.sub.dispose();
+    this.emitter.dispose();
+  }
+}
+
+/** v1 → v2 setting keys. Values are copied once, then the old key is cleared. */
+const LEGACY_KEYS: [string, string][] = [
+  ['ollamaServerUrl', 'providers.ollama.baseUrl'],
+  ['defaultModel', 'models.chat'],
+  ['maxChatsToKeep', 'history.maxSessions'],
+];
+const REMOVED_KEYS = ['chatHistoryEnabled', 'autoAssociateWorkspaces'];
+
+export async function migrateLegacySettings(log: (m: string) => void): Promise<void> {
+  const c = vscode.workspace.getConfiguration(SECTION);
+  const targets: [keyof NonNullable<ReturnType<typeof c.inspect>>, vscode.ConfigurationTarget][] = [
+    ['globalValue', vscode.ConfigurationTarget.Global],
+    ['workspaceValue', vscode.ConfigurationTarget.Workspace],
+  ];
+  for (const [oldKey, newKey] of LEGACY_KEYS) {
+    const oldI = c.inspect(oldKey);
+    const newI = c.inspect(newKey);
+    for (const [field, target] of targets) {
+      const v = oldI?.[field];
+      if (v === undefined) {
+        continue;
+      }
+      try {
+        if (newI?.[field] === undefined) {
+          await c.update(newKey, v, target);
+          log(`Migrated setting ${SECTION}.${oldKey} → ${SECTION}.${newKey}`);
+        }
+        await c.update(oldKey, undefined, target);
+      } catch (err) {
+        log(`Could not migrate ${oldKey}: ${(err as Error).message}`);
+      }
+    }
+  }
+  for (const k of REMOVED_KEYS) {
+    const i = c.inspect(k);
+    for (const [field, target] of targets) {
+      if (i?.[field] !== undefined) {
+        await c.update(k, undefined, target).then(undefined, () => undefined);
+      }
+    }
+  }
+}

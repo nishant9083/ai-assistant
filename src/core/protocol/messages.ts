@@ -1,0 +1,74 @@
+/**
+ * Provider-neutral conversation model shared by core, hosts and the webview.
+ * Must stay free of runtime dependencies (type-only + tiny helpers) so the webview can import it.
+ */
+
+export type Role = 'system' | 'user' | 'assistant' | 'tool';
+
+export interface TextPart {
+  type: 'text';
+  text: string;
+}
+
+export interface ThinkingPart {
+  type: 'thinking';
+  text: string;
+}
+
+export interface ImagePart {
+  type: 'image';
+  mimeType: string;
+  /** base64 without data: prefix */
+  data: string;
+}
+
+export interface ToolCallPart {
+  type: 'tool_call';
+  id: string;
+  name: string;
+  args: Record<string, unknown>;
+}
+
+export interface ToolResultPart {
+  type: 'tool_result';
+  callId: string;
+  name: string;
+  content: string;
+  isError?: boolean;
+}
+
+export type Part = TextPart | ThinkingPart | ImagePart | ToolCallPart | ToolResultPart;
+
+export interface Usage {
+  promptTokens?: number;
+  completionTokens?: number;
+  /** generation speed measured by the provider */
+  tokensPerSecond?: number;
+}
+
+export type MessageStatus = 'complete' | 'cancelled' | 'error';
+
+export interface Message {
+  id: string;
+  role: Role;
+  parts: Part[];
+  createdAt: number;
+  model?: string;
+  usage?: Usage;
+  status?: MessageStatus;
+  /** error text when status === 'error' */
+  error?: string;
+}
+
+export function textOf(message: Pick<Message, 'parts'>): string {
+  return message.parts
+    .filter((p): p is TextPart => p.type === 'text')
+    .map(p => p.text)
+    .join('');
+}
+
+let counter = 0;
+export function newId(prefix = 'm'): string {
+  counter = (counter + 1) % 1e6;
+  return `${prefix}_${Date.now().toString(36)}${counter.toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+}

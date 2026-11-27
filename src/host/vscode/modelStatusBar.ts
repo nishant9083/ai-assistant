@@ -1,0 +1,116 @@
+import * as vscode from 'vscode';
+import type { ModelSummary } from '../../core/capabilities/capabilityService';
+import type { ChatController } from './chatController';
+
+export function describeModel(m: ModelSummary): string {
+  const c = m.capabilities;
+  const bits: string[] = [];
+  if (c?.parameterSize) {
+    bits.push(c.parameterSize);
+  }
+  if (c?.tools) {
+    bits.push('$(tools) tools');
+  }
+  if (c?.vision) {
+    bits.push('$(eye) vision');
+  }
+  if (c?.thinking) {
+    bits.push('$(lightbulb) thinking');
+  }
+  if (c?.insert) {
+    bits.push('$(arrow-right) FIM');
+  }
+  bits.push(`ctx ${formatTokens(m.effectiveContext)}${c?.contextLength ? `/${formatTokens(c.contextLength)}` : ''}`);
+  if (m.runtime.processor !== 'unknown') {
+    bits.push(m.runtime.processor.toUpperCase());
+  }
+  if (m.runtime.tokensPerSecond) {
+    bits.push(`~${Math.round(m.runtime.tokensPerSecond)} tok/s`);
+  }
+  return bits.join(' · ');
+}
+
+export function formatTokens(n: number): string {
+  return n >= 1024 ? `${Math.round(n / 1024)}K` : String(n);
+}
+
+export class ModelStatusBar implements vscode.Disposable {
+  private readonly item = vscode.window.createStatusBarItem('codepilot.model', vscode.StatusBarAlignment.Right, 100);
+  private readonly sub: vscode.Disposable;
+
+  constructor(private readonly controller: ChatController) {
+    this.item.name = 'CodePilot Model';
+    this.item.command = 'ai-assistant.selectModel';
+    this.sub = controller.onDidChangeState(() => this.update());
+    this.update();
+    this.item.show();
+  }
+
+  private update(): void {
+    const conn = this.controller.connectionState;
+    if (conn.status === 'error') {
+      this.item.text = '$(warning) CodePilot: offline';
+      this.item.tooltip = `${conn.provider} not reachable at ${conn.baseUrl}\n${conn.error ?? ''}\nClick to retry / choose model`;
+      this.item.backgroundColor = new vscode.ThemeColor('statusBarItem.warningBackground');
+      return;
+    }
+    this.item.backgroundColor = undefined;
+    if (conn.status === 'connecting') {
+      this.item.text = '$(loading~spin) CodePilot';
+      this.item.tooltip = `Connecting to ${conn.provider}…`;
+      return;
+    }
+    const model = this.controller.currentModel;
+    const busy = this.controller.busy ? '$(loading~spin) ' : '$(hubot) ';
+    this.item.text = busy + (model || 'No model');
+    const summary = this.controller.modelSummaries.find(m => m.id === model);
+    this.item.tooltip = new vscode.MarkdownString(
+      `**CodePilot** — ${model || 'no model selected'}\n\n${summary ? describeModel(summary) : ''}\n\nClick to change model`,
+      true
+    );
+  }
+
+  dispose(): void {
+    this.sub.dispose();
+    this.item.dispose();
+  }
+}
+
+export async function pickModel(controller: ChatController): Promise<void> {
+  if (controller.connectionState.status !== 'connected') {
+    await controller.refreshModels();
+  }
+  const conn = controller.connectionState;
+  if (conn.status !== 'connected') {
+    const choice = await vscode.window.showErrorMessage(
+      `CodePilot: cannot reach ${conn.provider} at ${conn.baseUrl}.`,
+      'Retry',
+      'Open Settings'
+    );
+    if (choice === 'Retry') {
+      return pickModel(controller);
+    }
+    if (choice === 'Open Settings') {
+      await vscode.commands.executeCommand('workbench.action.openSettings', 'ai-assistant.providers');
+    }
+    return;
+  }
+  const models = controller.modelSummaries;
+  if (models.length === 0) {
+    void vscode.window.showInformationMessage('CodePilot: no chat models installed. Pull one with e.g. `ollama pull qwen2.5-coder:7b`.');
+    return;
+  }
+  const current = controller.currentModel;
+  const pick = await vscode.window.showQuickPick(
+    models.map(m => ({
+      label: (m.id === current ? '$(check) ' : '') + m.id,
+      description: m.capabilities?.remote ? 'cloud' : undefined,
+      detail: describeModel(m),
+      id: m.id,
+    })),
+    { placeHolder: 'Select a model for CodePilot chat', matchOnDetail: true }
+  );
+  if (pick) {
+    await controller.selectModel(pick.id);
+  }
+}
