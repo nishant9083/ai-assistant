@@ -1,6 +1,20 @@
 import { memo, useState } from 'react';
-import type { Message, Part } from '../../../src/core/protocol/messages';
+import type { Message, Part, ToolResultPart } from '../../../src/core/protocol/messages';
+import type { ToolRun } from '../state';
 import { Markdown } from './Markdown';
+import { ToolCard } from './ToolCard';
+
+export interface ToolContext {
+  results: Map<string, ToolResultPart>;
+  runs: Record<string, ToolRun>;
+  /** a turn is running (unresolved calls may still execute) */
+  active: boolean;
+}
+
+/** Hide prompt-based tool call markup (compat mode) from the rendered text. */
+function stripToolMarkup(text: string): string {
+  return text.replace(/<tool_call>[\s\S]*?(<\/tool_call>|$)/g, '').trim();
+}
 
 function Thinking({ text, streaming }: { text: string; streaming: boolean }) {
   return (
@@ -14,17 +28,34 @@ function Thinking({ text, streaming }: { text: string; streaming: boolean }) {
   );
 }
 
-function PartView({ part, streaming, showThinking, isLast }: { part: Part; streaming: boolean; showThinking: boolean; isLast: boolean }) {
+function PartView({
+  part,
+  streaming,
+  showThinking,
+  isLast,
+  tools,
+}: {
+  part: Part;
+  streaming: boolean;
+  showThinking: boolean;
+  isLast: boolean;
+  tools: ToolContext;
+}) {
   switch (part.type) {
-    case 'text':
-      return <Markdown text={part.text} />;
+    case 'text': {
+      const text = stripToolMarkup(part.text);
+      return text ? <Markdown text={text} /> : null;
+    }
     case 'thinking':
       return showThinking ? <Thinking text={part.text} streaming={streaming && isLast} /> : null;
     case 'tool_call':
       return (
-        <div className="tool-chip">
-          <span className="codicon codicon-tools" /> {part.name}
-        </div>
+        <ToolCard
+          call={part}
+          result={tools.results.get(part.id)}
+          run={tools.runs[part.id]}
+          interrupted={!tools.active}
+        />
       );
     case 'image':
       return <img className="msg-image" src={`data:${part.mimeType};base64,${part.data}`} alt="attachment" />;
@@ -54,10 +85,15 @@ export const MessageView = memo(function MessageView({
   message,
   streaming = false,
   showThinking,
+  showFooter = true,
+  tools,
 }: {
   message: Message;
   streaming?: boolean;
   showThinking: boolean;
+  /** footer (model, speed, copy) only on the last assistant message of a turn */
+  showFooter?: boolean;
+  tools: ToolContext;
 }) {
   if (message.role === 'user') {
     const text = message.parts.filter(p => p.type === 'text').map(p => (p as { text: string }).text).join('');
@@ -72,7 +108,7 @@ export const MessageView = memo(function MessageView({
   }
   const empty = message.parts.length === 0;
   return (
-    <div className={`msg msg-assistant ${streaming ? 'streaming' : ''}`}>
+    <div className={`msg msg-assistant ${streaming ? 'streaming' : ''} ${showFooter ? '' : 'step'}`}>
       {empty && streaming && (
         <div className="typing">
           <span />
@@ -81,7 +117,7 @@ export const MessageView = memo(function MessageView({
         </div>
       )}
       {message.parts.map((p, i) => (
-        <PartView key={i} part={p} streaming={streaming} showThinking={showThinking} isLast={i === message.parts.length - 1} />
+        <PartView key={i} part={p} streaming={streaming} showThinking={showThinking} isLast={i === message.parts.length - 1} tools={tools} />
       ))}
       {message.status === 'cancelled' && <div className="msg-note">Stopped</div>}
       {message.status === 'error' && (
@@ -89,7 +125,7 @@ export const MessageView = memo(function MessageView({
           <span className="codicon codicon-error" /> {message.error || 'Something went wrong'}
         </div>
       )}
-      {!streaming && (
+      {!streaming && showFooter && (
         <div className="msg-footer">
           {message.model && <span className="msg-model">{message.model}</span>}
           {message.usage?.tokensPerSecond && <span className="msg-model">{Math.round(message.usage.tokensPerSecond)} tok/s</span>}

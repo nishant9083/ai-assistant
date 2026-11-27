@@ -361,6 +361,39 @@
         }
       },
       {
+        "title": "Agent",
+        "order": 3.5,
+        "properties": {
+          "ai-assistant.agent.defaultMode": {
+            "type": "string",
+            "enum": [
+              "ask",
+              "plan",
+              "agent"
+            ],
+            "enumDescriptions": [
+              "Questions about code; read-only tools when the model supports them",
+              "Investigate the codebase and produce a step-by-step plan",
+              "Work through tasks autonomously with tools"
+            ],
+            "default": "agent",
+            "description": "Mode used for new chats. Plan and Agent need a model with tool support (or compat tool calling)."
+          },
+          "ai-assistant.agent.maxSteps": {
+            "type": "number",
+            "default": 0,
+            "minimum": 0,
+            "maximum": 200,
+            "markdownDescription": "Maximum model calls (tool steps) per turn before the agent pauses. `0` = automatic (12 on CPU, 25 otherwise)."
+          },
+          "ai-assistant.agent.compatToolCalling": {
+            "type": "boolean",
+            "default": false,
+            "markdownDescription": "**Experimental.** Allow Plan and Agent modes on models without native tool support by describing tools in the prompt and parsing `<tool_call>` blocks from the reply. Reliability depends heavily on the model."
+          }
+        }
+      },
+      {
         "title": "Inline Suggestions",
         "order": 4,
         "properties": {
@@ -409,7 +442,8 @@
     "watch-tests": "tsc -p . -w --outDir out",
     "pretest": "npm run compile-tests && npm run compile && npm run lint",
     "lint": "eslint src webview-ui/src",
-    "test": "vscode-test"
+    "test": "vscode-test",
+    "test:unit": "tsc -p . --outDir out && mocha --ui tdd \"out/test/core/**/*.test.js\""
   },
   "devDependencies": {
     "@types/mocha": "^10.0.10",

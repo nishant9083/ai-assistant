@@ -1,7 +1,9 @@
 import * as crypto from 'crypto';
+import * as fs from 'fs';
 import * as os from 'os';
+import * as path from 'path';
 import * as vscode from 'vscode';
-import type { EnvironmentInfo, Host, Logger } from '../../core/host';
+import type { DiagnosticInfo, EnvironmentInfo, Host, Logger } from '../../core/host';
 
 const MAX_EDITOR_CHARS = 200_000;
 
@@ -28,6 +30,58 @@ export class VsCodeHost implements Host {
     private readonly context: vscode.ExtensionContext,
     readonly log: Logger
   ) {}
+
+  private rgPath: string | null | undefined;
+
+  ripgrepPath(): string | undefined {
+    if (this.rgPath === undefined) {
+      const exe = process.platform === 'win32' ? 'rg.exe' : 'rg';
+      const plat = `${process.platform}-${process.arch}`;
+      const roots = [path.join(vscode.env.appRoot, 'node_modules.asar.unpacked'), path.join(vscode.env.appRoot, 'node_modules')];
+      const candidates = roots.flatMap(r => [
+        path.join(r, '@vscode', 'ripgrep', 'bin', exe),
+        path.join(r, '@vscode', 'ripgrep-universal', 'bin', plat, exe),
+        path.join(r, 'vscode-ripgrep', 'bin', exe),
+      ]);
+      this.rgPath = candidates.find(p => fs.existsSync(p)) ?? null;
+      this.log.info(this.rgPath ? `Using ripgrep at ${this.rgPath}` : 'ripgrep not found; using built-in search');
+    }
+    return this.rgPath ?? undefined;
+  }
+
+  extraIgnores(): string[] {
+    const ex = vscode.workspace.getConfiguration('files').get<Record<string, boolean>>('exclude') ?? {};
+    return Object.entries(ex)
+      .filter(([, on]) => on === true)
+      .map(([g]) => g.replace(/^\*\*\//, ''));
+  }
+
+  async diagnostics(relPath?: string): Promise<DiagnosticInfo[]> {
+    const sev = ['error', 'warning', 'info', 'hint'] as const;
+    let entries = vscode.languages.getDiagnostics();
+    if (relPath) {
+      const root = this.workspaceRoot();
+      const abs = root ? path.resolve(root, relPath) : relPath;
+      entries = entries.filter(([uri]) => path.resolve(uri.fsPath).toLowerCase() === abs.toLowerCase());
+    }
+    const out: DiagnosticInfo[] = [];
+    for (const [uri, diags] of entries) {
+      if (uri.scheme !== 'file') {
+        continue;
+      }
+      for (const d of diags) {
+        out.push({
+          path: vscode.workspace.asRelativePath(uri),
+          line: d.range.start.line + 1,
+          column: d.range.start.character + 1,
+          severity: sev[d.severity] ?? 'info',
+          message: d.message,
+          source: d.source,
+        });
+      }
+    }
+    return out;
+  }
 
   storageDir(): string {
     return this.context.globalStorageUri.fsPath;

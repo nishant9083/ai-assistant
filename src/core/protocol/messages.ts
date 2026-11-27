@@ -35,6 +35,9 @@ export interface ToolResultPart {
   name: string;
   content: string;
   isError?: boolean;
+  /** one-line description of the call, e.g. "Read src/app.ts" */
+  summary?: string;
+  durationMs?: number;
 }
 
 export type Part = TextPart | ThinkingPart | ImagePart | ToolCallPart | ToolResultPart;

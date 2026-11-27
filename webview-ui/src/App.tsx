@@ -1,7 +1,10 @@
-import { useEffect, useLayoutEffect, useReducer, useRef } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from 'react';
+import type { Message, ToolCallPart, ToolResultPart } from '../../src/core/protocol/messages';
 import { Composer } from './components/Composer';
 import { HistoryPanel } from './components/HistoryPanel';
-import { MessageView } from './components/MessageView';
+import { MessageView, ToolContext } from './components/MessageView';
+import { MODE_INFO } from './components/ModeSelector';
+import { TodoItem, TodoList, todosOf } from './components/ToolCard';
 import { initialState, reducer, UiState } from './state';
 import { onMessage, post } from './vscode';
 
@@ -30,30 +33,95 @@ function ConnectionBanner({ state }: { state: UiState }) {
 
 function EmptyState({ state }: { state: UiState }) {
   const model = state.models.find(m => m.id === state.currentModel);
-  const agent = model?.modes.find(m => m.mode === 'agent');
+  const modeAvail = model?.modes.find(m => m.mode === state.mode);
   return (
     <div className="empty">
       <div className="empty-logo codicon codicon-hubot" />
       <h2>CodePilot</h2>
-      <p className="muted">Local AI coding assistant</p>
+      <p className="muted">
+        <span className={`codicon codicon-${MODE_INFO[state.mode].icon}`} /> {MODE_INFO[state.mode].label} mode —{' '}
+        {MODE_INFO[state.mode].description}
+      </p>
       {state.connection.status === 'connected' && state.models.length === 0 && (
         <p className="muted">
           No chat models found. Pull one, e.g. <code>ollama pull qwen2.5-coder:7b</code>, then refresh.
         </p>
       )}
-      {model && agent && !agent.available && (
+      {model && modeAvail && !modeAvail.available && (
         <p className="hint">
-          <span className="codicon codicon-info" /> {model.id} can chat but has no tool support, so agent features will be
-          unavailable with it.
+          <span className="codicon codicon-info" /> {modeAvail.reason}, so this chat will use Ask mode. Choose a model with the{' '}
+          <span className="codicon codicon-tools" /> badge for Plan and Agent.
+        </p>
+      )}
+      {!state.hasWorkspace && state.mode !== 'ask' && (
+        <p className="hint">
+          <span className="codicon codicon-folder" /> Open a folder so the agent can explore your project.
         </p>
       )}
       <ul className="tips">
-        <li>Ask about the open file or the current selection — it is included automatically.</li>
+        <li>Switch between Ask, Plan and Agent with the mode picker below.</li>
+        <li>The open file and current selection are included automatically.</li>
         <li>
           Select code and press <kbd>Ctrl+Alt+L</kbd> to add it to the chat.
         </li>
-        <li>Switch models from the picker below; badges show what each model can do.</li>
       </ul>
+    </div>
+  );
+}
+
+function Notices({ state }: { state: UiState }) {
+  if (state.notices.length === 0) {
+    return null;
+  }
+  return (
+    <>
+      {state.notices.map(n => (
+        <div key={n.id} className={`notice ${n.level}`}>
+          <span className={`codicon codicon-${n.level === 'warning' ? 'warning' : 'info'}`} />
+          <span className="notice-text">{n.message}</span>
+          {n.code === 'step_limit' && !state.busy && (
+            <button className="btn" onClick={() => post({ type: 'send', text: 'continue' })}>
+              Continue
+            </button>
+          )}
+        </div>
+      ))}
+    </>
+  );
+}
+
+function latestTodos(messages: Message[], pending: Message | null): TodoItem[] | undefined {
+  const all = pending ? [...messages, pending] : messages;
+  for (let i = all.length - 1; i >= 0; i--) {
+    const m = all[i];
+    if (m.role === 'user') {
+      // only show tasks from the current conversation stretch
+      continue;
+    }
+    for (let j = m.parts.length - 1; j >= 0; j--) {
+      const p = m.parts[j];
+      if (p.type === 'tool_call' && p.name === 'todo_write') {
+        return todosOf(p as ToolCallPart);
+      }
+    }
+  }
+  return undefined;
+}
+
+function TodoPanel({ todos }: { todos: TodoItem[] }) {
+  const [open, setOpen] = useState(true);
+  const done = todos.filter(t => t.status === 'completed').length;
+  return (
+    <div className="todo-panel">
+      <button className="todo-panel-head" onClick={() => setOpen(o => !o)}>
+        <span className="codicon codicon-checklist" />
+        <span>
+          Tasks {done}/{todos.length}
+        </span>
+        <span className="spacer" />
+        <span className={`codicon codicon-chevron-${open ? 'down' : 'up'}`} />
+      </button>
+      {open && <TodoList todos={todos} />}
     </div>
   );
 }
@@ -81,7 +149,7 @@ export function App() {
     if (el && stickToBottom.current) {
       el.scrollTop = el.scrollHeight;
     }
-  }, [state.session.messages, state.pending]);
+  }, [state.session.messages, state.pending, state.toolRuns, state.notices]);
 
   useEffect(() => {
     stickToBottom.current = true;
@@ -89,6 +157,41 @@ export function App() {
 
   const messages = state.session.messages;
   const showEmpty = messages.length === 0 && !state.pending;
+
+  const tools: ToolContext = useMemo(() => {
+    const results = new Map<string, ToolResultPart>();
+    for (const m of messages) {
+      if (m.role === 'tool') {
+        for (const p of m.parts) {
+          if (p.type === 'tool_result') {
+            results.set(p.callId, p);
+          }
+        }
+      }
+    }
+    return { results, runs: state.toolRuns, active: state.busy };
+  }, [messages, state.toolRuns, state.busy]);
+
+  /** index of the last assistant message before each user message / end → shows the footer */
+  const footerAt = useMemo(() => {
+    const set = new Set<number>();
+    let lastAssistant = -1;
+    messages.forEach((m, i) => {
+      if (m.role === 'assistant') {
+        lastAssistant = i;
+      } else if (m.role === 'user' && lastAssistant >= 0) {
+        set.add(lastAssistant);
+        lastAssistant = -1;
+      }
+    });
+    if (lastAssistant >= 0 && !state.busy) {
+      set.add(lastAssistant);
+    }
+    return set;
+  }, [messages, state.busy]);
+
+  const todos = useMemo(() => latestTodos(messages, state.pending), [messages, state.pending]);
+  const showTodos = !!todos?.length && (state.busy || todos.some(t => t.status !== 'completed'));
 
   return (
     <div className="app">
@@ -105,18 +208,32 @@ export function App() {
           <EmptyState state={state} />
         ) : (
           <>
-            {messages.map(m => (
-              <MessageView key={m.id} message={m} showThinking={state.settings.showThinking} />
+            {messages.map((m, i) => (
+              <MessageView
+                key={m.id}
+                message={m}
+                showThinking={state.settings.showThinking}
+                showFooter={footerAt.has(i)}
+                tools={tools}
+              />
             ))}
-            {state.pending && <MessageView message={state.pending} streaming showThinking={state.settings.showThinking} />}
+            {state.pending && (
+              <MessageView message={state.pending} streaming showThinking={state.settings.showThinking} showFooter={false} tools={tools} />
+            )}
             {state.busy && !state.pending && (
               <div className="msg msg-assistant streaming">
-                <div className="typing"><span /><span /><span /></div>
+                <div className="typing">
+                  <span />
+                  <span />
+                  <span />
+                </div>
               </div>
             )}
+            <Notices state={state} />
           </>
         )}
       </div>
+      {showTodos && <TodoPanel todos={todos!} />}
       <Composer state={state} />
     </div>
   );

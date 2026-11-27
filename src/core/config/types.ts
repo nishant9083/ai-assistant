@@ -1,3 +1,4 @@
+import type { ChatMode } from '../protocol/models';
 import type { ModelCapabilities } from '../providers/types';
 
 /** Host-independent configuration. Hosts map their own settings onto this shape. */
@@ -20,6 +21,13 @@ export interface CoreConfig {
     /** show reasoning of thinking models */
     showThinking: boolean;
   };
+  agent: {
+    defaultMode: ChatMode;
+    /** max model calls per turn; 0 = automatic */
+    maxSteps: number;
+    /** experimental: prompt-based tool calling for models without native tool support */
+    compatToolCalling: boolean;
+  };
   context: {
     /** 0 = automatic (based on model + hardware) */
     maxContextTokens: number;
@@ -37,6 +45,7 @@ export const DEFAULT_CONFIG: CoreConfig = {
   providers: { ollama: { baseUrl: 'http://localhost:11434' } },
   models: { chat: '', completion: '', utility: '', overrides: {} },
   chat: { temperature: 0.4, showThinking: true },
+  agent: { defaultMode: 'agent', maxSteps: 0, compatToolCalling: false },
   context: { maxContextTokens: 0 },
   history: { maxSessions: 100 },
   inline: { enabled: true, debounceMs: 350 },

@@ -26,9 +26,25 @@ export interface EnvironmentInfo {
   activeEditor?: EditorContext;
 }
 
+export interface DiagnosticInfo {
+  /** workspace-relative path */
+  path: string;
+  line: number;
+  column: number;
+  severity: 'error' | 'warning' | 'info' | 'hint';
+  message: string;
+  source?: string;
+}
+
 export interface Host {
   readonly name: 'vscode' | 'cli';
   log: Logger;
+  /** compiler / linter problems; optional (a CLI may not have them) */
+  diagnostics?(path?: string): Promise<DiagnosticInfo[]>;
+  /** path to a ripgrep binary if available */
+  ripgrepPath?(): string | undefined;
+  /** extra ignore globs from host settings (e.g. files.exclude) */
+  extraIgnores?(): string[];
   /** directory for sessions, checkpoints, caches */
   storageDir(): string;
   workspaceRoot(): string | undefined;

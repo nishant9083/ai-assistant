@@ -704,3 +704,213 @@ kbd {
 .history-item:hover .history-actions {
   display: flex;
 }
+
+/* ---------------------------------------------------------------- phase 1: modes, tools, tasks */
+
+.msg-assistant.step {
+  margin-bottom: 4px;
+}
+
+.tag {
+  padding: 0 4px;
+  border-radius: 3px;
+  border: 1px solid var(--border);
+  font-size: 10px;
+  color: var(--muted);
+}
+
+.chip-btn.warn {
+  color: var(--vscode-editorWarning-foreground);
+}
+
+.mode-selector {
+  position: relative;
+  flex-shrink: 0;
+}
+.mode-popup {
+  bottom: calc(100% + 6px);
+  left: 0;
+  width: min(320px, 90vw);
+  padding: 4px;
+}
+.mode-item {
+  display: flex;
+  gap: 8px;
+  width: 100%;
+  padding: 6px 8px;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+}
+.mode-item:hover {
+  background: var(--vscode-list-hoverBackground);
+}
+.mode-item.active {
+  background: var(--vscode-list-activeSelectionBackground);
+  color: var(--vscode-list-activeSelectionForeground);
+}
+.mode-item.active .muted {
+  color: inherit;
+  opacity: 0.85;
+}
+.mode-item.disabled .mode-item-title,
+.mode-item.disabled > .codicon {
+  opacity: 0.6;
+}
+.mode-item > .codicon {
+  margin-top: 2px;
+}
+.mode-item-text {
+  min-width: 0;
+  font-size: 12px;
+}
+.mode-item-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 600;
+  font-size: 13px;
+}
+.mode-item-note {
+  margin-top: 3px;
+  font-size: 11px;
+  color: var(--vscode-editorWarning-foreground);
+}
+
+.tool-card {
+  margin: 4px 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--vscode-editorWidget-background, transparent);
+  font-size: 12px;
+  overflow: hidden;
+}
+.tool-card.error {
+  border-color: var(--vscode-inputValidation-errorBorder);
+}
+.tool-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  padding: 3px 8px;
+  border: none;
+  background: transparent;
+  color: var(--vscode-foreground);
+  text-align: left;
+  cursor: pointer;
+}
+.tool-head:disabled,
+.tool-head.static {
+  cursor: default;
+}
+.tool-head:hover:not(:disabled):not(.static) {
+  background: var(--vscode-list-hoverBackground);
+}
+.tool-card.error .tool-head > .codicon:first-child {
+  color: var(--vscode-errorForeground);
+}
+.tool-summary {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--vscode-editor-font-family);
+}
+.tool-time {
+  font-size: 11px;
+}
+.tool-body {
+  border-top: 1px solid var(--border);
+}
+.tool-body pre {
+  margin: 0;
+  padding: 6px 8px;
+  max-height: 260px;
+  overflow: auto;
+  white-space: pre-wrap;
+  word-break: break-word;
+  font-size: 11px;
+}
+.tool-args {
+  border-bottom: 1px dashed var(--border);
+  color: var(--muted);
+}
+
+.todo-list {
+  margin: 0;
+  padding: 4px 8px 6px;
+  list-style: none;
+}
+.todo {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 1px 0;
+}
+.todo .codicon {
+  margin-top: 2px;
+  font-size: 12px;
+}
+.todo.completed {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+.todo.completed .codicon {
+  color: var(--vscode-testing-iconPassed, var(--vscode-charts-green));
+}
+.todo.in_progress {
+  font-weight: 600;
+}
+.todo.in_progress .codicon {
+  color: var(--accent);
+}
+
+.todo-panel {
+  margin: 0 8px;
+  border: 1px solid var(--border);
+  border-bottom: none;
+  border-radius: var(--radius) var(--radius) 0 0;
+  background: var(--vscode-editorWidget-background, var(--surface));
+  max-height: 30vh;
+  overflow-y: auto;
+  font-size: 12px;
+}
+.todo-panel + .composer {
+  padding-top: 0;
+}
+.todo-panel-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  padding: 4px 8px;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  color: var(--muted);
+}
+
+.notice {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 6px 0 12px;
+  padding: 6px 8px;
+  border-radius: var(--radius);
+  border: 1px solid var(--border);
+  font-size: 12px;
+}
+.notice.warning {
+  border-color: var(--vscode-inputValidation-warningBorder);
+  background: var(--vscode-inputValidation-warningBackground);
+}
+.notice.info {
+  background: var(--vscode-inputValidation-infoBackground, transparent);
+}
+.notice-text {
+  flex: 1;
+}

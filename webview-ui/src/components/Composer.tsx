@@ -1,7 +1,14 @@
 import { KeyboardEvent, useEffect, useRef, useState } from 'react';
 import type { UiState } from '../state';
 import { post } from '../vscode';
+import { ModeSelector } from './ModeSelector';
 import { ModelPicker } from './ModelPicker';
+
+const PLACEHOLDER = {
+  ask: 'Ask a question about your code…',
+  plan: 'Describe what you want to build or change…',
+  agent: 'Describe a task for the agent…',
+};
 
 function ContextMeter({ usage }: { usage: UiState['lastUsage'] }) {
   if (!usage) {
@@ -71,11 +78,17 @@ export function Composer({ state }: { state: UiState }) {
           ref={ref}
           value={text}
           rows={1}
-          placeholder={connected ? 'Ask CodePilot…  (Enter to send, Shift+Enter for new line)' : 'Waiting for model server…'}
+          placeholder={connected ? `${PLACEHOLDER[state.mode]}  (Enter to send, Shift+Enter for new line)` : 'Waiting for model server…'}
           onChange={e => setText(e.target.value)}
           onKeyDown={onKeyDown}
         />
         <div className="composer-bar">
+          <ModeSelector
+            mode={state.mode}
+            model={state.models.find(m => m.id === state.currentModel)}
+            models={state.models}
+            disabled={state.busy}
+          />
           <ModelPicker models={state.models} current={state.currentModel} disabled={!connected} />
           <span className="spacer" />
           <ContextMeter usage={state.lastUsage} />

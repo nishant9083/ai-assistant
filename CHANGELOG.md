@@ -6,6 +6,15 @@ All notable changes to the "CodePilot AI Assistant" extension will be documented
 
 Work in progress on branch `feat/agentic-v2`. See [docs/UPGRADE_PLAN.md](docs/UPGRADE_PLAN.md).
 
+### Phase 1 — Agent core
+- **Ask / Plan / Agent modes** with a mode picker in the composer. Modes are enabled per model from its detected capabilities; unavailable modes explain why and suggest tool-capable models. Plan/Agent fall back to Ask (with a notice) on models without tool support.
+- **Agent loop**: the model can call tools over multiple steps; read-only tools run in parallel; unknown tools / invalid arguments are reported back to the model so it can correct itself; configurable step limit with an automatic final summary and a *Continue* button.
+- **Read-only tools**: `read_file` (line ranges), `list_dir`, `glob`, `grep` (VS Code's bundled ripgrep, with a built-in fallback), `get_diagnostics`, `todo_write`. All confined to the workspace and honouring `.gitignore` / `files.exclude`.
+- **Tool cards** in the chat (status, duration, expandable arguments and output) and a live **task list** panel.
+- **Experimental compat tool calling** (`ai-assistant.agent.compatToolCalling`) for models without native tool support.
+- New settings: `ai-assistant.agent.defaultMode`, `agent.maxSteps`, `agent.compatToolCalling`.
+- Core unit tests (`npm run test:unit`) running without VS Code.
+
 ### Phase 0 — Foundation
 - **Chat moved to the activity bar sidebar** with a new React UI (bundled locally, strict CSP, sanitized markdown, theme-aware syntax highlighting, copy / insert / new-file actions on code blocks).
 - **Conversations now have memory**: the full history is sent to the model via Ollama `/api/chat` (v1 sent only the latest prompt).

@@ -1,7 +1,25 @@
-import type { Message, Usage } from '../../src/core/protocol/messages';
+import type { Message, ToolResultPart, Usage } from '../../src/core/protocol/messages';
 import type { ToWebview, WebviewState } from '../../src/core/protocol/webview';
 
+export interface ToolRun {
+  callId: string;
+  name: string;
+  summary: string;
+  status: 'running' | 'done' | 'error';
+  result?: ToolResultPart;
+}
+
+export interface Notice {
+  id: number;
+  level: 'info' | 'warning';
+  code?: string;
+  message: string;
+}
+
 export interface UiState extends WebviewState {
+  /** live tool executions of the running turn */
+  toolRuns: Record<string, ToolRun>;
+  notices: Notice[];
   ready: boolean;
   /** assistant message currently streaming */
   pending: Message | null;
@@ -20,6 +38,10 @@ export const initialState: UiState = {
   session: { id: '', title: '', messages: [] },
   sessions: [],
   busy: false,
+  mode: 'agent',
+  hasWorkspace: true,
+  toolRuns: {},
+  notices: [],
   settings: { showThinking: true },
   pending: null,
   historyOpen: false,
@@ -54,6 +76,8 @@ export function reducer(s: UiState, a: Action): UiState {
         if (a.state.session.id !== s.session.id) {
           next.pending = null;
           next.lastUsage = undefined;
+          next.toolRuns = {};
+          next.notices = [];
         } else if (s.pending && a.state.session.messages.some(m => m.id === s.pending!.id)) {
           next.pending = null;
         }
@@ -70,6 +94,31 @@ export function reducer(s: UiState, a: Action): UiState {
       }
       const ev = a.event;
       switch (ev.type) {
+        case 'turn_start':
+          return { ...s, notices: [], toolRuns: {} };
+        case 'notice':
+          return { ...s, notices: [...s.notices, { id: Date.now() + Math.random(), level: ev.level, code: ev.code, message: ev.message }] };
+        case 'tool_start':
+          return {
+            ...s,
+            toolRuns: { ...s.toolRuns, [ev.callId]: { callId: ev.callId, name: ev.name, summary: ev.summary, status: 'running' } },
+          };
+        case 'tool_end': {
+          const prev = s.toolRuns[ev.result.callId];
+          return {
+            ...s,
+            toolRuns: {
+              ...s.toolRuns,
+              [ev.result.callId]: {
+                callId: ev.result.callId,
+                name: ev.result.name,
+                summary: ev.result.summary ?? prev?.summary ?? ev.result.name,
+                status: ev.result.isError ? 'error' : 'done',
+                result: ev.result,
+              },
+            },
+          };
+        }
         case 'message_start':
           return { ...s, pending: { id: ev.messageId, role: 'assistant', parts: [], createdAt: Date.now(), model: ev.model } };
         case 'text_delta':

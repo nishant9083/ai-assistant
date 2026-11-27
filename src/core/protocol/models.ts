@@ -14,6 +14,8 @@ export interface ModeAvailability {
   mode: ChatMode;
   available: boolean;
   reason?: string;
+  /** available only through experimental prompt-based tool calling */
+  compat?: boolean;
 }
 
 /** Everything the UI needs to show about a model. */

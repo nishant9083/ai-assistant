@@ -10,7 +10,10 @@ import { Message, newId } from '../../core/protocol/messages';
 import type { ConnectionState, FromWebview, ToWebview, WebviewState } from '../../core/protocol/webview';
 import { OllamaProvider } from '../../core/providers/ollama';
 import type { LLMProvider, ModelInfo } from '../../core/providers/types';
+import type { ChatMode } from '../../core/protocol/models';
 import { Session, SessionMeta, SessionStore } from '../../core/sessions/sessionStore';
+import { registerBuiltinTools } from '../../core/tools/builtin';
+import { ToolRegistry } from '../../core/tools/registry';
 import { VsCodeConfigSource } from './config';
 
 export interface WebviewSink {
@@ -25,6 +28,7 @@ export class ChatController implements vscode.Disposable {
   private provider: LLMProvider;
   readonly capabilities: CapabilityService;
   private readonly agent: Agent;
+  readonly tools = new ToolRegistry();
   private readonly store: SessionStore;
 
   private views = new Set<WebviewSink>();
@@ -51,11 +55,13 @@ export class ChatController implements vscode.Disposable {
       () => this.config.get(),
       path.join(host.storageDir(), 'runtime-profiles.json')
     );
+    registerBuiltinTools(this.tools, host);
     this.agent = new Agent({
       provider: () => this.provider,
       capabilities: this.capabilities,
       config: () => this.config.get(),
       host,
+      tools: this.tools,
     });
     this.store = new SessionStore(host.storageDir(), () => this.config.get().history.maxSessions);
     this.session = this.store.create({ workspaceId: host.workspaceId() });
@@ -72,7 +78,7 @@ export class ChatController implements vscode.Disposable {
         } else {
           this.capabilities.resetContextChoices();
           this.rebuildSummaries();
-          this.broadcastState({ settings: { showThinking: cfg.chat.showThinking } });
+          this.broadcastState({ settings: { showThinking: cfg.chat.showThinking }, models: this.models, mode: this.currentMode });
         }
       })
     );
@@ -117,6 +123,23 @@ export class ChatController implements vscode.Disposable {
     return this.config.get().models.chat;
   }
 
+  /** mode for the current session (falls back to the configured default) */
+  get currentMode(): ChatMode {
+    return this.session.mode ?? this.config.get().agent.defaultMode;
+  }
+
+  async selectMode(mode: ChatMode): Promise<void> {
+    this.session.mode = mode;
+    // remember as default for new chats
+    if (mode !== this.config.get().agent.defaultMode) {
+      await this.config.update('agent.defaultMode', mode);
+    }
+    this.broadcastState({ mode });
+    if (this.session.messages.length) {
+      await this.persist(this.session);
+    }
+  }
+
   get busy(): boolean {
     return !!this.abort;
   }
@@ -137,6 +160,8 @@ export class ChatController implements vscode.Disposable {
       session: { id: this.session.id, title: this.session.title, messages: this.session.messages },
       sessions: this.sessions,
       busy: this.busy,
+      mode: this.currentMode,
+      hasWorkspace: !!this.host.workspaceRoot(),
       settings: { showThinking: this.config.get().chat.showThinking },
     };
   }
@@ -154,6 +179,7 @@ export class ChatController implements vscode.Disposable {
   private postSession(): void {
     this.broadcastState({
       session: { id: this.session.id, title: this.session.title, messages: this.session.messages },
+      mode: this.currentMode,
     });
   }
 
@@ -269,6 +295,9 @@ export class ChatController implements vscode.Disposable {
       case 'select_model':
         await this.selectModel(msg.model);
         break;
+      case 'select_mode':
+        await this.selectMode(msg.mode);
+        break;
       case 'refresh_models':
         await this.refreshModels();
         break;
@@ -307,6 +336,7 @@ export class ChatController implements vscode.Disposable {
     const userMsg: Message = { id: newId('m'), role: 'user', parts: [{ type: 'text', text }], createdAt: Date.now() };
     session.messages.push(userMsg);
     session.model = model;
+    session.mode = this.currentMode;
     this.abort = new AbortController();
     this.broadcastState({ busy: true });
     this.postSession();
@@ -314,7 +344,7 @@ export class ChatController implements vscode.Disposable {
     await this.persist(session);
 
     try {
-      for await (const ev of this.agent.runTurn(session.messages.slice(), { model, signal: this.abort.signal })) {
+      for await (const ev of this.agent.runTurn(session.messages.slice(), { model, mode: session.mode, signal: this.abort.signal })) {
         this.onAgentEvent(session, ev);
       }
     } finally {

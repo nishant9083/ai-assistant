@@ -2,7 +2,7 @@
  * Message protocol between a host and the chat webview. Type-only, imported by both sides.
  */
 import type { AgentEvent } from '../agent/events';
-import type { ModelSummary, SessionMeta } from './models';
+import type { ChatMode, ModelSummary, SessionMeta } from './models';
 import type { Message } from './messages';
 
 export interface ConnectionState {
@@ -26,6 +26,10 @@ export interface WebviewState {
   session: SessionView;
   sessions: SessionMeta[];
   busy: boolean;
+  /** mode selected for the current session */
+  mode: ChatMode;
+  /** whether a workspace folder is open (tools need one) */
+  hasWorkspace: boolean;
   settings: { showThinking: boolean };
 }
 
@@ -45,6 +49,7 @@ export type FromWebview =
   | { type: 'delete_session'; id: string }
   | { type: 'rename_session'; id: string; title: string }
   | { type: 'select_model'; model: string }
+  | { type: 'select_mode'; mode: ChatMode }
   | { type: 'refresh_models' }
   | { type: 'open_settings' }
   | { type: 'insert_code'; code: string }

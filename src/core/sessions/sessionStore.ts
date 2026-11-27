@@ -1,7 +1,7 @@
 import * as fs from 'fs/promises';
 import * as path from 'path';
 import { Message, newId, textOf } from '../protocol/messages';
-import type { SessionMeta } from '../protocol/models';
+import type { ChatMode, SessionMeta } from '../protocol/models';
 
 export type { SessionMeta } from '../protocol/models';
 
@@ -18,6 +18,7 @@ export interface Session {
   updatedAt: number;
   workspaceId?: string;
   model?: string;
+  mode?: ChatMode;
   messages: Message[];
 }
 

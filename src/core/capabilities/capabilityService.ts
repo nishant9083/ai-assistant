@@ -209,12 +209,16 @@ export class CapabilityService {
       ];
     }
     const chatOk = c.completion && !c.embedding;
+    const ask: ModeAvailability = { mode: 'ask', available: chatOk, reason: chatOk ? undefined : `${model} is not a chat model` };
+    if (c.tools) {
+      return [ask, { mode: 'plan', available: chatOk }, { mode: 'agent', available: chatOk }];
+    }
+    if (this.config().agent.compatToolCalling) {
+      const reason = 'No native tool support — using experimental prompt-based tool calling';
+      return [ask, { mode: 'plan', available: chatOk, compat: true, reason }, { mode: 'agent', available: chatOk, compat: true, reason }];
+    }
     const noTools = `${model} does not support tool calling`;
-    return [
-      { mode: 'ask', available: chatOk, reason: chatOk ? undefined : `${model} is not a chat model` },
-      { mode: 'plan', available: chatOk && c.tools, reason: c.tools ? undefined : noTools },
-      { mode: 'agent', available: chatOk && c.tools, reason: c.tools ? undefined : noTools },
-    ];
+    return [ask, { mode: 'plan', available: false, reason: noTools }, { mode: 'agent', available: false, reason: noTools }];
   }
 
   summarize(m: ModelInfo): ModelSummary {

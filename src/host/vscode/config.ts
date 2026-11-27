@@ -20,6 +20,11 @@ function read(): CoreConfig {
       temperature: c.get<number>('chat.temperature') ?? d.chat.temperature,
       showThinking: c.get<boolean>('chat.showThinking') ?? d.chat.showThinking,
     },
+    agent: {
+      defaultMode: (['ask', 'plan', 'agent'] as const).find(m => m === c.get<string>('agent.defaultMode')) ?? d.agent.defaultMode,
+      maxSteps: c.get<number>('agent.maxSteps') ?? d.agent.maxSteps,
+      compatToolCalling: c.get<boolean>('agent.compatToolCalling') ?? d.agent.compatToolCalling,
+    },
     context: { maxContextTokens: c.get<number>('context.maxContextTokens') ?? 0 },
     history: { maxSessions: c.get<number>('history.maxSessions') ?? d.history.maxSessions },
     inline: {

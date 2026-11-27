@@ -1,7 +1,15 @@
 import type { EnvironmentInfo } from '../host';
+import type { ChatMode } from '../protocol/models';
+import type { ToolSpec } from '../providers/types';
+import { compatToolPrompt } from './compat';
 
 export interface SystemPromptInput {
   env: EnvironmentInfo;
+  mode: ChatMode;
+  /** tools are available to the model (native or compat) */
+  hasTools: boolean;
+  /** when set, tools are described in the prompt (compat tool calling) */
+  compatTools?: ToolSpec[];
   /** max characters of editor content to include */
   editorBudgetChars: number;
 }
@@ -11,17 +19,48 @@ const BASE = `You are CodePilot, an AI coding assistant running inside the user'
 Guidelines:
 - Be concise and direct. Prefer working code over long explanations.
 - Use Markdown. Put code in fenced blocks with a language tag; when a block belongs to a file, mention the file path just before it.
-- Base answers on the provided context. If information is missing, say what you need instead of guessing.
+- If information is missing, say what you need instead of guessing.
 - When you change existing code, show only the relevant parts unless the user asks for the whole file.
 - Never invent APIs, files or command output.`;
 
-export function buildSystemPrompt({ env, editorBudgetChars }: SystemPromptInput): string {
-  const lines: string[] = [BASE, '', '# Environment', `- OS: ${env.os}`];
+const TOOL_GUIDE = `# Using tools
+- Explore before answering questions about the codebase: use grep / glob to locate code, then read_file the relevant parts. Do not guess file contents.
+- Paths are relative to the workspace root.
+- Make independent tool calls in the same step when possible. Do not repeat a call that already returned a result.
+- When a tool returns an error, read it and adjust instead of retrying the same call.
+- When you have enough information, stop calling tools and give the final answer.`;
+
+const MODE_PROMPT: Record<ChatMode, string> = {
+  ask: `# Mode: Ask
+Answer the user's questions about code and programming. You cannot modify files or run commands.`,
+  plan: `# Mode: Plan
+Investigate the codebase with the read-only tools, then produce a concise, concrete implementation plan:
+the files to change, what to change in each, the order of steps, and risks or open questions.
+Record the steps with todo_write. Do NOT write the full implementation and do not claim to have changed anything.`,
+  agent: `# Mode: Agent
+Work through the user's task step by step using the tools. For multi-step tasks, keep a task list with todo_write.
+In this version you can read and search the workspace but cannot edit files or run commands yourself:
+when changes are needed, present them as code blocks with the file path, and tell the user exactly what to run.`,
+};
+
+export function buildSystemPrompt(input: SystemPromptInput): string {
+  const { env, editorBudgetChars } = input;
+  const lines: string[] = [BASE, '', MODE_PROMPT[input.mode]];
+  if (input.hasTools) {
+    lines.push('', TOOL_GUIDE);
+  }
+  if (input.compatTools?.length) {
+    lines.push('', compatToolPrompt(input.compatTools));
+  }
+
+  lines.push('', '# Environment', `- OS: ${env.os}`);
   if (env.shell) {
     lines.push(`- Shell: ${env.shell}`);
   }
   if (env.workspaceName) {
     lines.push(`- Workspace: ${env.workspaceName}${env.workspaceRoot ? ` (${env.workspaceRoot})` : ''}`);
+  } else {
+    lines.push('- No workspace folder is open.');
   }
   lines.push(`- Date: ${new Date().toISOString().slice(0, 10)}`);
 
@@ -42,7 +81,9 @@ export function buildSystemPrompt({ env, editorBudgetChars }: SystemPromptInput)
     if (ed.content && budget > 500) {
       const content = clip(ed.content, budget);
       lines.push(
-        content.length < ed.content.length ? 'File content (truncated):' : 'File content:',
+        content.length < ed.content.length
+          ? `File content (truncated${input.hasTools ? '; use read_file for the rest' : ''}):`
+          : 'File content:',
         '```' + (ed.languageId ?? ''),
         content,
         '```'
