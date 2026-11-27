@@ -47,6 +47,10 @@ export interface CoreConfig {
   context: {
     /** 0 = automatic (based on model + hardware) */
     maxContextTokens: number;
+    /** summarize older messages automatically when the conversation gets long */
+    autoCompact: boolean;
+    /** include AGENTS.md / .codepilot/rules.md etc. in the system prompt */
+    projectRules: boolean;
   };
   history: {
     maxSessions: number;
@@ -64,7 +68,7 @@ export const DEFAULT_CONFIG: CoreConfig = {
   agent: { defaultMode: 'agent', maxSteps: 0, compatToolCalling: false },
   permissions: { mode: 'manual', allow: [], ask: [], deny: [], autoAllowReads: true, modelClassifier: true },
   commands: { timeoutSeconds: 120, shell: '' },
-  context: { maxContextTokens: 0 },
+  context: { maxContextTokens: 0, autoCompact: true, projectRules: true },
   history: { maxSessions: 100 },
   inline: { enabled: true, debounceMs: 350 },
 };

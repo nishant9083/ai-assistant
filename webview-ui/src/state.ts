@@ -1,5 +1,5 @@
 import type { Message, ToolResultPart, Usage } from '../../src/core/protocol/messages';
-import type { ToWebview, WebviewState } from '../../src/core/protocol/webview';
+import type { MentionItem, ToWebview, WebviewState } from '../../src/core/protocol/webview';
 
 export interface ToolRun {
   callId: string;
@@ -30,6 +30,9 @@ export interface UiState extends WebviewState {
   /** composer text injected by the host */
   prefill?: { text: string; send?: boolean; nonce: number };
   focusNonce: number;
+  mentionResults?: { requestId: number; items: MentionItem[] };
+  /** user message being edited in the composer */
+  editing?: { messageId: string; text: string; nonce: number };
 }
 
 export const initialState: UiState = {
@@ -44,6 +47,7 @@ export const initialState: UiState = {
   hasWorkspace: true,
   permissionMode: 'manual',
   approvals: [],
+  rulesFiles: [],
   toolRuns: {},
   notices: [],
   settings: { showThinking: true },
@@ -52,7 +56,11 @@ export const initialState: UiState = {
   focusNonce: 0,
 };
 
-export type Action = ToWebview | { type: 'toggle_history'; open?: boolean };
+export type Action =
+  | ToWebview
+  | { type: 'toggle_history'; open?: boolean }
+  | { type: 'start_edit'; messageId: string; text: string }
+  | { type: 'cancel_edit' };
 
 function appendDelta(m: Message, kind: 'text' | 'thinking', text: string): Message {
   const parts = m.parts.slice();
@@ -78,6 +86,7 @@ export function reducer(s: UiState, a: Action): UiState {
       const next: UiState = { ...s, ...a.state, ready: true };
       if (a.state.session) {
         if (a.state.session.id !== s.session.id) {
+          next.editing = undefined;
           next.pending = null;
           next.lastUsage = undefined;
           next.toolRuns = {};
@@ -164,6 +173,12 @@ export function reducer(s: UiState, a: Action): UiState {
       return { ...s, focusNonce: s.focusNonce + 1, historyOpen: false };
     case 'show_history':
       return { ...s, historyOpen: a.visible ?? !s.historyOpen };
+    case 'mention_results':
+      return { ...s, mentionResults: { requestId: a.requestId, items: a.items } };
+    case 'start_edit':
+      return { ...s, editing: { messageId: a.messageId, text: a.text, nonce: Date.now() } };
+    case 'cancel_edit':
+      return { ...s, editing: undefined };
     case 'toggle_history':
       return { ...s, historyOpen: a.open ?? !s.historyOpen };
     default:

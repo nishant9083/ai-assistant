@@ -5,6 +5,10 @@ import { compatToolPrompt } from './compat';
 
 export interface SystemPromptInput {
   env: EnvironmentInfo;
+  /** project instructions (AGENTS.md etc.) */
+  projectRules?: string;
+  /** summary of earlier, compacted conversation */
+  summary?: string;
   mode: ChatMode;
   /** tools are available to the model (native or compat) */
   hasTools: boolean;
@@ -17,11 +21,14 @@ export interface SystemPromptInput {
 const BASE = `You are CodePilot, an AI coding assistant running inside the user's editor.
 
 Guidelines:
-- Be concise and direct. Prefer working code over long explanations.
-- Use Markdown. Put code in fenced blocks with a language tag; when a block belongs to a file, mention the file path just before it.
+- Be concise and direct.
+- Use Markdown.
 - If information is missing, say what you need instead of guessing.
-- When you change existing code, show only the relevant parts unless the user asks for the whole file.
 - Never invent APIs, files or command output.`;
+
+/** How to present code, for modes that cannot change files. */
+const CODE_IN_CHAT = `- Put code in fenced blocks with a language tag; when a block belongs to a file, mention the file path just before it.
+- When showing changes to existing code, show only the relevant parts unless the user asks for the whole file.`;
 
 const TOOL_GUIDE = `# Using tools
 - Explore before answering questions about the codebase: use grep / glob to locate code, then read_file the relevant parts. Do not guess file contents.
@@ -38,6 +45,8 @@ Investigate the codebase with the read-only tools, then produce a concise, concr
 the files to change, what to change in each, the order of steps, and risks or open questions.
 Record the steps with todo_write. Do NOT write the full implementation and do not claim to have changed anything.`,
   agent: `# Mode: Agent
+You can change the workspace directly. When the user asks you to create, write, add, fix, change, refactor or delete code or files, DO IT with the tools — never just print the code in your reply and never ask the user to copy it:
+- New file → write_file. Change to an existing file → read_file, then edit_file. Do not paste file contents into the chat instead.
 Complete the user's task end to end using the tools. For multi-step tasks, keep a task list with todo_write.
 - Read the relevant code before changing it. Make focused changes with edit_file (exact old_string from the current file); use write_file only for new files or full rewrites.
 - After changing code, verify it when possible: run the relevant build, type check, linter or tests with run_command and fix what fails.
@@ -48,12 +57,26 @@ Complete the user's task end to end using the tools. For multi-step tasks, keep 
 
 export function buildSystemPrompt(input: SystemPromptInput): string {
   const { env, editorBudgetChars } = input;
-  const lines: string[] = [BASE, '', MODE_PROMPT[input.mode]];
+  const lines: string[] = [BASE];
+  if (input.mode !== 'agent') {
+    lines.push(CODE_IN_CHAT);
+  }
+  lines.push('', MODE_PROMPT[input.mode]);
   if (input.hasTools) {
     lines.push('', TOOL_GUIDE);
   }
   if (input.compatTools?.length) {
     lines.push('', compatToolPrompt(input.compatTools));
+  }
+
+  if (input.projectRules) {
+    lines.push(
+      '',
+      '# Project instructions',
+      'The user and their team wrote these instructions for this project. Follow them unless the user says otherwise.',
+      '',
+      input.projectRules
+    );
   }
 
   lines.push('', '# Environment', `- OS: ${env.os}`);
@@ -92,6 +115,15 @@ export function buildSystemPrompt(input: SystemPromptInput): string {
         '```'
       );
     }
+  }
+  if (input.summary) {
+    lines.push(
+      '',
+      '# Earlier conversation (summary)',
+      'Older messages of this conversation were compacted into this summary. Treat it as context you already know.',
+      '',
+      input.summary
+    );
   }
   return lines.join('\n');
 }

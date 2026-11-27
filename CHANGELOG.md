@@ -6,6 +6,15 @@ All notable changes to the "CodePilot AI Assistant" extension will be documented
 
 Work in progress on branch `feat/agentic-v2`. See [docs/UPGRADE_PLAN.md](docs/UPGRADE_PLAN.md).
 
+### Phase 3 — Context and history
+- **Automatic compaction**: when a chat approaches the model's context window, older messages are summarized (goal, decisions, work done, current state, next steps) and the model continues from the summary. `/compact`, the context meter or *CodePilot: Compact Chat* do it on demand. A divider in the chat shows where the summary starts.
+- Older tool output is shortened before being re-sent, so long agent sessions use far less context.
+- **@-mentions**: attach files, folders, the current selection / file, or the Problems list; drag files from the Explorer; paste or drop images for vision models (with a warning for models that can't see images).
+- **Project instructions**: `AGENTS.md`, `CODEPILOT.md`, `.codepilot/rules.md`, `CLAUDE.md`, `.github/copilot-instructions.md`, `.cursorrules` and `~/.codepilot/rules.md` are included in every request (`ai-assistant.context.projectRules`).
+- **Agent mode applies changes**: firmer instructions to use `write_file` / `edit_file` instead of printing code, plus a one-time nudge when a model prints code for a change request without touching any file.
+- **Chat history**: automatic titles (utility model), edit-and-resend for earlier messages (offers to revert later file changes), retry, export to Markdown, workspace filter in the history panel.
+- Slash commands: `/compact`, `/new`, `/retry`, `/export`.
+
 ### Phase 2 — Edits, commands, permissions
 - **Agent can change code**: `edit_file` (exact search/replace, CRLF-safe, clear errors for missing/ambiguous snippets) and `write_file`. Edits go through the editor, so open files update and stay in sync.
 - **`run_command`**: runs in a hidden, non-interactive process with live output in the chat, exit code, timeout (`ai-assistant.commands.timeoutSeconds`), Stop support and *Open in terminal*.

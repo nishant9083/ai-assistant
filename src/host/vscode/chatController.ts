@@ -6,7 +6,7 @@ import type { AgentEvent } from '../../core/agent/events';
 import { CapabilityService, ModelSummary } from '../../core/capabilities/capabilityService';
 import type { CoreConfig } from '../../core/config/types';
 import type { Host } from '../../core/host';
-import { Message, newId } from '../../core/protocol/messages';
+import { Message, newId, Part, textOf } from '../../core/protocol/messages';
 import type { ConnectionState, FromWebview, ToWebview, WebviewState } from '../../core/protocol/webview';
 import { OllamaProvider } from '../../core/providers/ollama';
 import type { LLMProvider, ModelInfo } from '../../core/providers/types';
@@ -21,6 +21,13 @@ import { registerBuiltinTools } from '../../core/tools/builtin';
 import { createWorkspaceFs } from '../../core/tools/workspaceFs';
 import { ToolRegistry } from '../../core/tools/registry';
 import { VsCodeConfigSource } from './config';
+import { planCompaction, summarizeConversation } from '../../core/context/compactor';
+import { loadProjectRules } from '../../core/context/projectRules';
+import { generateTitle, sessionToMarkdown } from '../../core/context/sessionUtils';
+import { messageTokens } from '../../core/agent/agent';
+import type { AttachmentRef } from '../../core/protocol/webview';
+import { resolveAttachments, searchMentions } from './attachments';
+import type { VsCodeHost } from './vscodeHost';
 
 export const PROPOSED_SCHEME = 'codepilot-proposed';
 
@@ -58,7 +65,7 @@ export class ChatController implements vscode.Disposable {
   readonly onDidChangeState = this.stateEmitter.event;
 
   constructor(
-    private readonly host: Host,
+    private readonly host: VsCodeHost,
     private readonly config: VsCodeConfigSource
   ) {
     fs.mkdirSync(host.storageDir(), { recursive: true });
@@ -201,6 +208,8 @@ export class ChatController implements vscode.Disposable {
       hasWorkspace: !!this.host.workspaceRoot(),
       permissionMode: this.config.get().permissions.mode,
       approvals: this.approvals.list(this.session.id),
+      rulesFiles: this.rulesFiles(),
+      workspaceId: this.host.workspaceId(),
       settings: { showThinking: this.config.get().chat.showThinking },
     };
   }
@@ -217,7 +226,15 @@ export class ChatController implements vscode.Disposable {
 
   private sessionView() {
     const s = this.session;
-    return { id: s.id, title: s.title, messages: s.messages, checkpoints: s.checkpoints };
+    return { id: s.id, title: s.title, messages: s.messages, checkpoints: s.checkpoints, summary: s.summary };
+  }
+
+  private rulesFiles(): string[] {
+    return this.config.get().context.projectRules ? loadProjectRules(this.host.workspaceRoot()).files : [];
+  }
+
+  private llmDeps() {
+    return { provider: () => this.provider, config: () => this.config.get(), capabilities: this.capabilities };
   }
 
   private postSession(): void {
@@ -320,7 +337,22 @@ export class ChatController implements vscode.Disposable {
         view.post({ type: 'state', state: this.fullState() });
         break;
       case 'send':
-        await this.send(msg.text);
+        await this.send(msg.text, msg.attachments);
+        break;
+      case 'edit_message':
+        await this.editMessage(msg.messageId, msg.text, msg.attachments);
+        break;
+      case 'retry':
+        await this.retry();
+        break;
+      case 'compact':
+        await this.compact(true);
+        break;
+      case 'export_session':
+        await this.exportSession(msg.id);
+        break;
+      case 'search_mentions':
+        view.post({ type: 'mention_results', requestId: msg.requestId, items: await searchMentions(msg.query, this.host) });
         break;
       case 'stop':
         this.stop();
@@ -381,9 +413,9 @@ export class ChatController implements vscode.Disposable {
 
   // ------------------------------------------------------------------ chat actions
 
-  async send(text: string): Promise<void> {
+  async send(text: string, attachments: AttachmentRef[] = []): Promise<void> {
     text = text.trim();
-    if (!text || this.busy) {
+    if ((!text && attachments.length === 0 && !this.pendingParts?.length) || this.busy) {
       return;
     }
     const model = this.currentModel;
@@ -396,8 +428,22 @@ export class ChatController implements vscode.Disposable {
       return;
     }
 
+    if (attachments.some(a => a.kind === 'image') && !this.capabilities.peek(model)?.vision) {
+      void vscode.window.showWarningMessage(`CodePilot: ${model} cannot see images. Pick a model with the vision badge, or remove the image.`);
+      return;
+    }
+
     const session = this.session;
-    const userMsg: Message = { id: newId('m'), role: 'user', parts: [{ type: 'text', text }], createdAt: Date.now() };
+    const numCtx = this.capabilities.effectiveContext(model);
+    const { parts: attached, errors } = await resolveAttachments(attachments, this.host, Math.floor(numCtx * 3.5 * 0.35));
+    if (errors.length) {
+      void vscode.window.showWarningMessage(`CodePilot: ${errors.join(' ')}`);
+    }
+    const parts: Part[] = [...(this.pendingParts ?? []), ...attached];
+    if (text.trim()) {
+      parts.push({ type: 'text', text });
+    }
+    const userMsg: Message = { id: newId('m'), role: 'user', parts, createdAt: Date.now() };
     session.messages.push(userMsg);
     session.model = model;
     session.mode = this.currentMode;
@@ -407,13 +453,18 @@ export class ChatController implements vscode.Disposable {
     this.stateEmitter.fire();
     await this.persist(session);
 
+    const firstTurn = !session.titled && session.messages.filter(m => m.role === 'user').length === 1;
     try {
-      for await (const ev of this.agent.runTurn(session.messages.slice(), {
+      if (this.config.get().context.autoCompact) {
+        await this.compact(false, this.abort.signal);
+      }
+      for await (const ev of this.agent.runTurn(this.historyForModel(session), {
         model,
         mode: session.mode,
         signal: this.abort.signal,
         sessionId: session.id,
         userMessageId: userMsg.id,
+        summary: session.summary?.text,
       })) {
         this.onAgentEvent(session, ev);
       }
@@ -427,6 +478,193 @@ export class ChatController implements vscode.Disposable {
         this.broadcastState({ models: this.models });
       }
     }
+    if (firstTurn) {
+      void this.autoTitle(session);
+    }
+  }
+
+  /** Messages the model sees: everything after the compacted summary. */
+  private historyForModel(session: Session): Message[] {
+    const s = session.summary;
+    if (!s) {
+      return session.messages.slice();
+    }
+    const idx = session.messages.findIndex(m => m.id === s.upToMessageId);
+    return idx >= 0 ? session.messages.slice(idx + 1) : session.messages.slice();
+  }
+
+  /**
+   * Summarize older messages when the conversation no longer fits comfortably
+   * (or always, when `force` is set — the /compact command).
+   */
+  async compact(force: boolean, signal?: AbortSignal): Promise<void> {
+    const session = this.session;
+    const model = this.currentModel;
+    if (!model) {
+      return;
+    }
+    const history = this.historyForModel(session);
+    const budget = this.capabilities.effectiveContext(model) - 3000; // system prompt + tools + output
+    const plan = planCompaction(history, budget, { force });
+    if (!plan) {
+      if (force) {
+        void vscode.window.showInformationMessage('CodePilot: nothing to compact yet.');
+      }
+      return;
+    }
+    const toSummarize = history.slice(0, plan.splitIndex);
+    const ownAbort = signal ? undefined : new AbortController();
+    const notice = (message: string, level: 'info' | 'warning' = 'info') =>
+      this.post({ type: 'agent_event', sessionId: session.id, event: { type: 'notice', level, code: 'compacted', message } });
+    if (!signal) {
+      this.abort = ownAbort;
+      this.broadcastState({ busy: true });
+    }
+    notice(`Summarizing ${toSummarize.length} earlier messages to free up context…`);
+    try {
+      const text = await summarizeConversation(this.llmDeps(), {
+        messages: toSummarize,
+        previousSummary: session.summary?.text,
+        signal: signal ?? ownAbort!.signal,
+      });
+      if (!text) {
+        throw new Error('the model returned an empty summary');
+      }
+      const before = toSummarize.reduce((n, m) => n + messageTokens(m), 0);
+      session.summary = {
+        text,
+        upToMessageId: toSummarize[toSummarize.length - 1].id,
+        messageCount: (session.summary?.messageCount ?? 0) + toSummarize.length,
+        createdAt: Date.now(),
+      };
+      await this.persist(session);
+      this.postSession();
+      notice(`Compacted ${toSummarize.length} messages (~${Math.round(before / 100) / 10}K tokens) into a summary.`);
+    } catch (err) {
+      if (!(signal ?? ownAbort!.signal).aborted) {
+        this.host.log.warn(`Compaction failed: ${(err as Error).message}`);
+        notice(`Could not summarize the conversation (${(err as Error).message}). Older messages will be dropped instead.`, 'warning');
+      }
+    } finally {
+      if (!signal) {
+        this.abort = undefined;
+        this.broadcastState({ busy: false });
+      }
+    }
+  }
+
+  private async autoTitle(session: Session): Promise<void> {
+    const user = session.messages.find(m => m.role === 'user');
+    const answer = [...session.messages].reverse().find(m => m.role === 'assistant' && textOf(m).trim());
+    if (!user || !answer || session.titled) {
+      return;
+    }
+    try {
+      const title = await generateTitle(this.llmDeps(), textOf(user) || 'attachments', textOf(answer), AbortSignal.timeout(30_000));
+      if (title && !session.titled) {
+        session.title = title;
+        session.titled = true;
+        await this.persist(session);
+      }
+    } catch (err) {
+      this.host.log.warn(`Auto title failed: ${(err as Error).message}`);
+    }
+  }
+
+  /** Remove `messageId` and everything after it, offering to revert file changes made in those turns. */
+  private async truncateFrom(messageId: string): Promise<boolean> {
+    const session = this.session;
+    const idx = session.messages.findIndex(m => m.id === messageId);
+    if (idx < 0) {
+      return false;
+    }
+    const removedIds = new Set(session.messages.slice(idx).map(m => m.id));
+    const affected = (session.checkpoints ?? []).filter(c => c.userMessageId && removedIds.has(c.userMessageId) && !c.restored);
+    if (affected.length) {
+      const files = [...new Set(affected.flatMap(c => c.files))];
+      const choice = await vscode.window.showWarningMessage(
+        `The later messages changed ${files.length} file(s). Revert those changes too?`,
+        { modal: true, detail: files.slice(0, 15).join('\n') },
+        'Revert files',
+        'Keep files'
+      );
+      if (!choice) {
+        return false;
+      }
+      if (choice === 'Revert files') {
+        const wfs = createWorkspaceFs(this.host);
+        for (const cp of [...affected].reverse()) {
+          await this.checkpoints.restore(session.id, cp.turnId, wfs).catch(err =>
+            this.host.log.error(`Revert failed: ${(err as Error).message}`)
+          );
+        }
+      }
+    }
+    session.messages = session.messages.slice(0, idx);
+    session.checkpoints = (session.checkpoints ?? []).filter(c => !c.userMessageId || !removedIds.has(c.userMessageId));
+    if (session.summary && removedIds.has(session.summary.upToMessageId)) {
+      session.summary = undefined;
+    }
+    this.postSession();
+    return true;
+  }
+
+  async editMessage(messageId: string, text: string, attachments?: AttachmentRef[]): Promise<void> {
+    if (this.busy) {
+      return;
+    }
+    const original = this.session.messages.find(m => m.id === messageId);
+    // keep the original attachments unless new ones were given
+    const keptParts = attachments === undefined ? (original?.parts.filter(p => p.type === 'attachment' || p.type === 'image') ?? []) : [];
+    if (!(await this.truncateFrom(messageId))) {
+      return;
+    }
+    if (keptParts.length) {
+      await this.sendWithParts(text, keptParts);
+    } else {
+      await this.send(text, attachments ?? []);
+    }
+  }
+
+  /** Re-run the last user message. */
+  async retry(): Promise<void> {
+    if (this.busy) {
+      return;
+    }
+    const lastUser = [...this.session.messages].reverse().find(m => m.role === 'user');
+    if (!lastUser) {
+      return;
+    }
+    const kept = lastUser.parts.filter(p => p.type === 'attachment' || p.type === 'image');
+    const text = textOf(lastUser);
+    if (await this.truncateFrom(lastUser.id)) {
+      await this.sendWithParts(text, kept);
+    }
+  }
+
+  /** Send with already-resolved attachment parts (edit / retry). */
+  private async sendWithParts(text: string, parts: Part[]): Promise<void> {
+    if (parts.length === 0) {
+      return this.send(text);
+    }
+    this.pendingParts = parts;
+    try {
+      await this.send(text || ' ');
+    } finally {
+      this.pendingParts = undefined;
+    }
+  }
+
+  private pendingParts: Part[] | undefined;
+
+  async exportSession(id?: string): Promise<void> {
+    const session = !id || id === this.session.id ? this.session : await this.store.load(id);
+    if (!session || session.messages.length === 0) {
+      void vscode.window.showInformationMessage('CodePilot: this chat is empty.');
+      return;
+    }
+    const doc = await vscode.workspace.openTextDocument({ content: sessionToMarkdown(session), language: 'markdown' });
+    await vscode.window.showTextDocument(doc);
   }
 
   private onAgentEvent(session: Session, ev: AgentEvent): void {

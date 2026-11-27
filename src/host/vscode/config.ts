@@ -37,7 +37,11 @@ function read(): CoreConfig {
       timeoutSeconds: c.get<number>('commands.timeoutSeconds') ?? d.commands.timeoutSeconds,
       shell: c.get<string>('commands.shell') ?? '',
     },
-    context: { maxContextTokens: c.get<number>('context.maxContextTokens') ?? 0 },
+    context: {
+      maxContextTokens: c.get<number>('context.maxContextTokens') ?? 0,
+      autoCompact: c.get<boolean>('context.autoCompact') ?? d.context.autoCompact,
+      projectRules: c.get<boolean>('context.projectRules') ?? d.context.projectRules,
+    },
     history: { maxSessions: c.get<number>('history.maxSessions') ?? d.history.maxSessions },
     inline: {
       enabled: c.get<boolean>('inline.enabled') ?? d.inline.enabled,

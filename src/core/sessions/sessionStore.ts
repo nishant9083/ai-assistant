@@ -8,6 +8,14 @@ export type { SessionMeta } from '../protocol/models';
 
 export const SESSION_SCHEMA_VERSION = 2;
 
+export interface SessionSummary {
+  text: string;
+  upToMessageId: string;
+  /** number of messages folded into the summary */
+  messageCount: number;
+  createdAt: number;
+}
+
 
 export interface Session {
   schema: number;
@@ -23,6 +31,8 @@ export interface Session {
   messages: Message[];
   /** file snapshots taken before turns that changed files */
   checkpoints?: CheckpointInfo[];
+  /** compacted summary of the conversation up to (and including) `upToMessageId` */
+  summary?: SessionSummary;
 }
 
 function metaOf(s: Session): SessionMeta {

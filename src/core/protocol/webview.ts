@@ -19,6 +19,22 @@ export interface SessionView {
   title: string;
   messages: Message[];
   checkpoints?: CheckpointInfo[];
+  summary?: { text: string; upToMessageId: string; messageCount: number };
+}
+
+/** Something the user attached in the composer (resolved by the host when sending). */
+export type AttachmentRef =
+  | { kind: 'file'; path: string }
+  | { kind: 'folder'; path: string }
+  | { kind: 'selection' }
+  | { kind: 'problems' }
+  | { kind: 'image'; mimeType: string; data: string; name: string };
+
+export interface MentionItem {
+  kind: 'file' | 'folder' | 'selection' | 'problems';
+  label: string;
+  path?: string;
+  detail?: string;
 }
 
 export interface WebviewState {
@@ -33,6 +49,10 @@ export interface WebviewState {
   /** whether a workspace folder is open (tools need one) */
   hasWorkspace: boolean;
   permissionMode: PermissionMode;
+  /** project instruction files in use (AGENTS.md, …) */
+  rulesFiles: string[];
+  /** id of the current workspace (to filter history) */
+  workspaceId?: string;
   /** approvals waiting for the user in this session */
   approvals: ApprovalRequest[];
   settings: { showThinking: boolean };
@@ -43,11 +63,17 @@ export type ToWebview =
   | { type: 'agent_event'; sessionId: string; event: AgentEvent }
   | { type: 'prefill'; text: string; send?: boolean }
   | { type: 'show_history'; visible?: boolean }
-  | { type: 'focus_input' };
+  | { type: 'focus_input' }
+  | { type: 'mention_results'; requestId: number; items: MentionItem[] };
 
 export type FromWebview =
   | { type: 'ready' }
-  | { type: 'send'; text: string }
+  | { type: 'send'; text: string; attachments?: AttachmentRef[] }
+  | { type: 'edit_message'; messageId: string; text: string; attachments?: AttachmentRef[] }
+  | { type: 'retry' }
+  | { type: 'compact' }
+  | { type: 'export_session'; id?: string }
+  | { type: 'search_mentions'; query: string; requestId: number }
   | { type: 'stop' }
   | { type: 'new_chat' }
   | { type: 'open_session'; id: string }

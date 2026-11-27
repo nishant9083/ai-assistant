@@ -60,6 +60,11 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
       c.showHistory();
     },
     'ai-assistant.selectModel': () => pickModel(c),
+    'ai-assistant.compactChat': async () => {
+      await chatView.reveal();
+      await c.compact(true);
+    },
+    'ai-assistant.exportChat': () => c.exportSession(),
     'ai-assistant.refreshModels': () => c.refreshModels(),
     'ai-assistant.stopGeneration': () => c.stop(),
     'ai-assistant.openSettings': () =>

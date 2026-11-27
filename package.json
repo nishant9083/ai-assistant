@@ -73,6 +73,18 @@
         "icon": "$(history)"
       },
       {
+        "command": "ai-assistant.compactChat",
+        "title": "Compact Chat (summarize older messages)",
+        "category": "CodePilot",
+        "icon": "$(fold)"
+      },
+      {
+        "command": "ai-assistant.exportChat",
+        "title": "Export Chat as Markdown",
+        "category": "CodePilot",
+        "icon": "$(export)"
+      },
+      {
         "command": "ai-assistant.selectModel",
         "title": "Select Model",
         "category": "CodePilot",
@@ -212,6 +224,16 @@
           "command": "ai-assistant.showLogs",
           "when": "view == codepilot.chatView",
           "group": "2_settings@2"
+        },
+        {
+          "command": "ai-assistant.exportChat",
+          "when": "view == codepilot.chatView",
+          "group": "1_chat@1"
+        },
+        {
+          "command": "ai-assistant.compactChat",
+          "when": "view == codepilot.chatView",
+          "group": "1_chat@2"
         }
       ],
       "editor/context": [
@@ -357,6 +379,16 @@
             "default": 100,
             "minimum": 1,
             "description": "Maximum number of chat sessions to keep."
+          },
+          "ai-assistant.context.autoCompact": {
+            "type": "boolean",
+            "default": true,
+            "description": "When a conversation gets close to the model's context window, summarize older messages automatically instead of dropping them."
+          },
+          "ai-assistant.context.projectRules": {
+            "type": "boolean",
+            "default": true,
+            "markdownDescription": "Include project instruction files in every request: `AGENTS.md`, `CODEPILOT.md`, `.codepilot/rules.md`, `CLAUDE.md`, `.github/copilot-instructions.md`, `.cursorrules`, plus your personal `~/.codepilot/rules.md`."
           }
         }
       },

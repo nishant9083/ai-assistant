@@ -22,6 +22,17 @@ export interface ImagePart {
   data: string;
 }
 
+/** Content the user attached to a message (file, folder listing, selection, problems). */
+export interface AttachmentPart {
+  type: 'attachment';
+  kind: 'file' | 'folder' | 'selection' | 'problems';
+  /** short label for the chip, e.g. "app.ts" or "Selection (app.ts:10-20)" */
+  label: string;
+  path?: string;
+  content: string;
+  truncated?: boolean;
+}
+
 export interface ToolCallPart {
   type: 'tool_call';
   id: string;
@@ -55,7 +66,13 @@ export interface ToolResultPart {
   approval?: { by: 'rule' | 'mode' | 'classifier' | 'user' | 'session'; detail?: string };
 }
 
-export type Part = TextPart | ThinkingPart | ImagePart | ToolCallPart | ToolResultPart;
+export type Part = TextPart | ThinkingPart | ImagePart | AttachmentPart | ToolCallPart | ToolResultPart;
+
+/** How an attachment is presented to the model. */
+export function renderAttachment(p: AttachmentPart): string {
+  const attrs = `kind="${p.kind}"${p.path ? ` path="${p.path}"` : ''}${p.truncated ? ' truncated="true"' : ''}`;
+  return `<attachment ${attrs}>\n${p.content}\n</attachment>`;
+}
 
 export interface Usage {
   promptTokens?: number;

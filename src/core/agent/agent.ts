@@ -15,6 +15,7 @@ import { createWorkspaceFs, WorkspaceFs } from '../tools/workspaceFs';
 import { parseCompatCalls, toCompatHistory } from './compat';
 import type { AgentEvent } from './events';
 import { buildSystemPrompt } from './systemPrompt';
+import { loadProjectRules } from '../context/projectRules';
 
 export interface AgentDeps {
   provider: () => LLMProvider;
@@ -36,6 +37,8 @@ export interface RunTurnOptions {
   sessionId: string;
   /** user message that started this turn (for checkpoints) */
   userMessageId?: string;
+  /** summary of compacted earlier conversation */
+  summary?: string;
 }
 
 /** Per-turn state shared by tool executions. */
@@ -74,6 +77,49 @@ export function estimateTokens(text: string): number {
   return Math.ceil(text.length / CHARS_PER_TOKEN);
 }
 
+export function messageTokens(m: Message): number {
+  return Math.ceil(messageChars(m) / CHARS_PER_TOKEN);
+}
+
+/** Older tool output is shortened before being re-sent; the current turn keeps full results. */
+const OLD_TOOL_RESULT_CHARS = 1500;
+
+function elideOldToolResults(messages: Message[], turnStart: number): Message[] {
+  return messages.map((m, i) => {
+    if (i >= turnStart || m.role !== 'tool') {
+      return m;
+    }
+    let changed = false;
+    const parts = m.parts.map(p => {
+      if (p.type === 'tool_result' && p.content.length > OLD_TOOL_RESULT_CHARS) {
+        changed = true;
+        return {
+          ...p,
+          content: `${p.content.slice(0, OLD_TOOL_RESULT_CHARS)}\n… [older output shortened; call the tool again if you need it]`,
+        };
+      }
+      return p;
+    });
+    return changed ? { ...m, parts } : m;
+  });
+}
+
+/** Words that indicate the user wants the workspace changed. */
+const CHANGE_REQUEST = /\b(create|add|write|make|implement|fix|change|update|refactor|rename|generate|edit|modify|remove|delete|replace|build|set ?up|scaffold|save)\b/i;
+const WRITE_TOOLS = new Set(['edit_file', 'write_file']);
+
+const APPLY_NUDGE = (): Message => ({
+  id: newId('m'),
+  role: 'user',
+  createdAt: Date.now(),
+  parts: [
+    {
+      type: 'text',
+      text: 'You only showed the code in your reply; nothing was changed in the workspace. Apply it now using write_file (new files) or edit_file (existing files), then briefly confirm what you changed. If you intentionally did not want to change files, say so in one sentence.',
+    },
+  ],
+});
+
 function messageChars(m: Message): number {
   let n = 16;
   for (const p of m.parts) {
@@ -88,6 +134,9 @@ function messageChars(m: Message): number {
         break;
       case 'tool_result':
         n += p.content.length;
+        break;
+      case 'attachment':
+        n += p.content.length + 60;
         break;
       case 'image':
         n += 3000; // rough per-image cost
@@ -187,8 +236,11 @@ export class Agent {
     const numCtx = capabilities.effectiveContext(opts.model);
     const maxResultChars = Math.max(4000, Math.min(60000, Math.floor(numCtx * CHARS_PER_TOKEN * 0.3)));
     const env = await host.environment();
+    const projectRules = cfg.context.projectRules ? loadProjectRules(host.workspaceRoot()).text : '';
     const system = buildSystemPrompt({
       env,
+      projectRules: projectRules || undefined,
+      summary: opts.summary,
       mode: resolved.mode,
       hasTools: tools.length > 0,
       compatTools: resolved.toolCalling === 'compat' ? tools.map(toSpec) : undefined,
@@ -197,8 +249,16 @@ export class Agent {
     const maxSteps =
       cfg.agent.maxSteps > 0 ? cfg.agent.maxSteps : capabilities.runtimeOf(opts.model).processor === 'cpu' ? 12 : 25;
 
-    const working = history.slice();
+    // index of the message that started this turn: older tool output gets shortened
+    let turnStart = history.length - 1;
+    while (turnStart > 0 && history[turnStart].role !== 'user') {
+      turnStart--;
+    }
+    const working = elideOldToolResults(history, turnStart);
     let status: 'complete' | 'cancelled' | 'error' = 'complete';
+    let wroteFiles = false;
+    let nudged = false;
+    const requestText = history[turnStart]?.parts.map(p => (p.type === 'text' ? p.text : '')).join(' ') ?? '';
     const turn: TurnState = {
       sessionId: opts.sessionId,
       signal: opts.signal,
@@ -227,8 +287,24 @@ export class Agent {
         status = result.outcome === 'cancelled' ? 'cancelled' : 'error';
         break;
       }
-      if (wrapUp || (result.calls.length === 0 && result.parseErrors.length === 0)) {
+      if (wrapUp) {
         break;
+      }
+      if (result.calls.length === 0 && result.parseErrors.length === 0) {
+        // Small models often answer "create X" by printing the code. Nudge once to apply it.
+        const text = result.message.parts.map(p => (p.type === 'text' ? p.text : '')).join('');
+        const codeBlocks = (text.match(/```[^\n]*\n[\s\S]*?```/g) ?? []).filter(b => b.split('\n').length >= 4);
+        const canWrite = tools.some(t => WRITE_TOOLS.has(t.name));
+        if (!nudged && !wroteFiles && canWrite && codeBlocks.length > 0 && CHANGE_REQUEST.test(requestText)) {
+          nudged = true;
+          yield { type: 'notice', level: 'info', code: 'apply_nudge', message: 'The model printed code instead of changing files — asking it to apply the change with its tools.' };
+          working.push(APPLY_NUDGE());
+          continue;
+        }
+        break;
+      }
+      if (result.calls.some(c => WRITE_TOOLS.has(c.name))) {
+        wroteFiles = true;
       }
 
       const results: ToolResultPart[] = yield* this.executeCalls(result.calls, tools, turn);

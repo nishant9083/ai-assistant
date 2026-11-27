@@ -2,6 +2,7 @@ import { Fragment, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useS
 import type { Message, ToolCallPart, ToolResultPart } from '../../src/core/protocol/messages';
 import type { ApprovalRequest, CheckpointInfo } from '../../src/core/protocol/permissions';
 import { Composer } from './components/Composer';
+import { Markdown } from './components/Markdown';
 import { HistoryPanel } from './components/HistoryPanel';
 import { MessageView, ToolContext } from './components/MessageView';
 import { MODE_INFO } from './components/ModeSelector';
@@ -43,6 +44,11 @@ function EmptyState({ state }: { state: UiState }) {
         <span className={`codicon codicon-${MODE_INFO[state.mode].icon}`} /> {MODE_INFO[state.mode].label} mode —{' '}
         {MODE_INFO[state.mode].description}
       </p>
+      {state.rulesFiles.length > 0 && (
+        <p className="muted rules-note" title="These instruction files are included in every request">
+          <span className="codicon codicon-book" /> Using {state.rulesFiles.join(', ')}
+        </p>
+      )}
       {state.connection.status === 'connected' && state.models.length === 0 && (
         <p className="muted">
           No chat models found. Pull one, e.g. <code>ollama pull qwen2.5-coder:7b</code>, then refresh.
@@ -61,7 +67,12 @@ function EmptyState({ state }: { state: UiState }) {
       )}
       <ul className="tips">
         <li>Switch between Ask, Plan and Agent with the mode picker below.</li>
-        <li>The open file and current selection are included automatically.</li>
+        <li>
+          Type <kbd>@</kbd> to attach files, folders, the selection or problems; paste or drop images for vision models.
+        </li>
+        <li>
+          Add an <code>AGENTS.md</code> to your project to give CodePilot standing instructions.
+        </li>
         <li>
           Select code and press <kbd>Ctrl+Alt+L</kbd> to add it to the chat.
         </li>
@@ -88,6 +99,22 @@ function Notices({ state }: { state: UiState }) {
         </div>
       ))}
     </>
+  );
+}
+
+function SummaryDivider({ summary }: { summary: NonNullable<UiState['session']['summary']> }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="summary-divider">
+      <button className="summary-head" onClick={() => setOpen(o => !o)}>
+        <span className="codicon codicon-fold" />
+        <span>
+          {summary.messageCount} earlier messages summarized — the model now sees the summary instead of the messages above
+        </span>
+        <span className={`codicon codicon-chevron-${open ? 'up' : 'down'}`} />
+      </button>
+      {open && <Markdown text={summary.text} className="summary-body" />}
+    </div>
   );
 }
 
@@ -189,8 +216,23 @@ export function App() {
       }
     }
     const approvals = new Map<string, ApprovalRequest>(state.approvals.map(a => [a.callId, a]));
-    return { results, runs: state.toolRuns, active: state.busy, approvals };
+    return {
+      results,
+      runs: state.toolRuns,
+      active: state.busy,
+      approvals,
+      onEdit: (messageId: string, text: string) => dispatch({ type: 'start_edit', messageId, text }),
+    };
   }, [messages, state.toolRuns, state.busy, state.approvals]);
+
+  const lastAssistantIdx = useMemo(() => {
+    for (let i = messages.length - 1; i >= 0; i--) {
+      if (messages[i].role === 'assistant') {
+        return i;
+      }
+    }
+    return -1;
+  }, [messages]);
 
   /** checkpoint bars, shown after the last message of the turn that made the changes */
   const checkpointsAt = useMemo(() => {
@@ -235,6 +277,7 @@ export function App() {
       {state.historyOpen && (
         <HistoryPanel
           sessions={state.sessions}
+          workspaceId={state.workspaceId}
           currentId={state.session.id}
           onClose={() => dispatch({ type: 'toggle_history', open: false })}
         />
@@ -247,8 +290,15 @@ export function App() {
           <>
             {messages.map((m, i) => (
               <Fragment key={m.id}>
-                <MessageView message={m} showThinking={state.settings.showThinking} showFooter={footerAt.has(i)} tools={tools} />
+                <MessageView
+                  message={m}
+                  showThinking={state.settings.showThinking}
+                  showFooter={footerAt.has(i)}
+                  canRetry={i === lastAssistantIdx && !state.busy}
+                  tools={tools}
+                />
                 {checkpointsAt.get(i)?.map(cp => <CheckpointBar key={cp.turnId} cp={cp} busy={state.busy} />)}
+                {state.session.summary?.upToMessageId === m.id && <SummaryDivider summary={state.session.summary} />}
               </Fragment>
             ))}
             {state.pending && (
@@ -268,7 +318,7 @@ export function App() {
         )}
       </div>
       {showTodos && <TodoPanel todos={todos!} />}
-      <Composer state={state} />
+      <Composer state={state} onCancelEdit={() => dispatch({ type: 'cancel_edit' })} />
     </div>
   );
 }

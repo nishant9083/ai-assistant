@@ -2,6 +2,7 @@ import { memo, useState } from 'react';
 import type { Message, Part, ToolResultPart } from '../../../src/core/protocol/messages';
 import type { ApprovalRequest } from '../../../src/core/protocol/permissions';
 import type { ToolRun } from '../state';
+import { post } from '../vscode';
 import { Markdown } from './Markdown';
 import { ToolCard } from './ToolCard';
 
@@ -12,6 +13,8 @@ export interface ToolContext {
   approvals: Map<string, ApprovalRequest>;
   /** a turn is running (unresolved calls may still execute) */
   active: boolean;
+  /** start editing a user message */
+  onEdit?(messageId: string, text: string): void;
 }
 
 /** Hide prompt-based tool call markup (compat mode) from the rendered text. */
@@ -90,6 +93,7 @@ export const MessageView = memo(function MessageView({
   streaming = false,
   showThinking,
   showFooter = true,
+  canRetry = false,
   tools,
 }: {
   message: Message;
@@ -97,13 +101,41 @@ export const MessageView = memo(function MessageView({
   showThinking: boolean;
   /** footer (model, speed, copy) only on the last assistant message of a turn */
   showFooter?: boolean;
+  /** show "retry" on the final answer of the last turn */
+  canRetry?: boolean;
   tools: ToolContext;
 }) {
   if (message.role === 'user') {
     const text = message.parts.filter(p => p.type === 'text').map(p => (p as { text: string }).text).join('');
+    const attachments = message.parts.filter(p => p.type === 'attachment' || p.type === 'image');
     return (
       <div className="msg msg-user">
-        <Markdown text={text} />
+        {attachments.length > 0 && (
+          <div className="chips in-message">
+            {attachments.map((p, i) =>
+              p.type === 'image' ? (
+                <img key={i} className="msg-thumb" src={`data:${p.mimeType};base64,${p.data}`} alt="attached image" />
+              ) : p.type === 'attachment' ? (
+                <span
+                  key={i}
+                  className={`chip ${p.path && p.kind === 'file' ? 'clickable' : ''}`}
+                  title={p.path ?? p.label}
+                  onClick={() => p.kind === 'file' && p.path && post({ type: 'open_file', path: p.path })}
+                >
+                  <span className={`codicon codicon-${p.kind === 'file' ? 'file' : p.kind === 'folder' ? 'folder' : p.kind === 'problems' ? 'warning' : 'selection'}`} />
+                  <span className="chip-label">{p.label}</span>
+                  {p.truncated && <span className="muted"> (truncated)</span>}
+                </span>
+              ) : null
+            )}
+          </div>
+        )}
+        {text.trim() && <Markdown text={text} />}
+        {tools.onEdit && !tools.active && (
+          <button className="icon-btn msg-edit" title="Edit and resend" onClick={() => tools.onEdit!(message.id, text)}>
+            <span className="codicon codicon-edit" />
+          </button>
+        )}
       </div>
     );
   }
@@ -134,6 +166,11 @@ export const MessageView = memo(function MessageView({
           {message.model && <span className="msg-model">{message.model}</span>}
           {message.usage?.tokensPerSecond && <span className="msg-model">{Math.round(message.usage.tokensPerSecond)} tok/s</span>}
           <CopyButton message={message} />
+          {canRetry && (
+            <button className="icon-btn" title="Retry (run the last message again)" onClick={() => post({ type: 'retry' })}>
+              <span className="codicon codicon-refresh" />
+            </button>
+          )}
         </div>
       )}
     </div>

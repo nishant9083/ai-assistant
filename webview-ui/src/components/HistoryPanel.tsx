@@ -54,6 +54,9 @@ function Item({ s, active, onClose }: { s: SessionMeta; active: boolean; onClose
     >
       <span className="history-title">{s.title}</span>
       <span className="history-actions">
+        <button className="icon-btn" title="Export as Markdown" onClick={e => { e.stopPropagation(); post({ type: 'export_session', id: s.id }); }}>
+          <span className="codicon codicon-export" />
+        </button>
         <button className="icon-btn" title="Rename" onClick={e => { e.stopPropagation(); setTitle(s.title); setEditing(true); }}>
           <span className="codicon codicon-edit" />
         </button>
@@ -65,8 +68,19 @@ function Item({ s, active, onClose }: { s: SessionMeta; active: boolean; onClose
   );
 }
 
-export function HistoryPanel({ sessions, currentId, onClose }: { sessions: SessionMeta[]; currentId: string; onClose: () => void }) {
+export function HistoryPanel({
+  sessions,
+  currentId,
+  workspaceId,
+  onClose,
+}: {
+  sessions: SessionMeta[];
+  currentId: string;
+  workspaceId?: string;
+  onClose: () => void;
+}) {
   const [query, setQuery] = useState('');
+  const [onlyWorkspace, setOnlyWorkspace] = useState(!!workspaceId);
   const groups = useMemo(() => {
     const q = query.trim().toLowerCase();
     const out = new Map<string, SessionMeta[]>();
@@ -74,17 +88,29 @@ export function HistoryPanel({ sessions, currentId, onClose }: { sessions: Sessi
       if (q && !s.title.toLowerCase().includes(q)) {
         continue;
       }
+      if (onlyWorkspace && workspaceId && s.workspaceId !== workspaceId) {
+        continue;
+      }
       const g = groupOf(s.updatedAt);
       out.set(g, [...(out.get(g) ?? []), s]);
     }
     return [...out.entries()];
-  }, [sessions, query]);
+  }, [sessions, query, onlyWorkspace, workspaceId]);
 
   return (
     <div className="history-panel">
       <div className="history-header">
         <span className="codicon codicon-search" />
         <input autoFocus placeholder="Search chats" value={query} onChange={e => setQuery(e.target.value)} onKeyDown={e => e.key === 'Escape' && onClose()} />
+        {workspaceId && (
+          <button
+            className={`icon-btn ${onlyWorkspace ? 'on' : ''}`}
+            title={onlyWorkspace ? 'Showing chats from this workspace — click to show all' : 'Showing all chats — click to show only this workspace'}
+            onClick={() => setOnlyWorkspace(v => !v)}
+          >
+            <span className="codicon codicon-root-folder" />
+          </button>
+        )}
         <button className="icon-btn" title="Close" onClick={onClose}>
           <span className="codicon codicon-close" />
         </button>

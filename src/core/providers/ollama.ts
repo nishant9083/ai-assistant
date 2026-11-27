@@ -1,4 +1,4 @@
-import { Message, newId, Part } from '../protocol/messages';
+import { Message, newId, Part, renderAttachment } from '../protocol/messages';
 import { readNdjson } from './ndjson';
 import {
   ChatChunk,
@@ -342,10 +342,14 @@ export function toOllamaMessages(m: Message): OllamaMessage[] {
       .map(p => ({ role: 'tool', content: p.content, tool_name: p.name }));
   }
   const out: OllamaMessage = { role: m.role, content: '' };
+  const attachments: string[] = [];
   for (const p of m.parts) {
     switch (p.type) {
       case 'text':
         out.content += p.text;
+        break;
+      case 'attachment':
+        attachments.push(renderAttachment(p));
         break;
       case 'image':
         (out.images ??= []).push(p.data);
@@ -355,6 +359,9 @@ export function toOllamaMessages(m: Message): OllamaMessage[] {
         break;
       // thinking is not sent back; tool results only live on tool messages
     }
+  }
+  if (attachments.length) {
+    out.content = [...attachments, out.content].filter(Boolean).join('\n\n');
   }
   return [out];
 }
