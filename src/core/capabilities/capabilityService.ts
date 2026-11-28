@@ -7,6 +7,8 @@ import type { ModeAvailability, ModelSummary, Processor, RuntimeProfile } from '
 export type { ChatMode, ModeAvailability, ModelSummary, Processor, RuntimeProfile } from '../protocol/models';
 
 const FALLBACK_CONTEXT = 8192;
+/** smallest context the agent can work with (system prompt + tools + a little conversation) */
+export const MIN_CONTEXT = 2048;
 
 /**
  * Detects what a model can do and how it runs on this machine, and derives
@@ -162,14 +164,31 @@ export class CapabilityService {
     if (n === undefined) {
       n = this.computeContext(model);
       // only pin once capabilities are known, otherwise we'd pin the fallback
-      if (this.caps.has(model) || this.config().models.overrides?.[model]) {
+      if (this.caps.has(model) || this.config().models.overrides?.[model] || this.contextOverride(model)) {
         this.stickyContext.set(model, n);
       }
     }
     return n;
   }
 
+  /** Context size the user chose for this model (model picker / `context.perModel`), if any. */
+  contextOverride(model: string): number | undefined {
+    const n = this.config().context.perModel?.[model];
+    return typeof n === 'number' && n > 0 ? Math.floor(n) : undefined;
+  }
+
   private computeContext(model: string): number {
+    const override = this.contextOverride(model);
+    if (override) {
+      // the user's explicit choice; capped at the model's own limit when that is known
+      const max = this.peek(model)?.contextLength;
+      return Math.max(MIN_CONTEXT, max ? Math.min(override, max) : override);
+    }
+    return this.autoContext(model);
+  }
+
+  /** Context size chosen without a per-model override: the global setting, or sized by hardware. */
+  autoContext(model: string): number {
     const configured = this.config().context.maxContextTokens;
     const caps = this.peek(model);
     const modelMax = caps?.contextLength ?? FALLBACK_CONTEXT;
@@ -228,6 +247,8 @@ export class CapabilityService {
       capabilities: this.peek(m.id),
       runtime: this.runtimeOf(m.id),
       effectiveContext: this.effectiveContext(m.id),
+      autoContext: this.autoContext(m.id),
+      contextOverride: this.contextOverride(m.id),
       modes: this.modesFor(m.id),
     };
   }

@@ -20,7 +20,9 @@ export function describeModel(m: ModelSummary): string {
   if (c?.insert) {
     bits.push('$(arrow-right) FIM');
   }
-  bits.push(`ctx ${formatTokens(m.effectiveContext)}${c?.contextLength ? `/${formatTokens(c.contextLength)}` : ''}`);
+  bits.push(
+    `ctx ${formatTokens(m.effectiveContext)}${c?.contextLength ? `/${formatTokens(c.contextLength)}` : ''}${m.contextOverride ? ' (set)' : ''}`
+  );
   if (m.runtime.processor !== 'unknown') {
     bits.push(m.runtime.processor.toUpperCase());
   }

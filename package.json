@@ -487,7 +487,16 @@
             "type": "number",
             "default": 0,
             "minimum": 0,
-            "markdownDescription": "Context window to request from the model. `0` = automatic, based on the model limit and whether it runs on GPU, partially offloaded, or CPU."
+            "markdownDescription": "Context window to request from the model. `0` = automatic, based on the model limit and whether it runs on GPU, partially offloaded, or CPU. A size set for one model in the model picker (`#ai-assistant.context.perModel#`) takes precedence."
+          },
+          "ai-assistant.context.perModel": {
+            "type": "object",
+            "default": {},
+            "additionalProperties": {
+              "type": "number",
+              "minimum": 2048
+            },
+            "markdownDescription": "Context window per model, overriding `#ai-assistant.context.maxContextTokens#`, e.g. `{\"qwen3:8b\": 32768}`. Easiest to set from the model picker in the chat view. Capped at the model's own limit."
           },
           "ai-assistant.history.maxSessions": {
             "type": "number",

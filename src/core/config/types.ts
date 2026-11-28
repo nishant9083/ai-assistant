@@ -50,6 +50,8 @@ export interface CoreConfig {
   context: {
     /** 0 = automatic (based on model + hardware) */
     maxContextTokens: number;
+    /** context size per model id (overrides maxContextTokens); 0 or missing = automatic */
+    perModel: Record<string, number>;
     /** summarize older messages automatically when the conversation gets long */
     autoCompact: boolean;
     /** include AGENTS.md / .codepilot/rules.md etc. in the system prompt */
@@ -89,7 +91,7 @@ export const DEFAULT_CONFIG: CoreConfig = {
   agent: { defaultMode: 'agent', maxSteps: 0, compatToolCalling: false },
   permissions: { mode: 'manual', allow: [], ask: [], deny: [], autoAllowReads: true, modelClassifier: true },
   commands: { timeoutSeconds: 120, shell: 'auto' },
-  context: { maxContextTokens: 0, autoCompact: true, projectRules: true },
+  context: { maxContextTokens: 0, perModel: {}, autoCompact: true, projectRules: true },
   history: { maxSessions: 100 },
   web: { enabled: true, searchProvider: 'duckduckgo', searxngUrl: '' },
   mcp: { enabled: true, servers: {}, disabledServers: [], disabledTools: [], toolTimeoutSeconds: 120 },

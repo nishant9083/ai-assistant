@@ -117,6 +117,8 @@ export type FromWebview =
   | { type: 'delete_session'; id: string }
   | { type: 'rename_session'; id: string; title: string }
   | { type: 'select_model'; model: string }
+  /** tokens: 0 = automatic */
+  | { type: 'set_context'; model: string; tokens: number }
   | { type: 'select_mode'; mode: ChatMode }
   | { type: 'select_permission_mode'; mode: PermissionMode }
   | { type: 'approval_response'; id: string; decision: ApprovalDecision }

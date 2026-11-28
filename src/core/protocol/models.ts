@@ -27,6 +27,10 @@ export interface ModelSummary {
   runtime: RuntimeProfile;
   /** context window CodePilot will request */
   effectiveContext: number;
+  /** what automatic sizing would choose (shown as "Auto" in the picker) */
+  autoContext: number;
+  /** context size the user set for this model, if any */
+  contextOverride?: number;
   modes: ModeAvailability[];
 }
 

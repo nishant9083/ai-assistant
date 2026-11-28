@@ -633,6 +633,24 @@ export class ChatController implements vscode.Disposable {
     this.stateEmitter.fire();
   }
 
+  /** Set (tokens > 0) or clear (0) the context size for one model. Saved in user settings (`context.perModel`). */
+  async setContextSize(model: string, tokens: number): Promise<void> {
+    const next = { ...this.config.get().context.perModel };
+    if (tokens > 0) {
+      next[model] = Math.floor(tokens);
+    } else {
+      delete next[model];
+    }
+    await this.config.update('context.perModel', Object.keys(next).length ? next : undefined);
+    this.capabilities.resetContextChoices();
+    this.rebuildSummaries();
+    this.broadcastState({ models: this.models });
+    this.stateEmitter.fire();
+    this.host.log.info(
+      `Context for ${model}: ${tokens > 0 ? tokens : 'automatic'} (now ${this.capabilities.effectiveContext(model)} tokens)`
+    );
+  }
+
   // ------------------------------------------------------------------ webview messages
 
   async handle(msg: FromWebview, view: WebviewSink): Promise<void> {
@@ -690,6 +708,9 @@ export class ChatController implements vscode.Disposable {
         break;
       case 'select_model':
         await this.selectModel(msg.model);
+        break;
+      case 'set_context':
+        await this.setContextSize(msg.model, msg.tokens);
         break;
       case 'select_mode':
         await this.selectMode(msg.mode);

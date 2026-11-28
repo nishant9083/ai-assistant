@@ -37,8 +37,12 @@ export function CapabilityBadges({ model }: { model: ModelSummary }) {
           <span className="codicon codicon-arrow-right" />
         </span>
       )}
-      <span className="badge text" title={`Context used by CodePilot / model maximum`}>
+      <span
+        className="badge text"
+        title={`Context used by CodePilot / model maximum${model.contextOverride ? ' (size set by you)' : ' (automatic)'}`}
+      >
         {formatTokens(model.effectiveContext)}
+        {model.contextOverride ? '*' : ''}
         {c?.contextLength && c.contextLength !== model.effectiveContext ? `/${formatTokens(c.contextLength)}` : ''}
       </span>
       {PROCESSOR_LABEL[model.runtime.processor] && (
@@ -47,6 +51,84 @@ export function CapabilityBadges({ model }: { model: ModelSummary }) {
         </span>
       )}
     </span>
+  );
+}
+
+const CONTEXT_PRESETS = [4096, 8192, 16384, 32768, 65536, 131072, 262144];
+const MIN_CONTEXT = 2048;
+
+/** Context window for the current model: automatic, a preset, or a custom number. */
+function ContextSetting({ model }: { model: ModelSummary }) {
+  const max = model.capabilities?.contextLength;
+  const presets = CONTEXT_PRESETS.filter(n => !max || n <= max);
+  if (max && !presets.includes(max)) {
+    presets.push(max);
+  }
+  const override = model.contextOverride;
+  const [custom, setCustom] = useState(override !== undefined && !presets.includes(override));
+  const [draft, setDraft] = useState(String(override ?? model.effectiveContext));
+
+  const apply = (tokens: number) => post({ type: 'set_context', model: model.id, tokens });
+  const draftValue = Number(draft);
+  const draftValid = Number.isInteger(draftValue) && draftValue >= MIN_CONTEXT && (!max || draftValue <= max);
+  const value = custom ? 'custom' : String(override ?? 0);
+
+  return (
+    <div className="context-setting" onClick={e => e.stopPropagation()}>
+      <label className="context-setting-row">
+        <span>Context window</span>
+        <select
+          value={value}
+          onChange={e => {
+            if (e.target.value === 'custom') {
+              setCustom(true);
+              return;
+            }
+            setCustom(false);
+            apply(Number(e.target.value));
+          }}
+        >
+          <option value="0">Auto ({formatTokens(model.autoContext)})</option>
+          {presets.map(n => (
+            <option key={n} value={String(n)}>
+              {formatTokens(n)}
+              {n === max ? ' (model max)' : ''}
+            </option>
+          ))}
+          <option value="custom">Custom…</option>
+        </select>
+      </label>
+      {custom && (
+        <form
+          className="context-setting-row"
+          onSubmit={e => {
+            e.preventDefault();
+            if (draftValid) {
+              apply(draftValue);
+            }
+          }}
+        >
+          <input
+            type="number"
+            min={MIN_CONTEXT}
+            max={max}
+            step={1024}
+            value={draft}
+            onChange={e => setDraft(e.target.value)}
+            aria-label="Context window in tokens"
+          />
+          <button type="submit" className="btn" disabled={!draftValid || draftValue === override}>
+            Set
+          </button>
+        </form>
+      )}
+      <div className="context-setting-hint">
+        {max ? `Model limit ${formatTokens(max)} tokens. ` : ''}
+        {model.provider === 'ollama'
+          ? 'Larger windows need more memory and can push the model onto the CPU; Ollama reloads the model when this changes.'
+          : 'Load the model in your server with at least this context size.'}
+      </div>
+    </div>
   );
 }
 
@@ -112,6 +194,7 @@ export function ModelPicker({ models, current, disabled }: { models: ModelSummar
               </button>
             );
           })}
+          {currentModel && <ContextSetting key={currentModel.id} model={currentModel} />}
         </div>
       )}
       {currentModel && !open && <CapabilityBadges model={currentModel} />}

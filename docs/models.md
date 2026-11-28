@@ -71,7 +71,28 @@ The context window (how much text the model sees at once) costs memory and speed
 | Remote / hosted        | up to 128K                            |
 
 It never exceeds the model's own limit. A model keeps its context size for the session, because changing it makes
-Ollama reload the model. Set a number to override the automatic choice.
+Ollama reload the model. Set `ai-assistant.context.maxContextTokens` to a number to use that size for every model.
+
+### Setting the context size for one model
+
+Open the model picker in the chat view. Under the list, **Context window** applies to the selected model: choose
+**Auto** (the size above, shown in brackets), a preset up to the model's limit, or **Custom…** to type any number from
+2048 up. The context badge shows a `*` when the size was set by you.
+
+The choice is saved in your user settings as `ai-assistant.context.perModel` and takes precedence over
+`maxContextTokens`:
+
+```json
+"ai-assistant.context.perModel": {
+  "qwen3:8b": 32768,
+  "llama3.2:3b": 8192
+}
+```
+
+A larger window lets the agent keep more of the conversation and files in view, but needs more memory: if the model no
+longer fits on the GPU, Ollama runs part of it on the CPU and it gets much slower. With LM Studio and other
+OpenAI-compatible servers the server decides the real window when it loads the model, so load it with at least the size
+you set here; CodePilot uses the number to decide how much to send.
 
 On CPU the agent also pauses sooner (12 steps instead of 25 per turn) so a slow model doesn't run for long without you
 seeing progress.

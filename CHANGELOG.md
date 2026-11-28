@@ -4,6 +4,11 @@ All notable changes to CodePilot are documented here. The format follows [Keep a
 
 ## [Unreleased]
 
+### Added
+
+- Set the context window per model from the model picker (Auto, a preset or a custom size). Saved as
+  `ai-assistant.context.perModel`.
+
 ## [2.0.0] - 2026-11-28
 
 CodePilot 2 is a rewrite: from a chat window for Ollama into a local-first coding agent.

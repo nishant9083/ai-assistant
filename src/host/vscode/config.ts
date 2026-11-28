@@ -44,6 +44,7 @@ function read(): CoreConfig {
     },
     context: {
       maxContextTokens: c.get<number>('context.maxContextTokens') ?? 0,
+      perModel: c.get<Record<string, number>>('context.perModel') ?? {},
       autoCompact: c.get<boolean>('context.autoCompact') ?? d.context.autoCompact,
       projectRules: c.get<boolean>('context.projectRules') ?? d.context.projectRules,
     },

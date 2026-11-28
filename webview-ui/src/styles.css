@@ -704,6 +704,44 @@ kbd {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.context-setting {
+  position: sticky;
+  bottom: -4px;
+  margin: 4px -4px -4px;
+  padding: 8px 10px;
+  border-top: 1px solid var(--border);
+  background: var(--vscode-quickInput-background, var(--vscode-editorWidget-background));
+  cursor: default;
+}
+.context-setting-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.context-setting-row + .context-setting-row {
+  margin-top: 6px;
+}
+.context-setting select,
+.context-setting input {
+  padding: 2px 4px;
+  border: 1px solid var(--vscode-dropdown-border, var(--border));
+  border-radius: 3px;
+  background: var(--vscode-dropdown-background);
+  color: var(--vscode-dropdown-foreground);
+  font: inherit;
+}
+.context-setting input {
+  flex: 1;
+  min-width: 0;
+  background: var(--vscode-input-background);
+  color: var(--vscode-input-foreground);
+}
+.context-setting-hint {
+  margin-top: 6px;
+  font-size: 11px;
+  color: var(--muted);
+}
 .model-item-note {
   margin-top: 3px;
   font-size: 11px;
