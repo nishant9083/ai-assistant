@@ -48,6 +48,7 @@ export const initialState: UiState = {
   hasWorkspace: true,
   permissionMode: 'manual',
   approvals: [],
+  questions: [],
   rulesFiles: [],
   toolRuns: {},
   notices: [],

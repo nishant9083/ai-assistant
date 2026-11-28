@@ -2,8 +2,10 @@ import type { Host } from '../host';
 import type { ToolResultMeta } from '../protocol/messages';
 import type { ChatMode } from '../protocol/models';
 import type { ApprovalPreview, ToolRisk } from '../protocol/permissions';
+import type { QuestionResponse, UserQuestion } from '../protocol/questions';
 import type { RuleTargetKind } from '../permissions/rules';
 import type { JsonSchema, ToolSpec } from '../providers/types';
+import type { ResolvedShell } from '../util/shell';
 import type { WorkspaceFs } from './workspaceFs';
 
 export type { ToolRisk } from '../protocol/permissions';
@@ -20,9 +22,11 @@ export interface ToolContext {
   beforeWrite(abs: string): Promise<void>;
   /** stream live output (e.g. command output) to the UI */
   emit(chunk: string): void;
-  /** shell executable for run_command (undefined = platform default) */
-  shell?: string;
+  /** shell for run_command (undefined = auto-detected) */
+  shell?: ResolvedShell;
   commandTimeoutMs: number;
+  /** ask the user questions and wait for the answers; undefined when no UI can answer */
+  askUser?(questions: UserQuestion[]): Promise<QuestionResponse>;
 }
 
 export interface ToolResult {
@@ -40,6 +44,8 @@ export interface Tool<A = Record<string, unknown>> {
   modes: ChatMode[];
   /** low-risk network tool that Auto mode may run without asking (e.g. web_search) */
   autoApprove?: boolean;
+  /** waits for the user (never run in parallel with other tools) */
+  interactive?: boolean;
   /** what permission rule patterns are matched against */
   ruleKind?: RuleTargetKind;
   ruleTarget?(args: A): string | undefined;

@@ -1432,3 +1432,131 @@ button.context-meter:hover:not(:disabled) {
   padding: 1px 8px;
   font-size: 11px;
 }
+
+/* ---------------------------------------------------------------- ask_user */
+
+.questions {
+  border-top: 1px solid var(--border);
+  padding: 8px;
+}
+.question {
+  margin: 8px 0 10px;
+  padding: 0;
+  border: none;
+  min-width: 0;
+}
+.question legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px;
+  padding: 0;
+  margin-bottom: 6px;
+}
+.question-header {
+  padding: 0 6px;
+  border-radius: 8px;
+  background: var(--vscode-badge-background);
+  color: var(--vscode-badge-foreground);
+  font-size: 11px;
+}
+.question-text {
+  font-weight: 600;
+}
+.question-options {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.question-option {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  width: 100%;
+  padding: 5px 8px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--surface);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.question-option:hover {
+  background: var(--vscode-list-hoverBackground);
+}
+.question-option.selected {
+  border-color: var(--accent);
+  background: var(--vscode-list-activeSelectionBackground, var(--vscode-list-hoverBackground));
+  color: var(--vscode-list-activeSelectionForeground, inherit);
+}
+.question-option:focus-visible {
+  outline: 1px solid var(--accent);
+  outline-offset: -1px;
+}
+.question-option > .codicon {
+  margin-top: 3px;
+}
+.question-option.selected > .codicon {
+  color: var(--accent);
+}
+.option-body {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.option-label {
+  font-weight: 600;
+}
+.option-desc {
+  font-size: 12px;
+  opacity: 0.85;
+}
+.question-option.other {
+  align-items: center;
+  cursor: text;
+}
+.question-option.other > .codicon {
+  margin-top: 0;
+}
+.question-option.other input {
+  flex: 1;
+  min-width: 0;
+  padding: 2px 4px;
+  border: 1px solid transparent;
+  border-radius: 2px;
+  outline: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+}
+.question-option.other input:focus {
+  border-color: var(--vscode-input-border, var(--border));
+  background: var(--vscode-input-background);
+  color: var(--vscode-input-foreground);
+}
+.btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.answers {
+  margin: 0;
+  padding: 6px 10px 8px;
+  list-style: none;
+  font-size: 12px;
+}
+.answers li {
+  display: flex;
+  flex-direction: column;
+  margin-bottom: 4px;
+}
+.answers .answer {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-weight: 600;
+}
+.answers .tag {
+  font-weight: normal;
+  margin-left: 4px;
+}

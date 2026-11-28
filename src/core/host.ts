@@ -20,7 +20,10 @@ export interface EditorContext {
 
 export interface EnvironmentInfo {
   os: string;
+  /** shell used by run_command, e.g. "Git Bash (C:\...\bash.exe)" (filled by core, see util/shell.ts) */
   shell?: string;
+  /** syntax guidance for that shell */
+  shellSyntax?: string;
   workspaceName?: string;
   workspaceRoot?: string;
   activeEditor?: EditorContext;
@@ -50,8 +53,6 @@ export interface Host {
   /** write a file through the editor (keeps open documents and undo in sync) */
   writeText?(abs: string, content: string): Promise<void>;
   deleteFile?(abs: string): Promise<void>;
-  /** preferred shell executable for commands */
-  shell?(): string | undefined;
   /** directory for sessions, checkpoints, caches */
   storageDir(): string;
   workspaceRoot(): string | undefined;

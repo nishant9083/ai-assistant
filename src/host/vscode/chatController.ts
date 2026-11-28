@@ -15,6 +15,8 @@ import type { ChatMode } from '../../core/protocol/models';
 import { Session, SessionMeta, SessionStore } from '../../core/sessions/sessionStore';
 import { CheckpointStore } from '../../core/checkpoints/checkpointStore';
 import { ApprovalBroker } from '../../core/permissions/approvalBroker';
+import { QuestionBroker } from '../../core/agent/questionBroker';
+import type { QuestionResponse } from '../../core/protocol/questions';
 import { createModelClassifier } from '../../core/permissions/modelClassifier';
 import { PermissionService } from '../../core/permissions/permissionService';
 import type { ApprovalDecision, PermissionMode } from '../../core/protocol/permissions';
@@ -50,6 +52,7 @@ export class ChatController implements vscode.Disposable {
   readonly agent: Agent;
   readonly tools = new ToolRegistry();
   readonly approvals = new ApprovalBroker();
+  readonly questions = new QuestionBroker();
   readonly mcp: McpManager;
   private readonly secrets: vscode.SecretStorage;
   readonly permissions: PermissionService;
@@ -130,6 +133,7 @@ export class ChatController implements vscode.Disposable {
       tools: this.tools,
       permissions: this.permissions,
       approvals: this.approvals,
+      questions: this.questions,
       checkpoints: this.checkpoints,
       persistRules: rules => this.persistAllowRules(rules),
     });
@@ -137,6 +141,10 @@ export class ChatController implements vscode.Disposable {
       this.broadcastState({ approvals: this.approvals.list(this.session.id) })
     );
     this.disposables.push({ dispose: offApprovals });
+    const offQuestions = this.questions.onDidChange(() =>
+      this.broadcastState({ questions: this.questions.list(this.session.id) })
+    );
+    this.disposables.push({ dispose: offQuestions });
     this.store = new SessionStore(host.storageDir(), () => this.config.get().history.maxSessions);
     this.session = this.store.create({ workspaceId: host.workspaceId() });
     this.connection = { status: 'connecting', provider: this.provider.displayName, baseUrl: this.providerUrl(config.get()) };
@@ -420,6 +428,7 @@ export class ChatController implements vscode.Disposable {
       hasWorkspace: !!this.host.workspaceRoot(),
       permissionMode: this.config.get().permissions.mode,
       approvals: this.approvals.list(this.session.id),
+      questions: this.questions.list(this.session.id),
       rulesFiles: this.rulesFiles(),
       mcpServers: this.mcp.list(),
       slashCommands: this.slashCommands(),
@@ -456,6 +465,7 @@ export class ChatController implements vscode.Disposable {
       session: this.sessionView(),
       mode: this.currentMode,
       approvals: this.approvals.list(this.session.id),
+      questions: this.questions.list(this.session.id),
     });
   }
 
@@ -610,6 +620,9 @@ export class ChatController implements vscode.Disposable {
         break;
       case 'approval_response':
         this.approvals.resolve(msg.id, msg.decision);
+        break;
+      case 'question_response':
+        this.questions.resolve(msg.id, msg.response);
         break;
       case 'undo_turn':
         await this.undoTurn(msg.turnId);
@@ -948,6 +961,10 @@ export class ChatController implements vscode.Disposable {
   async setPermissionMode(mode: PermissionMode): Promise<void> {
     await this.config.update('permissions.mode', mode);
     this.broadcastState({ permissionMode: mode });
+  }
+
+  resolveQuestion(id: string, response: QuestionResponse): void {
+    this.questions.resolve(id, response);
   }
 
   resolveApproval(id: string, decision: ApprovalDecision): void {

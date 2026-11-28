@@ -587,8 +587,21 @@
           },
           "ai-assistant.commands.shell": {
             "type": "string",
-            "default": "",
-            "description": "Shell used for agent commands. Empty = VS Code's default terminal shell."
+            "default": "auto",
+            "examples": [
+              "auto",
+              "gitbash",
+              "bash",
+              "zsh",
+              "sh",
+              "fish",
+              "pwsh",
+              "powershell",
+              "cmd",
+              "C:\\Program Files\\Git\\bin\\bash.exe",
+              "/bin/zsh"
+            ],
+            "markdownDescription": "Shell used by the agent's `run_command` tool (the model is told the same shell, so it writes matching syntax).\n\n- `auto` (default): **Windows** — Git Bash → PowerShell 7 (`pwsh`) → Windows PowerShell → `cmd`; **macOS / Linux** — `bash` → `zsh` → `pwsh` → `sh`.\n- A name: `gitbash`, `bash`, `zsh`, `sh`, `fish`, `pwsh`, `powershell`, `cmd`.\n- A full path to one of those executables, e.g. `C:\\Program Files\\Git\\bin\\bash.exe` or `/opt/homebrew/bin/bash`.\n\nIf the configured shell isn't found, `auto` is used and a warning is logged. WSL's `bash.exe` is never picked automatically."
           }
         }
       },

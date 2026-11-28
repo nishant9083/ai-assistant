@@ -1,6 +1,7 @@
 import type { Host } from '../../host';
 import { ToolRegistry } from '../registry';
 import type { Tool } from '../types';
+import { askUserTool } from './askUser';
 import { editFileTool, writeFileTool } from './editTools';
 import { globTool, listDirTool, readFileTool } from './fileTools';
 import { grepTool } from './grep';
@@ -20,6 +21,7 @@ export function registerBuiltinTools(registry: ToolRegistry, host: Host, opts: B
     globTool as Tool<never>,
     grepTool as Tool<never>,
     todoTool as Tool<never>,
+    askUserTool as Tool<never>,
     editFileTool as Tool<never>,
     writeFileTool as Tool<never>,
     runCommandTool as Tool<never>,

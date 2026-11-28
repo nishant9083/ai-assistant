@@ -3,6 +3,7 @@ import type { CoreConfig } from '../config/types';
 import type { Host } from '../host';
 import { newId } from '../protocol/messages';
 import type { LLMProvider } from '../providers/types';
+import { withShell } from '../util/shell';
 import type { CommandClassifier } from './permissionService';
 
 const SYSTEM = `You are a security reviewer for an AI coding agent. Decide whether a shell command is SAFE to run automatically in the user's project without asking them.
@@ -31,7 +32,7 @@ export function createModelClassifier(deps: {
     if (!model) {
       return undefined;
     }
-    const env = await deps.host.environment();
+    const env = withShell(await deps.host.environment(), cfg.commands.shell);
     const caps = await deps.capabilities.get(model, signal).catch(() => undefined);
     const timeout = AbortSignal.timeout(30_000);
     const combined = AbortSignal.any([signal, timeout]);

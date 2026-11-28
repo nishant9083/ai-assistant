@@ -6,6 +6,8 @@ import type { ChatMode } from '../protocol/models';
 import { isAbortError, LLMProvider, ModelCapabilities, ProviderError } from '../providers/types';
 import type { CheckpointStore } from '../checkpoints/checkpointStore';
 import type { ApprovalBroker } from '../permissions/approvalBroker';
+import type { QuestionRequest, UserQuestion } from '../protocol/questions';
+import type { QuestionBroker } from './questionBroker';
 import type { PermissionService } from '../permissions/permissionService';
 import type { ApprovalInfo, ApprovalRequest } from '../protocol/permissions';
 import { PathError } from '../tools/fsutil';
@@ -15,6 +17,7 @@ import { createWorkspaceFs, WorkspaceFs } from '../tools/workspaceFs';
 import { parseCompatCalls, toCompatHistory } from './compat';
 import type { AgentEvent } from './events';
 import { buildSystemPrompt } from './systemPrompt';
+import { currentShell, withShell } from '../util/shell';
 import { loadProjectRules } from '../context/projectRules';
 
 export interface AgentDeps {
@@ -25,6 +28,8 @@ export interface AgentDeps {
   tools: ToolRegistry;
   permissions: PermissionService;
   approvals: ApprovalBroker;
+  /** answers ask_user questions; without it interactive tools are not offered */
+  questions?: QuestionBroker;
   checkpoints?: CheckpointStore;
   /** persist "always allow" rules (host settings) */
   persistRules?(rules: string[]): Promise<void>;
@@ -268,10 +273,10 @@ export class Agent {
       yield { type: 'notice', level: 'info', code: 'compat', message: 'Using experimental prompt-based tool calling for this model.' };
     }
 
-    const tools = resolved.toolCalling === 'none' ? [] : registry.forMode(resolved.mode);
+    const tools = resolved.toolCalling === 'none' ? [] : registry.forMode(resolved.mode).filter(t => !t.interactive || this.deps.questions);
     const numCtx = capabilities.effectiveContext(opts.model);
     const maxResultChars = Math.max(4000, Math.min(60000, Math.floor(numCtx * CHARS_PER_TOKEN * 0.3)));
-    const env = await host.environment();
+    const env = withShell(await host.environment(), cfg.commands.shell, host.log);
     const projectRules = cfg.context.projectRules ? loadProjectRules(host.workspaceRoot()).text : '';
     const system = buildSystemPrompt({
       env,
@@ -636,7 +641,7 @@ export class Agent {
     }
 
     // 2. execution: read-only calls in parallel, everything else one by one with live output
-    const parallel = approved.filter(a => a.tool.risk === 'read' || a.tool.risk === 'none');
+    const parallel = approved.filter(a => (a.tool.risk === 'read' || a.tool.risk === 'none') && !a.tool.interactive);
     const sequential = approved.filter(a => !parallel.includes(a));
     if (parallel.length) {
       const done = await Promise.all(parallel.map(a => this.runTool(a.tool, a.call, turn, () => undefined, a.approval)));
@@ -690,20 +695,31 @@ export class Agent {
     turn: TurnState,
     approval: ApprovalInfo | undefined
   ): AsyncGenerator<AgentEvent, ToolResultPart> {
-    const queue: string[] = [];
+    const queue: AgentEvent[] = [];
     let wake: (() => void) | undefined;
     let done = false;
-    const emit = (chunk: string) => {
-      queue.push(chunk);
+    const push = (ev: AgentEvent) => {
+      queue.push(ev);
       wake?.();
     };
-    const promise = this.runTool(tool, call, turn, emit, approval).finally(() => {
+    const emit = (chunk: string) => push({ type: 'tool_output', callId: call.id, chunk });
+    const promise = this.runTool(tool, call, turn, emit, approval, push).finally(() => {
       done = true;
       wake?.();
     });
     while (!done || queue.length) {
       if (queue.length) {
-        yield { type: 'tool_output', callId: call.id, chunk: queue.splice(0).join('') };
+        // merge consecutive output chunks into one event
+        const ev = queue.shift()!;
+        if (ev.type === 'tool_output') {
+          let chunk = ev.chunk;
+          while (queue[0]?.type === 'tool_output') {
+            chunk += (queue.shift() as { chunk: string }).chunk;
+          }
+          yield { ...ev, chunk };
+        } else {
+          yield ev;
+        }
         continue;
       }
       await new Promise<void>(r => (wake = r));
@@ -712,16 +728,27 @@ export class Agent {
     return promise;
   }
 
-  private toolContext(turn: TurnState, emit: (chunk: string) => void): ToolContext {
+  private toolContext(turn: TurnState, emit: (chunk: string) => void, callId?: string, push?: (ev: AgentEvent) => void): ToolContext {
     const cfg = this.deps.config();
+    const questions = this.deps.questions;
     return {
+      askUser:
+        questions && callId && push
+          ? async (qs: UserQuestion[]) => {
+              const request: QuestionRequest = { id: newId('q'), sessionId: turn.sessionId, callId, questions: qs };
+              push({ type: 'question_request', request });
+              const res = await questions.request(request, turn.signal);
+              push({ type: 'question_resolved', requestId: request.id, callId, dismissed: !!res.dismissed });
+              return res;
+            }
+          : undefined,
       workspaceRoot: this.deps.host.workspaceRoot(),
       signal: turn.signal,
       host: this.deps.host,
       maxResultChars: turn.maxResultChars,
       fs: turn.fs,
       emit,
-      shell: cfg.commands.shell || this.deps.host.shell?.() || undefined,
+      shell: currentShell(cfg.commands.shell),
       commandTimeoutMs: Math.max(1, cfg.commands.timeoutSeconds) * 1000,
       beforeWrite: async abs => {
         if (!turn.originals.has(abs)) {
@@ -755,7 +782,8 @@ export class Agent {
     call: ToolCallPart,
     turn: TurnState,
     emit: (chunk: string) => void,
-    approval: ApprovalInfo | undefined
+    approval: ApprovalInfo | undefined,
+    push?: (ev: AgentEvent) => void
   ): Promise<ToolResultPart> {
     const base = {
       type: 'tool_result' as const,
@@ -766,7 +794,7 @@ export class Agent {
     };
     const started = Date.now();
     try {
-      const r = await tool.execute(call.args as never, this.toolContext(turn, emit));
+      const r = await tool.execute(call.args as never, this.toolContext(turn, emit, call.id, push));
       return {
         ...base,
         content: truncate(r.content, turn.maxResultChars),

@@ -50,6 +50,9 @@ export interface ToolResultMeta {
   timedOut?: boolean;
   command?: string;
   cwd?: string;
+  /** ask_user: the answers, or dismissed */
+  answers?: { question: string; answer: string; custom?: boolean }[];
+  dismissed?: boolean;
 }
 
 export interface ToolResultPart {

@@ -142,12 +142,24 @@ export class PathError extends Error {}
  * Resolve a user/model supplied path against the workspace root and make sure it
  * stays inside it.
  */
+/**
+ * On Windows, models working with Git Bash / MSYS / Cygwin / WSL often write drive paths
+ * POSIX-style: /c/Users/…, /cygdrive/c/…, /mnt/c/…. Convert those to C:\Users\….
+ */
+export function fromPosixDrivePath(p: string, platform: NodeJS.Platform = process.platform): string {
+  if (platform !== 'win32') {
+    return p;
+  }
+  const m = /^\/(?:cygdrive\/|mnt\/)?([a-zA-Z])(?:\/(.*))?$/.exec(p);
+  return m ? `${m[1].toUpperCase()}:\\${(m[2] ?? '').replace(/\//g, '\\')}` : p;
+}
+
 export function resolveInWorkspace(root: string | undefined, p: string | undefined): string {
   if (!root) {
     throw new PathError('No workspace folder is open.');
   }
   const input = (p ?? '.').trim() || '.';
-  const abs = path.resolve(root, input);
+  const abs = path.resolve(root, fromPosixDrivePath(input));
   const rel = path.relative(root, abs);
   if (rel.startsWith('..') || path.isAbsolute(rel)) {
     throw new PathError(`Path "${input}" is outside the workspace. Use a path relative to the workspace root.`);

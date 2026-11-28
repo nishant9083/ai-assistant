@@ -1,6 +1,7 @@
 import { spawn } from 'child_process';
 import * as path from 'path';
 import { commandRulePrefix } from '../../permissions/commandRisk';
+import { currentShell, fixWindowsPathsForPosixShell, needsWindowsPathFix, shellInvocation } from '../../util/shell';
 import { resolveInWorkspace, toPosix } from '../fsutil';
 import { Tool, ToolError, truncate } from '../types';
 
@@ -68,6 +69,9 @@ export const runCommandTool: Tool<RunArgs> = {
     const cwd = resolveInWorkspace(ctx.workspaceRoot, a.cwd);
     const timeoutMs = Math.min(1800, Math.max(1, a.timeout_seconds ?? ctx.commandTimeoutMs / 1000)) * 1000;
     const started = Date.now();
+    const shell = ctx.shell ?? currentShell('');
+    const command = needsWindowsPathFix(shell) ? fixWindowsPathsForPosixShell(a.command) : a.command;
+    const rewritten = command !== a.command;
 
     return new Promise(resolve => {
       let head = '';
@@ -82,9 +86,10 @@ export const runCommandTool: Tool<RunArgs> = {
         }
       };
 
-      const proc = spawn(a.command, {
+      const inv = shellInvocation(shell, command);
+      const proc = spawn(inv.file, inv.args, {
         cwd,
-        shell: ctx.shell || true,
+        windowsVerbatimArguments: inv.windowsVerbatimArguments,
         windowsHide: true,
         detached: process.platform !== 'win32',
         stdio: ['ignore', 'pipe', 'pipe'],
@@ -141,7 +146,7 @@ export const runCommandTool: Tool<RunArgs> = {
         }
         const rel = toPosix(path.relative(ctx.workspaceRoot!, cwd)) || '.';
         resolve({
-          content: truncate(`$ ${a.command}\n[${status}, ${secs}s, cwd ${rel}]\n${output.trim() || '(no output)'}`, ctx.maxResultChars),
+          content: truncate(`$ ${command}\n${rewritten ? `[Windows paths rewritten with forward slashes for ${shell.label}; write them that way yourself]\n` : ''}[${status}, ${secs}s, cwd ${rel}]\n${output.trim() || '(no output)'}`, ctx.maxResultChars),
           isError: !!errMsg || cancelled || timedOut || code !== 0,
           meta: { exitCode: code, timedOut, command: a.command, cwd: rel },
         });

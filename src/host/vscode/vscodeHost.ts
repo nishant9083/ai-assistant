@@ -134,10 +134,6 @@ export class VsCodeHost implements Host {
     }
   }
 
-  shell(): string | undefined {
-    return vscode.env.shell || undefined;
-  }
-
   storageDir(): string {
     return this.context.globalStorageUri.fsPath;
   }
@@ -155,7 +151,6 @@ export class VsCodeHost implements Host {
     const folder = vscode.workspace.workspaceFolders?.[0];
     const info: EnvironmentInfo = {
       os: `${os.type()} ${os.release()} (${process.platform})`,
-      shell: vscode.env.shell || undefined,
       workspaceName: folder?.name,
       workspaceRoot: folder?.uri.fsPath,
     };

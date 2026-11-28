@@ -1,6 +1,7 @@
 import { memo, useState } from 'react';
 import type { Message, Part, ToolResultPart } from '../../../src/core/protocol/messages';
 import type { ApprovalRequest } from '../../../src/core/protocol/permissions';
+import type { QuestionRequest } from '../../../src/core/protocol/questions';
 import type { ToolRun } from '../state';
 import { post } from '../vscode';
 import { Markdown } from './Markdown';
@@ -11,6 +12,8 @@ export interface ToolContext {
   runs: Record<string, ToolRun>;
   /** pending approvals by call id */
   approvals: Map<string, ApprovalRequest>;
+  /** pending ask_user questions by call id */
+  questions: Map<string, QuestionRequest>;
   /** a turn is running (unresolved calls may still execute) */
   active: boolean;
   /** start editing a user message */
@@ -61,6 +64,7 @@ function PartView({
           result={tools.results.get(part.id)}
           run={tools.runs[part.id]}
           approval={tools.approvals.get(part.id)}
+          question={tools.questions.get(part.id)}
           interrupted={!tools.active}
         />
       );

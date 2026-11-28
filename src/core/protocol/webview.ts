@@ -4,6 +4,7 @@
 import type { AgentEvent } from '../agent/events';
 import type { ChatMode, ModelSummary, SessionMeta } from './models';
 import type { ApprovalDecision, ApprovalRequest, CheckpointInfo, PermissionMode } from './permissions';
+import type { QuestionRequest, QuestionResponse } from './questions';
 import type { McpServerView } from './mcp';
 import type { Message } from './messages';
 
@@ -68,6 +69,8 @@ export interface WebviewState {
   slashCommands: SlashCommandInfo[];
   /** approvals waiting for the user in this session */
   approvals: ApprovalRequest[];
+  /** ask_user questions waiting for the user in this session */
+  questions: QuestionRequest[];
   settings: { showThinking: boolean };
 }
 
@@ -102,6 +105,7 @@ export type FromWebview =
   | { type: 'select_mode'; mode: ChatMode }
   | { type: 'select_permission_mode'; mode: PermissionMode }
   | { type: 'approval_response'; id: string; decision: ApprovalDecision }
+  | { type: 'question_response'; id: string; response: QuestionResponse }
   | { type: 'undo_turn'; turnId: string }
   | { type: 'open_diff'; path: string; proposed: string }
   | { type: 'open_file'; path: string; line?: number }

@@ -93,7 +93,7 @@ suite('core: mode-specific system prompts', () => {
     assert.doesNotMatch(agent, /Plan format/);
     // all modes share the factual context
     for (const p of [ask, plan, agent]) {
-      assert.match(p, /# Environment\n- OS: test\n- Shell: bash/);
+      assert.match(p, /# Environment\n- OS: test\n- Shell for run_command: bash/);
     }
   });
 

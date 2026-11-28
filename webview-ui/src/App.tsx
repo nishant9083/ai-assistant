@@ -1,6 +1,7 @@
 import { Fragment, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from 'react';
 import type { Message, ToolCallPart, ToolResultPart } from '../../src/core/protocol/messages';
 import type { ApprovalRequest, CheckpointInfo } from '../../src/core/protocol/permissions';
+import type { QuestionRequest } from '../../src/core/protocol/questions';
 import { Composer } from './components/Composer';
 import { Markdown } from './components/Markdown';
 import { HistoryPanel } from './components/HistoryPanel';
@@ -202,7 +203,7 @@ export function App() {
     if (el && stickToBottom.current) {
       el.scrollTop = el.scrollHeight;
     }
-  }, [state.session.messages, state.pending, state.toolRuns, state.notices, state.approvals]);
+  }, [state.session.messages, state.pending, state.toolRuns, state.notices, state.approvals, state.questions]);
 
   useEffect(() => {
     stickToBottom.current = true;
@@ -223,14 +224,16 @@ export function App() {
       }
     }
     const approvals = new Map<string, ApprovalRequest>(state.approvals.map(a => [a.callId, a]));
+    const questions = new Map<string, QuestionRequest>(state.questions.map(q => [q.callId, q]));
     return {
       results,
       runs: state.toolRuns,
       active: state.busy,
       approvals,
+      questions,
       onEdit: (messageId: string, text: string) => dispatch({ type: 'start_edit', messageId, text }),
     };
-  }, [messages, state.toolRuns, state.busy, state.approvals]);
+  }, [messages, state.toolRuns, state.busy, state.approvals, state.questions]);
 
   const lastAssistantIdx = useMemo(() => {
     for (let i = messages.length - 1; i >= 0; i--) {

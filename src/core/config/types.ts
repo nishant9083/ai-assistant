@@ -44,7 +44,7 @@ export interface CoreConfig {
   };
   commands: {
     timeoutSeconds: number;
-    /** shell executable; empty = editor / platform default */
+    /** 'auto' (or empty), a shell name (gitbash, bash, zsh, sh, fish, pwsh, powershell, cmd) or an executable path — see util/shell.ts */
     shell: string;
   };
   context: {
@@ -88,7 +88,7 @@ export const DEFAULT_CONFIG: CoreConfig = {
   chat: { temperature: 0.4, showThinking: true },
   agent: { defaultMode: 'agent', maxSteps: 0, compatToolCalling: false },
   permissions: { mode: 'manual', allow: [], ask: [], deny: [], autoAllowReads: true, modelClassifier: true },
-  commands: { timeoutSeconds: 120, shell: '' },
+  commands: { timeoutSeconds: 120, shell: 'auto' },
   context: { maxContextTokens: 0, autoCompact: true, projectRules: true },
   history: { maxSessions: 100 },
   web: { enabled: true, searchProvider: 'duckduckgo', searxngUrl: '' },

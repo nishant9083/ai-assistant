@@ -1,10 +1,12 @@
 import { memo, useEffect, useRef, useState } from 'react';
 import type { ToolCallPart, ToolResultPart } from '../../../src/core/protocol/messages';
 import type { ApprovalRequest } from '../../../src/core/protocol/permissions';
+import type { QuestionRequest } from '../../../src/core/protocol/questions';
 import type { ToolRun } from '../state';
 import { post } from '../vscode';
 import { ApprovalCard } from './ApprovalCard';
 import { DiffView } from './DiffView';
+import { AnsweredQuestions, QuestionCard } from './QuestionCard';
 
 const ICONS: Record<string, string> = {
   read_file: 'file',
@@ -13,6 +15,7 @@ const ICONS: Record<string, string> = {
   grep: 'search',
   get_diagnostics: 'warning',
   todo_write: 'checklist',
+  ask_user: 'question',
   edit_file: 'edit',
   write_file: 'new-file',
   run_command: 'terminal',
@@ -80,12 +83,15 @@ export const ToolCard = memo(function ToolCard({
   result,
   run,
   approval,
+  question,
   interrupted,
 }: {
   call: ToolCallPart;
   result?: ToolResultPart;
   run?: ToolRun;
   approval?: ApprovalRequest;
+  /** pending ask_user questions for this call */
+  question?: QuestionRequest;
   /** turn ended without a result for this call */
   interrupted: boolean;
 }) {
@@ -105,6 +111,18 @@ export const ToolCard = memo(function ToolCard({
           ? 'skipped'
           : 'pending';
   const summary = res?.summary ?? run?.summary ?? call.name;
+
+  if (call.name === 'ask_user' && (question || (res && !res.isError))) {
+    return (
+      <div className={`tool-card question-card ${question ? 'awaiting' : 'done'}`}>
+        <div className="tool-head static">
+          <span className="codicon codicon-question" />
+          <span className="tool-summary">{question ? 'Waiting for your answer' : summary}</span>
+        </div>
+        {question ? <QuestionCard request={question} /> : <AnsweredQuestions answers={res?.meta?.answers} dismissed={res?.meta?.dismissed} />}
+      </div>
+    );
+  }
 
   if (call.name === 'todo_write' && status !== 'error') {
     const todos = todosOf(call);

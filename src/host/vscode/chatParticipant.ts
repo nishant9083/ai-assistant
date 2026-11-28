@@ -5,6 +5,7 @@ import { expandPromptCommand, loadPromptCommands } from '../../core/context/prom
 import { Message, newId, Part } from '../../core/protocol/messages';
 import type { ChatMode } from '../../core/protocol/models';
 import type { ApprovalAction } from '../../core/protocol/permissions';
+import type { QuestionAnswer, QuestionRequest, QuestionResponse } from '../../core/protocol/questions';
 import type { AttachmentRef } from '../../core/protocol/webview';
 import { resolveAttachments } from './attachments';
 import type { ChatController } from './chatController';
@@ -60,6 +61,40 @@ async function referencesToParts(request: vscode.ChatRequest, controller: ChatCo
   }
   const { parts } = await resolveAttachments(refs, controller.vscodeHost, budget);
   return [...parts, ...extra];
+}
+
+/**
+ * The chat view has no form controls, so each question is a Quick Pick:
+ * the options plus "Other…" (free text). Escape on any question skips them all.
+ */
+async function askWithQuickPick(req: QuestionRequest, token: vscode.CancellationToken): Promise<QuestionResponse> {
+  const answers: QuestionAnswer[] = [];
+  const total = req.questions.length;
+  for (const [i, q] of req.questions.entries()) {
+    type Item = vscode.QuickPickItem & { other?: boolean };
+    const items: Item[] = [
+      ...q.options.map(o => ({ label: o.label, detail: o.description })),
+      { label: '$(edit) Other…', detail: 'Type your own answer', other: true },
+    ];
+    const picked = await vscode.window.showQuickPick(items, {
+      title: `CodePilot asks${total > 1 ? ` (${i + 1}/${total})` : ''}${q.header ? ` — ${q.header}` : ''}`,
+      placeHolder: q.question,
+      ignoreFocusOut: true,
+    }, token);
+    if (!picked) {
+      return { dismissed: true };
+    }
+    if (picked.other) {
+      const text = await vscode.window.showInputBox({ title: q.header ?? 'Your answer', prompt: q.question, ignoreFocusOut: true }, token);
+      if (!text?.trim()) {
+        return { dismissed: true };
+      }
+      answers.push({ question: q.question, answer: text.trim(), custom: true });
+    } else {
+      answers.push({ question: q.question, answer: picked.label });
+    }
+  }
+  return { answers };
 }
 
 function fence(text: string, lang = ''): string {
@@ -199,6 +234,21 @@ export function registerChatParticipant(context: vscode.ExtensionContext, contro
         sessionId: NATIVE_SESSION,
         userMessageId: userMsg.id,
       })) {
+        if (ev.type === 'question_request') {
+          const qs = ev.request.questions;
+          stream.markdown(`\n\n❓ **CodePilot has ${qs.length > 1 ? `${qs.length} questions` : 'a question'}** (answer in the picker at the top of the window)\n`);
+          for (const q of qs) {
+            stream.markdown(`\n- ${q.header ? `**${q.header}:** ` : ''}${q.question}`);
+          }
+          const res = await askWithQuickPick(ev.request, token);
+          controller.resolveQuestion(ev.request.id, res);
+          stream.markdown(
+            res.dismissed
+              ? '\n\n_Skipped._\n\n'
+              : '\n\n' + res.answers.map(a => `- ${a.question} → **${a.answer}**`).join('\n') + '\n\n'
+          );
+          continue;
+        }
         render(ev);
       }
     } finally {
