@@ -9,11 +9,11 @@ title: Customizing for your project
 CodePilot adds instruction files to every request, so the model follows your conventions without being told each time.
 It reads, from the workspace root:
 
-| File | Typical use |
-|---|---|
-| `AGENTS.md` | The common standard for coding agents — recommended |
-| `CODEPILOT.md` | CodePilot-specific instructions |
-| `.codepilot/rules.md` | Same, kept out of the root |
+| File                                                           | Typical use                                             |
+| -------------------------------------------------------------- | ------------------------------------------------------- |
+| `AGENTS.md`                                                    | The common standard for coding agents — recommended     |
+| `CODEPILOT.md`                                                 | CodePilot-specific instructions                         |
+| `.codepilot/rules.md`                                          | Same, kept out of the root                              |
 | `CLAUDE.md`, `.github/copilot-instructions.md`, `.cursorrules` | Reused from other tools, so one file can serve them all |
 
 plus your personal `~/.codepilot/rules.md`, which applies to every project. The empty chat view lists the files in use.
@@ -23,6 +23,7 @@ What to write — short, concrete facts the model cannot guess:
 
 ```markdown
 # Project notes
+
 - TypeScript, strict mode. Run `npm run lint` and `npm test` before finishing.
 - UI components live in `src/components`, one component per file, CSS modules.
 - Use `pnpm`, never `npm install`.
@@ -47,16 +48,17 @@ description: Review the selected code for bugs and style issues
 mode: ask
 selection: true
 ---
+
 Review the attached code. List bugs first, then style issues, with line references.
 Focus: $ARGUMENTS
 ```
 
-| Field | Meaning |
-|---|---|
-| `description` | Shown in the `/` menu (default: the first line) |
-| `mode` | `ask`, `plan` or `agent` — the mode to run in |
-| `selection` | `true` attaches the editor selection (or the current file) |
-| `$ARGUMENTS` | Replaced by the text typed after the command; if missing, that text is appended |
+| Field         | Meaning                                                                         |
+| ------------- | ------------------------------------------------------------------------------- |
+| `description` | Shown in the `/` menu (default: the first line)                                 |
+| `mode`        | `ask`, `plan` or `agent` — the mode to run in                                   |
+| `selection`   | `true` attaches the editor selection (or the current file)                      |
+| `$ARGUMENTS`  | Replaced by the text typed after the command; if missing, that text is appended |
 
 A prompt file with the same name as a built-in command (`/explain`, `/fix`, `/doc`, `/refactor`, `/tests`) replaces it.
 Files ending in `.md`, `.txt` or `.prompt` are read.

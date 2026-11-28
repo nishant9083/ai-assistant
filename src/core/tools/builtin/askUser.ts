@@ -54,7 +54,9 @@ export function normalizeQuestions(raw: unknown): UserQuestion[] {
       throw new ToolError(`Question ${n} needs at least one option (the user can always type their own answer).`);
     }
     if (options.length > MAX_OPTIONS) {
-      throw new ToolError(`Question ${n} has ${options.length} options; give at most ${MAX_OPTIONS} — the most likely answers, recommended first. The user can always type something else.`);
+      throw new ToolError(
+        `Question ${n} has ${options.length} options; give at most ${MAX_OPTIONS} — the most likely answers, recommended first. The user can always type something else.`
+      );
     }
     const header = typeof o.header === 'string' && o.header.trim() ? o.header.trim().slice(0, 30) : undefined;
     return { header, question, options };
@@ -63,8 +65,7 @@ export function normalizeQuestions(raw: unknown): UserQuestion[] {
 
 export const askUserTool: Tool<AskArgs> = {
   name: 'ask_user',
-  description:
-    `Ask the user one or more questions and wait for their answers. Use it when a decision genuinely belongs to the user and changes what you do — an ambiguous requirement, a choice between approaches with real trade-offs, confirming a risky step. Don't ask what you can find out yourself by reading the code. Ask up to ${MAX_QUESTIONS} related questions in one call. Each question gets ${MAX_OPTIONS === 2 ? '1–2' : `1–${MAX_OPTIONS}`} concrete options (recommended first); the user can always type their own answer instead, so never add an "Other" option.`,
+  description: `Ask the user one or more questions and wait for their answers. Use it when a decision genuinely belongs to the user and changes what you do — an ambiguous requirement, a choice between approaches with real trade-offs, confirming a risky step. Don't ask what you can find out yourself by reading the code. Ask up to ${MAX_QUESTIONS} related questions in one call. Each question gets ${MAX_OPTIONS === 2 ? '1–2' : `1–${MAX_OPTIONS}`} concrete options (recommended first); the user can always type their own answer instead, so never add an "Other" option.`,
   parameters: {
     type: 'object',
     properties: {
@@ -129,7 +130,13 @@ export const askUserTool: Tool<AskArgs> = {
     });
     return {
       content: `The user answered:\n${lines.join('\n')}`,
-      meta: { answers: questions.map((q, i) => ({ question: q.question, answer: res.answers[i]?.answer?.trim() ?? '', custom: res.answers[i]?.custom })) },
+      meta: {
+        answers: questions.map((q, i) => ({
+          question: q.question,
+          answer: res.answers[i]?.answer?.trim() ?? '',
+          custom: res.answers[i]?.custom,
+        })),
+      },
     };
   },
 };

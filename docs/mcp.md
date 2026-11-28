@@ -13,15 +13,15 @@ trackers, databases, browsers, documentation search and more. CodePilot is an MC
 CodePilot reads the configuration formats of VS Code, Claude and Cursor, so existing configs work as they are. Sources,
 from lowest to highest priority (a server defined twice uses the later definition):
 
-| Source | Scope |
-|---|---|
-| `~/.codepilot/mcp.json` | You, all workspaces |
-| VS Code's user MCP configuration (`mcp.json` in your user folder, or the `mcp` setting) | You |
-| `.mcp.json` | Workspace |
-| `.cursor/mcp.json` | Workspace |
-| `.vscode/mcp.json` | Workspace |
-| `.codepilot/mcp.json` | Workspace |
-| `ai-assistant.mcp.servers` setting | Settings |
+| Source                                                                                  | Scope               |
+| --------------------------------------------------------------------------------------- | ------------------- |
+| `~/.codepilot/mcp.json`                                                                 | You, all workspaces |
+| VS Code's user MCP configuration (`mcp.json` in your user folder, or the `mcp` setting) | You                 |
+| `.mcp.json`                                                                             | Workspace           |
+| `.cursor/mcp.json`                                                                      | Workspace           |
+| `.vscode/mcp.json`                                                                      | Workspace           |
+| `.codepilot/mcp.json`                                                                   | Workspace           |
+| `ai-assistant.mcp.servers` setting                                                      | Settings            |
 
 **CodePilot: Add / Edit MCP Servers** opens or creates one of these files. Changes are picked up automatically; use
 **CodePilot: Reload MCP Servers** to force it.
@@ -30,7 +30,7 @@ from lowest to highest priority (a server defined twice uses the later definitio
 
 Both shapes are accepted, with comments and trailing commas:
 
-```jsonc
+```json
 // .vscode/mcp.json — VS Code format
 {
   "servers": {
@@ -44,9 +44,7 @@ Both shapes are accepted, with comments and trailing commas:
       "headers": { "Authorization": "Bearer ${input:github-token}" }
     }
   },
-  "inputs": [
-    { "id": "github-token", "type": "promptString", "description": "GitHub token", "password": true }
-  ]
+  "inputs": [{ "id": "github-token", "type": "promptString", "description": "GitHub token", "password": true }]
 }
 ```
 
@@ -59,22 +57,22 @@ Both shapes are accepted, with comments and trailing commas:
 }
 ```
 
-| Field | Meaning |
-|---|---|
-| `command`, `args`, `cwd` | Start a local server (stdio) |
-| `env`, `envFile` | Environment variables, or a `.env`-style file to load them from |
-| `url`, `headers` | Connect to a remote server |
-| `type` | `stdio`, `http` or `sse`. Without it: `stdio` when there is a `command`; for a `url`, HTTP with an automatic fallback to SSE |
-| `disabled: true` | Skip this server |
+| Field                    | Meaning                                                                                                                      |
+| ------------------------ | ---------------------------------------------------------------------------------------------------------------------------- |
+| `command`, `args`, `cwd` | Start a local server (stdio)                                                                                                 |
+| `env`, `envFile`         | Environment variables, or a `.env`-style file to load them from                                                              |
+| `url`, `headers`         | Connect to a remote server                                                                                                   |
+| `type`                   | `stdio`, `http` or `sse`. Without it: `stdio` when there is a `command`; for a `url`, HTTP with an automatic fallback to SSE |
+| `disabled: true`         | Skip this server                                                                                                             |
 
 ### Variables
 
-| Variable | Value |
-|---|---|
-| `${workspaceFolder}`, `${workspaceFolderBasename}` | The open folder |
-| `${userHome}` | Your home folder |
-| `${env:NAME}` | An environment variable |
-| `${input:id}` | Asked once, then stored in VS Code's secret storage. **CodePilot: Clear Stored MCP Input Values** forgets them. |
+| Variable                                           | Value                                                                                                           |
+| -------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `${workspaceFolder}`, `${workspaceFolderBasename}` | The open folder                                                                                                 |
+| `${userHome}`                                      | Your home folder                                                                                                |
+| `${env:NAME}`                                      | An environment variable                                                                                         |
+| `${input:id}`                                      | Asked once, then stored in VS Code's secret storage. **CodePilot: Clear Stored MCP Input Values** forgets them. |
 
 ## Trust
 

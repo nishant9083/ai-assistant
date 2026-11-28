@@ -34,11 +34,11 @@ CodePilot is a powerful AI coding assistant for VS Code that connects to Ollama 
 
 CodePilot contributes the following settings:
 
-* `ai-assistant.ollamaEndpoint`: URL for your Ollama instance (default: "http://localhost:11434")
-* `ai-assistant.model`: Default Ollama model to use (default: "codellama:7b-instruct")
-* `ai-assistant.maxContextFiles`: Maximum number of files to include in context (default: 10)
-* `ai-assistant.maxHistoryEntries`: Maximum number of chat histories to keep (default: 30)
-* `ai-assistant.autoAssociateWorkspaces`: Automatically associate chats with the current workspace (default: true)
+- `ai-assistant.ollamaEndpoint`: URL for your Ollama instance (default: "http://localhost:11434")
+- `ai-assistant.model`: Default Ollama model to use (default: "codellama:7b-instruct")
+- `ai-assistant.maxContextFiles`: Maximum number of files to include in context (default: 10)
+- `ai-assistant.maxHistoryEntries`: Maximum number of chat histories to keep (default: 30)
+- `ai-assistant.autoAssociateWorkspaces`: Automatically associate chats with the current workspace (default: true)
 
 ## Usage
 

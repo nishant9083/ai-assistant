@@ -46,7 +46,12 @@ export function createModelClassifier(deps: {
             id: newId('m'),
             role: 'user',
             createdAt: Date.now(),
-            parts: [{ type: 'text', text: `OS: ${env.os}\nShell: ${env.shell ?? 'default'}\nWorking directory: ${env.workspaceRoot ?? 'unknown'} (the project)\nCommand: ${command}` }],
+            parts: [
+              {
+                type: 'text',
+                text: `OS: ${env.os}\nShell: ${env.shell ?? 'default'}\nWorking directory: ${env.workspaceRoot ?? 'unknown'} (the project)\nCommand: ${command}`,
+              },
+            ],
           },
         ],
         options: {

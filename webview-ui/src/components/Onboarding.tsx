@@ -70,7 +70,10 @@ export function PullBanner({ state }: { state: UiState }) {
               {pct !== undefined ? ` — ${pct}%` : ''}
             </div>
             <div className="progress">
-              <div className={`progress-bar${pct === undefined ? ' indeterminate' : ''}`} style={pct !== undefined ? { width: `${pct}%` } : undefined} />
+              <div
+                className={`progress-bar${pct === undefined ? ' indeterminate' : ''}`}
+                style={pct !== undefined ? { width: `${pct}%` } : undefined}
+              />
             </div>
           </>
         )}

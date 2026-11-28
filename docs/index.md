@@ -10,18 +10,18 @@ your code, plans changes, edits files, runs commands and checks its work, with y
 
 ## Start here
 
-| | |
-|---|---|
-| [Getting started](getting-started.md) | Install, connect a model server, download a model, first chat |
-| [Chat and modes](chat.md) | Ask, Plan and Agent; attachments; slash commands; history; undo |
-| [Models](models.md) | Providers, model abilities, hardware, recommended models |
-| [Tools](tools.md) | What the agent can do: files, commands, web, questions |
-| [Permissions](permissions.md) | Manual / Auto / Custom, rules, protected files, checkpoints |
-| [Customizing for your project](customization.md) | `AGENTS.md`, prompt commands, project settings, command shell |
-| [MCP servers](mcp.md) | Connect external tools (issue trackers, databases, browsers, …) |
-| [Editor integration](editor.md) | `@codepilot` in VS Code chat, inline completions, quick fixes, shortcuts |
-| [Settings reference](settings.md) | Every setting and command |
-| [Troubleshooting & FAQ](troubleshooting.md) | Connection problems, slow models, privacy |
+|                                                  |                                                                          |
+| ------------------------------------------------ | ------------------------------------------------------------------------ |
+| [Getting started](getting-started.md)            | Install, connect a model server, download a model, first chat            |
+| [Chat and modes](chat.md)                        | Ask, Plan and Agent; attachments; slash commands; history; undo          |
+| [Models](models.md)                              | Providers, model abilities, hardware, recommended models                 |
+| [Tools](tools.md)                                | What the agent can do: files, commands, web, questions                   |
+| [Permissions](permissions.md)                    | Manual / Auto / Custom, rules, protected files, checkpoints              |
+| [Customizing for your project](customization.md) | `AGENTS.md`, prompt commands, project settings, command shell            |
+| [MCP servers](mcp.md)                            | Connect external tools (issue trackers, databases, browsers, …)          |
+| [Editor integration](editor.md)                  | `@codepilot` in VS Code chat, inline completions, quick fixes, shortcuts |
+| [Settings reference](settings.md)                | Every setting and command                                                |
+| [Troubleshooting & FAQ](troubleshooting.md)      | Connection problems, slow models, privacy                                |
 
 ## Highlights
 

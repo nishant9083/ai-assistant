@@ -9,11 +9,11 @@ permission picker in the chat or `ai-assistant.permissions.mode`.
 
 ## Permission modes
 
-| Mode | Reads & searches | File edits | Commands | Web pages | Other (e.g. MCP) |
-|---|---|---|---|---|---|
-| **Manual** (default) | run¹ | ask | ask | ask | ask |
-| **Auto** | run | run (inside the workspace) | run if judged safe, otherwise ask | search runs, fetch asks | ask |
-| **Custom** | run | ask unless a rule allows | ask unless a rule allows | ask unless a rule allows | ask unless a rule allows |
+| Mode                 | Reads & searches | File edits                 | Commands                          | Web pages                | Other (e.g. MCP)         |
+| -------------------- | ---------------- | -------------------------- | --------------------------------- | ------------------------ | ------------------------ |
+| **Manual** (default) | run¹             | ask                        | ask                               | ask                      | ask                      |
+| **Auto**             | run              | run (inside the workspace) | run if judged safe, otherwise ask | search runs, fetch asks  | ask                      |
+| **Custom**           | run              | ask unless a rule allows   | ask unless a rule allows          | ask unless a rule allows | ask unless a rule allows |
 
 ¹ Set `ai-assistant.permissions.autoAllowReads` to `false` to approve reads too in Manual mode.
 
@@ -31,12 +31,12 @@ permission picker in the chat or `ai-assistant.permissions.mode`.
 When an action needs approval, the tool card shows what will happen — the diff of an edit, the exact command, or the
 arguments — and offers:
 
-| Button | Effect |
-|---|---|
-| **Allow** | Run this once |
-| **Allow … for this chat** | Run this and similar actions (e.g. *commands starting with `npm test`*) for the rest of the chat |
-| **Always** | Save the rule to your workspace settings (`ai-assistant.permissions.allow`) |
-| **Deny…** | Refuse, optionally telling the agent what to do instead |
+| Button                    | Effect                                                                                           |
+| ------------------------- | ------------------------------------------------------------------------------------------------ |
+| **Allow**                 | Run this once                                                                                    |
+| **Allow … for this chat** | Run this and similar actions (e.g. _commands starting with `npm test`_) for the rest of the chat |
+| **Always**                | Save the rule to your workspace settings (`ai-assistant.permissions.allow`)                      |
+| **Deny…**                 | Refuse, optionally telling the agent what to do instead                                          |
 
 ## Rules
 
@@ -48,14 +48,14 @@ Rules work in every mode and are checked first. Order: **deny** beats **ask** be
 "ai-assistant.permissions.deny":  ["run_command(git push*)", "read_file(**/.env*)", "mcp__github__delete_*"]
 ```
 
-| Pattern | Matches |
-|---|---|
-| `read_file` | every call of the tool |
-| `edit_file(src/**)` | paths, as globs relative to the workspace (`**`, `*`, `?`, `{a,b}`) |
-| `run_command(npm test*)` | commands, with `*` as wildcard |
-| `web_fetch(https://docs.python.org/*)` | URLs |
-| `mcp__github__*` | tool names may contain `*` |
-| `*` | every tool |
+| Pattern                                | Matches                                                             |
+| -------------------------------------- | ------------------------------------------------------------------- |
+| `read_file`                            | every call of the tool                                              |
+| `edit_file(src/**)`                    | paths, as globs relative to the workspace (`**`, `*`, `?`, `{a,b}`) |
+| `run_command(npm test*)`               | commands, with `*` as wildcard                                      |
+| `web_fetch(https://docs.python.org/*)` | URLs                                                                |
+| `mcp__github__*`                       | tool names may contain `*`                                          |
+| `*`                                    | every tool                                                          |
 
 ### Sharing rules with a team
 

@@ -27,9 +27,7 @@ let cache: { key: string; value: ProjectRules } | undefined;
  * Cached by file modification times.
  */
 export function loadProjectRules(root: string | undefined, home = os.homedir()): ProjectRules {
-  const candidates: { label: string; abs: string }[] = [
-    { label: '~/.codepilot/rules.md', abs: path.join(home, '.codepilot', 'rules.md') },
-  ];
+  const candidates: { label: string; abs: string }[] = [{ label: '~/.codepilot/rules.md', abs: path.join(home, '.codepilot', 'rules.md') }];
   if (root) {
     for (const f of PROJECT_RULE_FILES) {
       candidates.push({ label: f, abs: path.join(root, f) });

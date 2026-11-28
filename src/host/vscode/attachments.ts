@@ -85,7 +85,10 @@ export async function resolveAttachments(
         case 'problems': {
           const diags = (await host.diagnostics(ref.path)).filter(d => d.severity === 'error' || d.severity === 'warning');
           const text = diags.length
-            ? diags.slice(0, 150).map(d => `${d.path}:${d.line}:${d.column} ${d.severity}: ${d.message}${d.source ? ` (${d.source})` : ''}`).join('\n')
+            ? diags
+                .slice(0, 150)
+                .map(d => `${d.path}:${d.line}:${d.column} ${d.severity}: ${d.message}${d.source ? ` (${d.source})` : ''}`)
+                .join('\n')
             : 'No errors or warnings.';
           parts.push({
             type: 'attachment',
@@ -132,7 +135,10 @@ export async function searchMentions(query: string, host: VsCodeHost): Promise<M
   let uris: vscode.Uri[];
   if (!q) {
     // recently open files
-    uris = vscode.workspace.textDocuments.filter(d => d.uri.scheme === 'file').map(d => d.uri).slice(0, 15);
+    uris = vscode.workspace.textDocuments
+      .filter(d => d.uri.scheme === 'file')
+      .map(d => d.uri)
+      .slice(0, 15);
   } else {
     const safe = escapeGlob(q);
     uris = await vscode.workspace.findFiles(`**/*${safe}*`, exclude, 60);

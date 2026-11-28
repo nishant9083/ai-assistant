@@ -287,7 +287,10 @@ export function Composer({ state, onCancelEdit }: { state: UiState; onCancelEdit
     reader.onload = () => {
       const url = String(reader.result);
       const data = url.slice(url.indexOf(',') + 1);
-      addChip({ ref: { kind: 'image', mimeType: file.type || 'image/png', data, name: file.name || 'image' }, label: file.name || 'Pasted image' });
+      addChip({
+        ref: { kind: 'image', mimeType: file.type || 'image/png', data, name: file.name || 'image' },
+        label: file.name || 'Pasted image',
+      });
     };
     reader.readAsDataURL(file);
   };

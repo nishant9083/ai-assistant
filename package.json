@@ -846,7 +846,7 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "check": "npm run typecheck && npm run lint -- --max-warnings 0 && npm run format:check && npm run test:unit",
-    "docs:settings": "node scripts/generate-settings-doc.mjs",
+    "docs:settings": "node scripts/generate-settings-doc.mjs && prettier --write docs/settings.md",
     "compile-tests": "tsc -p . --outDir out",
     "watch-tests": "tsc -p . -w --outDir out",
     "pretest": "npm run compile-tests && npm run compile && npm run lint",

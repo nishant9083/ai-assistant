@@ -40,7 +40,8 @@ export const BUILTIN_PROMPTS: PromptCommand[] = [
   {
     name: 'doc',
     description: 'Add documentation comments',
-    template: 'Add clear documentation comments to the attached code following the conventions of its language. Apply the changes to the file.\n\n$ARGUMENTS',
+    template:
+      'Add clear documentation comments to the attached code following the conventions of its language. Apply the changes to the file.\n\n$ARGUMENTS',
     mode: 'agent',
     attachSelection: true,
     source: 'builtin',
@@ -66,7 +67,10 @@ export const BUILTIN_PROMPTS: PromptCommand[] = [
 ];
 
 function parsePromptFile(file: string): PromptCommand | undefined {
-  const name = path.basename(file, path.extname(file)).toLowerCase().replace(/[^a-z0-9_.-]/g, '-');
+  const name = path
+    .basename(file, path.extname(file))
+    .toLowerCase()
+    .replace(/[^a-z0-9_.-]/g, '-');
   let text: string;
   try {
     text = fs.readFileSync(file, 'utf8');

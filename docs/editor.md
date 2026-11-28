@@ -13,9 +13,9 @@ tools and permissions:
 @codepilot /agent add a health-check endpoint and a test for it
 ```
 
-| Command | Mode / action |
-|---|---|
-| `/ask`, `/plan`, `/agent` | Run the message in that mode |
+| Command                                           | Mode / action                                     |
+| ------------------------------------------------- | ------------------------------------------------- |
+| `/ask`, `/plan`, `/agent`                         | Run the message in that mode                      |
 | `/explain`, `/fix`, `/doc`, `/refactor`, `/tests` | The same prompt commands as in the CodePilot view |
 
 Approvals appear as buttons in the response, questions from the agent as a picker at the top of the window, and file
@@ -25,11 +25,11 @@ changes as diffs with an **Undo these changes** button. The chat history comes f
 
 CodePilot suggests code as you type (grey text; **Tab** accepts).
 
-| Setting | Default | |
-|---|---|---|
-| `ai-assistant.inline.enabled` | `true` | Toggle quickly with **Ctrl+Alt+I** (**Cmd+Alt+I**) |
-| `ai-assistant.inline.debounceMs` | `350` | Wait after typing before asking the model |
-| `ai-assistant.models.completion` | chat model | Use a small model with fill-in-the-middle support |
+| Setting                          | Default    |                                                    |
+| -------------------------------- | ---------- | -------------------------------------------------- |
+| `ai-assistant.inline.enabled`    | `true`     | Toggle quickly with **Ctrl+Alt+I** (**Cmd+Alt+I**) |
+| `ai-assistant.inline.debounceMs` | `350`      | Wait after typing before asking the model          |
+| `ai-assistant.models.completion` | chat model | Use a small model with fill-in-the-middle support  |
 
 A dedicated small model (for example `qwen2.5-coder:1.5b`) gives fast, good suggestions; a large chat model makes
 completions slow. Completions reuse the chat model's context size so Ollama doesn't reload the model when switching.
@@ -38,24 +38,24 @@ completions slow. Completions reuse the chat model's context size so Ollama does
 
 Right-click in an editor → **CodePilot**:
 
-| Command | Shortcut (with a selection) |
-|---|---|
-| Add Selection to Chat | **Ctrl+Alt+L** |
-| Explain Code | **Ctrl+Alt+E** |
-| Refactor Code | **Ctrl+Alt+R** |
-| Document Code | **Ctrl+Alt+D** |
-| Write Tests | — |
-| Fix with CodePilot | — |
+| Command               | Shortcut (with a selection) |
+| --------------------- | --------------------------- |
+| Add Selection to Chat | **Ctrl+Alt+L**              |
+| Explain Code          | **Ctrl+Alt+E**              |
+| Refactor Code         | **Ctrl+Alt+R**              |
+| Document Code         | **Ctrl+Alt+D**              |
+| Write Tests           | —                           |
+| Fix with CodePilot    | —                           |
 
 On macOS use **Cmd** instead of **Ctrl**. On an error or warning, the light bulb also offers **Fix with CodePilot**,
 which sends the code and the problem to the agent.
 
 ## Other shortcuts
 
-| Shortcut | Command |
-|---|---|
-| **Ctrl+Alt+A** / **Cmd+Alt+A** | Open the chat |
-| **Ctrl+Alt+S** / **Cmd+Alt+S** (in an editor) | Select model |
+| Shortcut                                      | Command       |
+| --------------------------------------------- | ------------- |
+| **Ctrl+Alt+A** / **Cmd+Alt+A**                | Open the chat |
+| **Ctrl+Alt+S** / **Cmd+Alt+S** (in an editor) | Select model  |
 
 ## Status bar
 

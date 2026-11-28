@@ -9,20 +9,20 @@ without asking depends on your [permissions](permissions.md).
 
 ## Built-in tools
 
-| Tool | What it does | Modes | Needs approval |
-|---|---|---|---|
-| `read_file` | Read a file or a line range | all | No (unless the file is sensitive) |
-| `list_dir` | List a folder | all | No |
-| `glob` | Find files by name pattern | all | No |
-| `grep` | Search file contents (ripgrep) | all | No |
-| `get_diagnostics` | Errors and warnings from the Problems panel | all | No |
-| `todo_write` | Keep a task list for the current job | Plan, Agent | No |
-| `ask_user` | Ask you up to 4 questions with suggested answers | all | No |
-| `web_search` | Search the web | all (if enabled) | In Auto mode: no |
-| `web_fetch` | Read a public web page as Markdown | all (if enabled) | Yes, unless allowed by a rule |
-| `edit_file` | Replace an exact piece of text in a file | Agent | Manual / Custom: yes; Auto: no |
-| `write_file` | Create a file or replace its content | Agent | Manual / Custom: yes; Auto: no |
-| `run_command` | Run a shell command | Agent | Manual / Custom: yes; Auto: only if judged risky |
+| Tool              | What it does                                     | Modes            | Needs approval                                   |
+| ----------------- | ------------------------------------------------ | ---------------- | ------------------------------------------------ |
+| `read_file`       | Read a file or a line range                      | all              | No (unless the file is sensitive)                |
+| `list_dir`        | List a folder                                    | all              | No                                               |
+| `glob`            | Find files by name pattern                       | all              | No                                               |
+| `grep`            | Search file contents (ripgrep)                   | all              | No                                               |
+| `get_diagnostics` | Errors and warnings from the Problems panel      | all              | No                                               |
+| `todo_write`      | Keep a task list for the current job             | Plan, Agent      | No                                               |
+| `ask_user`        | Ask you up to 4 questions with suggested answers | all              | No                                               |
+| `web_search`      | Search the web                                   | all (if enabled) | In Auto mode: no                                 |
+| `web_fetch`       | Read a public web page as Markdown               | all (if enabled) | Yes, unless allowed by a rule                    |
+| `edit_file`       | Replace an exact piece of text in a file         | Agent            | Manual / Custom: yes; Auto: no                   |
+| `write_file`      | Create a file or replace its content             | Agent            | Manual / Custom: yes; Auto: no                   |
+| `run_command`     | Run a shell command                              | Agent            | Manual / Custom: yes; Auto: only if judged risky |
 
 File tools only work inside the open workspace folder and respect `.gitignore` and `files.exclude`.
 
@@ -38,11 +38,11 @@ File tools only work inside the open workspace folder and respect `.gitignore` a
 
 `ai-assistant.commands.shell` decides the shell. The model is told which shell it is, so it writes matching syntax.
 
-| Value | Shell |
-|---|---|
-| `auto` (default) | **Windows:** Git Bash → PowerShell 7 → Windows PowerShell → cmd. **macOS / Linux:** bash → zsh → PowerShell 7 → sh |
-| `gitbash`, `bash`, `zsh`, `sh`, `fish`, `pwsh`, `powershell`, `cmd` | That shell, if installed |
-| A path | e.g. `C:\Program Files\Git\bin\bash.exe` or `/opt/homebrew/bin/bash` |
+| Value                                                               | Shell                                                                                                              |
+| ------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `auto` (default)                                                    | **Windows:** Git Bash → PowerShell 7 → Windows PowerShell → cmd. **macOS / Linux:** bash → zsh → PowerShell 7 → sh |
+| `gitbash`, `bash`, `zsh`, `sh`, `fish`, `pwsh`, `powershell`, `cmd` | That shell, if installed                                                                                           |
+| A path                                                              | e.g. `C:\Program Files\Git\bin\bash.exe` or `/opt/homebrew/bin/bash`                                               |
 
 If the configured shell isn't found, `auto` is used and a warning goes to the CodePilot log (**CodePilot: Show
 Logs**). WSL's `bash.exe` is never picked automatically. In Git Bash, Windows paths written with backslashes
@@ -52,11 +52,11 @@ Logs**). WSL's `bash.exe` is never picked automatically. In Git Bash, Windows pa
 
 `web_search` uses DuckDuckGo by default — no account needed. Alternatives:
 
-| `ai-assistant.web.searchProvider` | Setup |
-|---|---|
-| `duckduckgo` | None (may rate-limit heavy use) |
-| `searxng` | Your own SearXNG instance; set `ai-assistant.web.searxngUrl` and enable the `json` format on the instance |
-| `brave` | A Brave Search API key: **CodePilot: Set Brave Search API Key** |
+| `ai-assistant.web.searchProvider` | Setup                                                                                                     |
+| --------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| `duckduckgo`                      | None (may rate-limit heavy use)                                                                           |
+| `searxng`                         | Your own SearXNG instance; set `ai-assistant.web.searxngUrl` and enable the `json` format on the instance |
+| `brave`                           | A Brave Search API key: **CodePilot: Set Brave Search API Key**                                           |
 
 `web_fetch` converts pages to Markdown (the main content only, like a browser's reader view), follows `#section` links
 and can read long pages in parts. It refuses local and private network addresses. Text from web pages is treated as
@@ -67,7 +67,7 @@ Turn both off with `ai-assistant.web.enabled: false`.
 ## Asking you questions (`ask_user`)
 
 When a decision is genuinely yours — an ambiguous requirement, a trade-off between approaches, a risky step — the agent
-can ask. Each question has one or two suggested answers and an *Other* field for your own. Your answers go straight back
+can ask. Each question has one or two suggested answers and an _Other_ field for your own. Your answers go straight back
 to the agent. **Skip** tells it to continue with sensible defaults. In `@codepilot` chat the questions appear as a
 picker at the top of the window.
 

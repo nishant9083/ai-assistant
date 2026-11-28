@@ -138,15 +138,15 @@ export class ChatController implements vscode.Disposable {
       checkpoints: this.checkpoints,
       persistRules: rules => this.persistAllowRules(rules),
     });
-    const offApprovals = this.approvals.onDidChange(() =>
-      this.broadcastState({ approvals: this.approvals.list(this.session.id) })
-    );
+    const offApprovals = this.approvals.onDidChange(() => this.broadcastState({ approvals: this.approvals.list(this.session.id) }));
     this.disposables.push({ dispose: offApprovals });
-    const offQuestions = this.questions.onDidChange(() =>
-      this.broadcastState({ questions: this.questions.list(this.session.id) })
-    );
+    const offQuestions = this.questions.onDidChange(() => this.broadcastState({ questions: this.questions.list(this.session.id) }));
     this.disposables.push({ dispose: offQuestions });
-    this.store = new SessionStore(host.storageDir(), () => this.config.get().history.maxSessions, id => this.checkpoints.deleteSession(id));
+    this.store = new SessionStore(
+      host.storageDir(),
+      () => this.config.get().history.maxSessions,
+      id => this.checkpoints.deleteSession(id)
+    );
     this.session = this.store.create({ workspaceId: host.workspaceId() });
     this.connection = { status: 'connecting', provider: this.provider.displayName, baseUrl: this.providerUrl(config.get()) };
 
@@ -279,7 +279,10 @@ export class ChatController implements vscode.Disposable {
         const what = cfg?.command ? `run the command:\n\n${[cfg.command, ...(cfg.args ?? [])].join(' ')}` : `connect to ${cfg?.url}`;
         const ok = await vscode.window.showWarningMessage(
           `Trust MCP server "${server}" from ${cfg?.source}?`,
-          { modal: true, detail: `This workspace wants CodePilot to ${what}\n\nOnly trust servers from sources you trust — they run with your permissions.` },
+          {
+            modal: true,
+            detail: `This workspace wants CodePilot to ${what}\n\nOnly trust servers from sources you trust — they run with your permissions.`,
+          },
           'Trust and start'
         );
         if (ok) {
@@ -295,13 +298,19 @@ export class ChatController implements vscode.Disposable {
         await this.mcp.stop(server);
         break;
       case 'enable':
-        await this.config.update('mcp.disabledServers', disabled.filter(s => s !== server));
+        await this.config.update(
+          'mcp.disabledServers',
+          disabled.filter(s => s !== server)
+        );
         break;
       case 'disable':
         await this.config.update('mcp.disabledServers', [...new Set([...disabled, server])]);
         break;
       case 'log': {
-        const doc = await vscode.workspace.openTextDocument({ content: this.mcp.log(server).join('\n') || '(no output yet)', language: 'log' });
+        const doc = await vscode.workspace.openTextDocument({
+          content: this.mcp.log(server).join('\n') || '(no output yet)',
+          language: 'log',
+        });
         await vscode.window.showTextDocument(doc, { preview: true });
         break;
       }
@@ -497,7 +506,7 @@ export class ChatController implements vscode.Disposable {
   async pullModel(model: string, purpose: 'chat' | 'completion' = 'chat', report?: (s: PullState) => void): Promise<boolean> {
     model = model.trim();
     if (!model || !(this.provider instanceof OllamaProvider)) {
-      void vscode.window.showWarningMessage('Downloading models is only possible with Ollama. Use your server\'s own tools to add models.');
+      void vscode.window.showWarningMessage("Downloading models is only possible with Ollama. Use your server's own tools to add models.");
       return false;
     }
     if (this.pullAbort) {
@@ -564,9 +573,7 @@ export class ChatController implements vscode.Disposable {
       this.modelInfos = await this.provider.listModels(signal);
       this.capabilities.ingest(this.modelInfos);
       // fetch capabilities for models the listing didn't describe (older servers)
-      await Promise.all(
-        this.modelInfos.filter(m => !m.capabilities).map(m => this.capabilities.get(m.id, signal))
-      );
+      await Promise.all(this.modelInfos.filter(m => !m.capabilities).map(m => this.capabilities.get(m.id, signal)));
       await this.capabilities.refreshRuntime(signal);
       this.connection = { status: 'connected', provider: this.provider.displayName, baseUrl, version };
       this.host.log.info(`Connected to ${this.provider.displayName} ${version ?? ''} at ${baseUrl}: ${this.modelInfos.length} models`);
@@ -582,14 +589,17 @@ export class ChatController implements vscode.Disposable {
       this.host.log.warn(`Model refresh failed: ${this.connection.error}`);
     }
     this.rebuildSummaries();
-    this.broadcastState({ connection: this.connection, models: this.models, currentModel: this.currentModel, canPullModels: this.provider instanceof OllamaProvider });
+    this.broadcastState({
+      connection: this.connection,
+      models: this.models,
+      currentModel: this.currentModel,
+      canPullModels: this.provider instanceof OllamaProvider,
+    });
     this.stateEmitter.fire();
   }
 
   private rebuildSummaries(): void {
-    this.models = this.modelInfos
-      .map(m => this.capabilities.summarize(m))
-      .filter(m => !m.capabilities?.embedding);
+    this.models = this.modelInfos.map(m => this.capabilities.summarize(m)).filter(m => !m.capabilities?.embedding);
   }
 
   /** Pick a sensible default when no model is configured or the configured one is gone. */
@@ -771,7 +781,9 @@ export class ChatController implements vscode.Disposable {
     }
 
     if (attachments.some(a => a.kind === 'image') && !this.capabilities.peek(model)?.vision) {
-      void vscode.window.showWarningMessage(`CodePilot: ${model} cannot see images. Pick a model with the vision badge, or remove the image.`);
+      void vscode.window.showWarningMessage(
+        `CodePilot: ${model} cannot see images. Pick a model with the vision badge, or remove the image.`
+      );
       return;
     }
 
@@ -937,9 +949,9 @@ export class ChatController implements vscode.Disposable {
       if (choice === 'Revert files') {
         const wfs = createWorkspaceFs(this.host);
         for (const cp of [...affected].reverse()) {
-          await this.checkpoints.restore(session.id, cp.turnId, wfs).catch(err =>
-            this.host.log.error(`Revert failed: ${(err as Error).message}`)
-          );
+          await this.checkpoints
+            .restore(session.id, cp.turnId, wfs)
+            .catch(err => this.host.log.error(`Revert failed: ${(err as Error).message}`));
         }
       }
     }
@@ -1070,7 +1082,10 @@ export class ChatController implements vscode.Disposable {
     if (idx < 0) {
       return;
     }
-    const toRestore = cps.slice(idx).filter(c => !c.restored).reverse();
+    const toRestore = cps
+      .slice(idx)
+      .filter(c => !c.restored)
+      .reverse();
     const files = [...new Set(toRestore.flatMap(c => c.files))];
     const later = toRestore.length > 1 ? ` This also undoes ${toRestore.length - 1} later turn(s).` : '';
     const ok = await vscode.window.showWarningMessage(
@@ -1160,11 +1175,7 @@ export class ChatController implements vscode.Disposable {
 
   async deleteSession(id: string): Promise<void> {
     const meta = this.sessions.find(s => s.id === id);
-    const ok = await vscode.window.showWarningMessage(
-      `Delete chat "${meta?.title ?? 'this chat'}"?`,
-      { modal: true },
-      'Delete'
-    );
+    const ok = await vscode.window.showWarningMessage(`Delete chat "${meta?.title ?? 'this chat'}"?`, { modal: true }, 'Delete');
     if (ok !== 'Delete') {
       return;
     }

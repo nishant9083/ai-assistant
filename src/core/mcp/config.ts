@@ -77,7 +77,10 @@ export function parseJsonc(text: string): unknown {
 }
 
 /** Workspace / home config files, lowest precedence first. */
-export function mcpConfigFiles(root: string | undefined, home = os.homedir()): { label: string; path: string; scope: 'user' | 'workspace' }[] {
+export function mcpConfigFiles(
+  root: string | undefined,
+  home = os.homedir()
+): { label: string; path: string; scope: 'user' | 'workspace' }[] {
   const files: { label: string; path: string; scope: 'user' | 'workspace' }[] = [
     { label: '~/.codepilot/mcp.json', path: path.join(home, '.codepilot', 'mcp.json'), scope: 'user' },
   ];

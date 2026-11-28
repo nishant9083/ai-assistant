@@ -43,11 +43,11 @@ Open the CodePilot view. If Ollama has no models yet, the chat shows models that
 ollama pull qwen3:8b
 ```
 
-| Your machine | Good first model |
-|---|---|
-| Under 8 GB memory | `qwen3:1.7b` |
-| 8–16 GB | `qwen3:4b` |
-| 16–32 GB | `qwen3:8b` |
+| Your machine                   | Good first model      |
+| ------------------------------ | --------------------- |
+| Under 8 GB memory              | `qwen3:1.7b`          |
+| 8–16 GB                        | `qwen3:4b`            |
+| 16–32 GB                       | `qwen3:8b`            |
 | 32 GB or more, or a strong GPU | `qwen3:14b` or larger |
 
 For Plan and Agent mode the model must support **tool calling**. See [Models](models.md) for details.
@@ -62,9 +62,9 @@ Click the bot icon in the activity bar or press **Ctrl+Alt+A** (**Cmd+Alt+A** on
 
 Try:
 
-- *Ask:* "How does authentication work in this project?"
-- *Plan:* "Plan adding a dark mode toggle to the settings page."
-- *Agent:* "Add input validation to the signup form and run the tests."
+- _Ask:_ "How does authentication work in this project?"
+- _Plan:_ "Plan adding a dark mode toggle to the settings page."
+- _Agent:_ "Add input validation to the signup form and run the tests."
 
 In Agent mode CodePilot asks before changing files or running commands. Read [Permissions](permissions.md) to let it
 do more on its own.

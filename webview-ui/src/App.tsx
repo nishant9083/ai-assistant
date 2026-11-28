@@ -28,20 +28,26 @@ function ConnectionBanner({ state }: { state: UiState }) {
         <div className="muted">
           {c.provider === 'Ollama' ? (
             <>
-              Make sure Ollama is installed and running (start the Ollama app, or run <code>ollama serve</code>), or change the server URL in
-              settings.{' '}
+              Make sure Ollama is installed and running (start the Ollama app, or run <code>ollama serve</code>), or change the server URL
+              in settings.{' '}
               <button className="link-btn" onClick={() => post({ type: 'open_external', url: 'https://ollama.com/download' })}>
                 Install Ollama
               </button>
             </>
           ) : (
-            <>Make sure {c.provider} is running at <code>{c.baseUrl}</code> with its server enabled, or change the URL in settings.</>
+            <>
+              Make sure {c.provider} is running at <code>{c.baseUrl}</code> with its server enabled, or change the URL in settings.
+            </>
           )}
         </div>
       </div>
       <div className="banner-actions">
-        <button className="btn" onClick={() => post({ type: 'refresh_models' })}>Retry</button>
-        <button className="btn secondary" onClick={() => post({ type: 'open_settings' })}>Settings</button>
+        <button className="btn" onClick={() => post({ type: 'refresh_models' })}>
+          Retry
+        </button>
+        <button className="btn secondary" onClick={() => post({ type: 'open_settings' })}>
+          Settings
+        </button>
       </div>
     </div>
   );
@@ -118,9 +124,7 @@ function SummaryDivider({ summary }: { summary: NonNullable<UiState['session']['
     <div className="summary-divider">
       <button className="summary-head" onClick={() => setOpen(o => !o)}>
         <span className="codicon codicon-fold" />
-        <span>
-          {summary.messageCount} earlier messages summarized — the model now sees the summary instead of the messages above
-        </span>
+        <span>{summary.messageCount} earlier messages summarized — the model now sees the summary instead of the messages above</span>
         <span className={`codicon codicon-chevron-${open ? 'up' : 'down'}`} />
       </button>
       {open && <Markdown text={summary.text} className="summary-body" />}
@@ -138,7 +142,12 @@ function CheckpointBar({ cp, busy }: { cp: CheckpointInfo; busy: boolean }) {
         {n > 3 ? ` +${n - 3} more` : ''}
       </span>
       {!cp.restored && (
-        <button className="link-btn" disabled={busy} onClick={() => post({ type: 'undo_turn', turnId: cp.turnId })} title="Restore these files to how they were before this turn">
+        <button
+          className="link-btn"
+          disabled={busy}
+          onClick={() => post({ type: 'undo_turn', turnId: cp.turnId })}
+          title="Restore these files to how they were before this turn"
+        >
           <span className="codicon codicon-discard" /> Undo
         </button>
       )}
@@ -311,7 +320,9 @@ export function App() {
                   canRetry={i === lastAssistantIdx && !state.busy}
                   tools={tools}
                 />
-                {checkpointsAt.get(i)?.map(cp => <CheckpointBar key={cp.turnId} cp={cp} busy={state.busy} />)}
+                {checkpointsAt.get(i)?.map(cp => (
+                  <CheckpointBar key={cp.turnId} cp={cp} busy={state.busy} />
+                ))}
                 {state.session.summary?.upToMessageId === m.id && <SummaryDivider summary={state.session.summary} />}
               </Fragment>
             ))}

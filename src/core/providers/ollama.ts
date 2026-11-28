@@ -1,15 +1,6 @@
 import { Message, newId, Part, renderAttachment } from '../protocol/messages';
 import { readNdjson } from './ndjson';
-import {
-  ChatChunk,
-  ChatRequest,
-  GenerateRequest,
-  LLMProvider,
-  ModelCapabilities,
-  ModelInfo,
-  ProviderError,
-  RunningModel,
-} from './types';
+import { ChatChunk, ChatRequest, GenerateRequest, LLMProvider, ModelCapabilities, ModelInfo, ProviderError, RunningModel } from './types';
 
 interface OllamaMessage {
   role: string;
@@ -73,10 +64,7 @@ export class OllamaProvider implements LLMProvider {
       if (init.signal?.aborted) {
         throw new ProviderError('Request cancelled', 'aborted');
       }
-      throw new ProviderError(
-        `Cannot reach Ollama at ${this.baseUrl}. Is it running? (${(err as Error).message})`,
-        'connection'
-      );
+      throw new ProviderError(`Cannot reach Ollama at ${this.baseUrl}. Is it running? (${(err as Error).message})`, 'connection');
     }
     if (!res.ok) {
       let detail = '';
@@ -273,8 +261,7 @@ export class OllamaProvider implements LLMProvider {
           };
         }
         if (line.done) {
-          const tps =
-            line.eval_count && line.eval_duration ? line.eval_count / (line.eval_duration / 1e9) : undefined;
+          const tps = line.eval_count && line.eval_duration ? line.eval_count / (line.eval_duration / 1e9) : undefined;
           yield {
             type: 'usage',
             usage: {

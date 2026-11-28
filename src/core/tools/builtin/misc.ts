@@ -8,8 +8,7 @@ interface DiagArgs {
 
 export const diagnosticsTool: Tool<DiagArgs> = {
   name: 'get_diagnostics',
-  description:
-    'Get current compiler/linter problems (errors and warnings) reported by the editor, for one file or the whole workspace.',
+  description: 'Get current compiler/linter problems (errors and warnings) reported by the editor, for one file or the whole workspace.',
   parameters: {
     type: 'object',
     properties: { path: { type: 'string', description: 'File path relative to the workspace. Omit for all files.' } },

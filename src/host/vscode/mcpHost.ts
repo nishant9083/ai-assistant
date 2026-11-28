@@ -36,7 +36,11 @@ export function inputResolver(context: vscode.ExtensionContext) {
     }
     let value: string | undefined;
     if (input.type === 'pickString' && input.options?.length) {
-      value = await vscode.window.showQuickPick(input.options, { title: `MCP server "${server}"`, placeHolder: input.description ?? input.id, ignoreFocusOut: true });
+      value = await vscode.window.showQuickPick(input.options, {
+        title: `MCP server "${server}"`,
+        placeHolder: input.description ?? input.id,
+        ignoreFocusOut: true,
+      });
     } else {
       value = await vscode.window.showInputBox({
         title: `MCP server "${server}"`,
@@ -86,7 +90,11 @@ const TEMPLATE = `{
 /** Let the user open an existing MCP config or create .vscode/mcp.json. */
 export async function openMcpConfig(root: string | undefined): Promise<void> {
   const files = mcpConfigFiles(root).filter(f => fs.existsSync(f.path));
-  const items: (vscode.QuickPickItem & { file?: string; create?: string })[] = files.map(f => ({ label: f.label, description: f.path, file: f.path }));
+  const items: (vscode.QuickPickItem & { file?: string; create?: string })[] = files.map(f => ({
+    label: f.label,
+    description: f.path,
+    file: f.path,
+  }));
   if (root && !files.some(f => f.label === '.vscode/mcp.json')) {
     items.push({ label: '$(add) Create .vscode/mcp.json', create: path.join(root, '.vscode', 'mcp.json') });
   }

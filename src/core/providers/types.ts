@@ -106,8 +106,5 @@ export class ProviderError extends Error {
 }
 
 export function isAbortError(err: unknown): boolean {
-  return (
-    (err instanceof ProviderError && err.kind === 'aborted') ||
-    (err instanceof Error && err.name === 'AbortError')
-  );
+  return (err instanceof ProviderError && err.kind === 'aborted') || (err instanceof Error && err.name === 'AbortError');
 }

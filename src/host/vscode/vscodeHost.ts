@@ -163,9 +163,7 @@ export class VsCodeHost implements Host {
         path: vscode.workspace.asRelativePath(doc.uri),
         languageId: doc.languageId,
         content: text.length <= MAX_EDITOR_CHARS ? text : undefined,
-        selection: sel.isEmpty
-          ? undefined
-          : { startLine: sel.start.line + 1, endLine: sel.end.line + 1, text: doc.getText(sel) },
+        selection: sel.isEmpty ? undefined : { startLine: sel.start.line + 1, endLine: sel.end.line + 1, text: doc.getText(sel) },
       };
     }
     return info;

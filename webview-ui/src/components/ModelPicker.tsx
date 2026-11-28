@@ -17,10 +17,26 @@ export function CapabilityBadges({ model }: { model: ModelSummary }) {
   const c = model.capabilities;
   return (
     <span className="badges">
-      {c?.tools && <span className="badge" title="Supports tool calling (agent mode)"><span className="codicon codicon-tools" /></span>}
-      {c?.vision && <span className="badge" title="Understands images"><span className="codicon codicon-eye" /></span>}
-      {c?.thinking && <span className="badge" title="Reasoning / thinking model"><span className="codicon codicon-lightbulb" /></span>}
-      {c?.insert && <span className="badge" title="Fill-in-the-middle (inline completions)"><span className="codicon codicon-arrow-right" /></span>}
+      {c?.tools && (
+        <span className="badge" title="Supports tool calling (agent mode)">
+          <span className="codicon codicon-tools" />
+        </span>
+      )}
+      {c?.vision && (
+        <span className="badge" title="Understands images">
+          <span className="codicon codicon-eye" />
+        </span>
+      )}
+      {c?.thinking && (
+        <span className="badge" title="Reasoning / thinking model">
+          <span className="codicon codicon-lightbulb" />
+        </span>
+      )}
+      {c?.insert && (
+        <span className="badge" title="Fill-in-the-middle (inline completions)">
+          <span className="codicon codicon-arrow-right" />
+        </span>
+      )}
       <span className="badge text" title={`Context used by CodePilot / model maximum`}>
         {formatTokens(model.effectiveContext)}
         {c?.contextLength && c.contextLength !== model.effectiveContext ? `/${formatTokens(c.contextLength)}` : ''}

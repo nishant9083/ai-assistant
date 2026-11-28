@@ -35,7 +35,15 @@ suite('core: web tools', () => {
   });
 
   test('blocks local and private addresses', () => {
-    for (const u of ['http://localhost:11434/api', 'http://127.0.0.1/', 'http://192.168.1.5/', 'http://10.0.0.1', 'http://[::1]/', 'file:///etc/passwd', 'ftp://x.com']) {
+    for (const u of [
+      'http://localhost:11434/api',
+      'http://127.0.0.1/',
+      'http://192.168.1.5/',
+      'http://10.0.0.1',
+      'http://[::1]/',
+      'file:///etc/passwd',
+      'ftp://x.com',
+    ]) {
       assert.throws(() => checkUrl(u), Error, u);
     }
     assert.strictEqual(checkUrl('https://docs.python.org/3/').hostname, 'docs.python.org');
@@ -125,7 +133,16 @@ suite('core: runaway output guard', () => {
       id: 'loop',
       displayName: 'Loop',
       listModels: async () => [],
-      getCapabilities: async () => ({ completion: true, tools: false, vision: false, thinking: false, insert: false, embedding: false, remote: false, source: 'reported' }),
+      getCapabilities: async () => ({
+        completion: true,
+        tools: false,
+        vision: false,
+        thinking: false,
+        insert: false,
+        embedding: false,
+        remote: false,
+        source: 'reported',
+      }),
       async *chat(_req, signal) {
         for (let i = 0; i < 10000; i++) {
           if (signal.aborted) {
@@ -139,7 +156,10 @@ suite('core: runaway output guard', () => {
     const host = ctxFor(makeWorkspace()).host;
     const agent = new Agent({
       provider: () => provider,
-      capabilities: new CapabilityService(() => provider, () => cfg),
+      capabilities: new CapabilityService(
+        () => provider,
+        () => cfg
+      ),
       config: () => cfg,
       host,
       tools: new ToolRegistry(),

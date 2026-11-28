@@ -167,8 +167,7 @@ export function reducer(s: UiState, a: Action): UiState {
           return {
             ...s,
             pending: null,
-            session:
-              exists || !keep ? s.session : { ...s.session, messages: [...s.session.messages, ev.message] },
+            session: exists || !keep ? s.session : { ...s.session, messages: [...s.session.messages, ev.message] },
           };
         }
         default:

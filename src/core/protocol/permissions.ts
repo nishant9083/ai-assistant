@@ -5,7 +5,15 @@ export type ToolRisk = 'none' | 'read' | 'write' | 'execute' | 'network';
 export type PermissionMode = 'manual' | 'auto' | 'custom';
 
 export type ApprovalPreview =
-  | { kind: 'diff'; path: string; diff: string; isNew: boolean; added: number; removed: number; /** full new content (omitted when large) */ proposed?: string }
+  | {
+      kind: 'diff';
+      path: string;
+      diff: string;
+      isNew: boolean;
+      added: number;
+      removed: number;
+      /** full new content (omitted when large) */ proposed?: string;
+    }
   | { kind: 'command'; command: string; cwd: string }
   | { kind: 'args'; args: Record<string, unknown> };
 

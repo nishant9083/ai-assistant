@@ -6,10 +6,10 @@ title: Models
 
 ## Providers
 
-| Provider | Setting value | Notes |
-|---|---|---|
-| Ollama | `ollama` (default) | Full support: capability detection, GPU/CPU detection, model downloads |
-| OpenAI-compatible | `openai-compatible` | LM Studio, llama.cpp, vLLM, Jan, LocalAI or a hosted API |
+| Provider          | Setting value       | Notes                                                                  |
+| ----------------- | ------------------- | ---------------------------------------------------------------------- |
+| Ollama            | `ollama` (default)  | Full support: capability detection, GPU/CPU detection, model downloads |
+| OpenAI-compatible | `openai-compatible` | LM Studio, llama.cpp, vLLM, Jan, LocalAI or a hosted API               |
 
 Set the provider with `ai-assistant.providers.active` and its URL with `ai-assistant.providers.ollama.baseUrl` or
 `ai-assistant.providers.openaiCompatible.baseUrl`. **CodePilot: Refresh Models** reconnects and reloads the model list.
@@ -26,23 +26,23 @@ editor). For each model the picker shows:
 
 When no model is configured, CodePilot picks one automatically, preferring local models with tool support.
 
-| Setting | Used for |
-|---|---|
-| `ai-assistant.models.chat` | Chat and the agent |
-| `ai-assistant.models.utility` | Small jobs: chat titles, conversation summaries, command risk checks. Empty = chat model. A small, fast model works well. |
-| `ai-assistant.models.completion` | Inline completions. Empty = chat model. Use a model with fill-in-the-middle support, e.g. `qwen2.5-coder:1.5b`. |
+| Setting                          | Used for                                                                                                                  |
+| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `ai-assistant.models.chat`       | Chat and the agent                                                                                                        |
+| `ai-assistant.models.utility`    | Small jobs: chat titles, conversation summaries, command risk checks. Empty = chat model. A small, fast model works well. |
+| `ai-assistant.models.completion` | Inline completions. Empty = chat model. Use a model with fill-in-the-middle support, e.g. `qwen2.5-coder:1.5b`.           |
 
 ## Abilities and modes
 
 CodePilot reads each model's abilities from the server (Ollama's model metadata; LM Studio's model list; a one-time
 probe for other OpenAI-compatible servers).
 
-| Ability | Enables |
-|---|---|
-| Tool calling | Plan and Agent mode |
-| Vision | Images in the chat |
-| Thinking | Reasoning shown in a collapsible section (`ai-assistant.chat.showThinking`) |
-| Fill-in-the-middle | Better inline completions |
+| Ability            | Enables                                                                     |
+| ------------------ | --------------------------------------------------------------------------- |
+| Tool calling       | Plan and Agent mode                                                         |
+| Vision             | Images in the chat                                                          |
+| Thinking           | Reasoning shown in a collapsible section (`ai-assistant.chat.showThinking`) |
+| Fill-in-the-middle | Better inline completions                                                   |
 
 If detection is wrong for a model, override it:
 
@@ -63,12 +63,12 @@ models and fails with others.
 The context window (how much text the model sees at once) costs memory and speed. With
 `ai-assistant.context.maxContextTokens` at `0` (automatic), CodePilot sizes it by where the model runs:
 
-| Model runs on | Context requested |
-|---|---|
-| GPU | up to 32K tokens |
-| Partly GPU, partly CPU | up to 16K |
-| CPU | 8K (16K with 32 GB of memory or more) |
-| Remote / hosted | up to 128K |
+| Model runs on          | Context requested                     |
+| ---------------------- | ------------------------------------- |
+| GPU                    | up to 32K tokens                      |
+| Partly GPU, partly CPU | up to 16K                             |
+| CPU                    | 8K (16K with 32 GB of memory or more) |
+| Remote / hosted        | up to 128K                            |
 
 It never exceeds the model's own limit. A model keeps its context size for the session, because changing it makes
 Ollama reload the model. Set a number to override the automatic choice.
@@ -80,12 +80,12 @@ seeing progress.
 
 Good general choices from the Ollama library (all support tool calling):
 
-| Memory | Chat / agent | Download size |
-|---|---|---|
-| < 8 GB | `qwen3:1.7b` | ≈ 1.4 GB |
-| 8–16 GB | `qwen3:4b` | ≈ 2.5 GB |
-| 16–32 GB | `qwen3:8b` | ≈ 5.2 GB |
-| 32 GB+ | `qwen3:14b` | ≈ 9.3 GB |
+| Memory   | Chat / agent | Download size |
+| -------- | ------------ | ------------- |
+| < 8 GB   | `qwen3:1.7b` | ≈ 1.4 GB      |
+| 8–16 GB  | `qwen3:4b`   | ≈ 2.5 GB      |
+| 16–32 GB | `qwen3:8b`   | ≈ 5.2 GB      |
+| 32 GB+   | `qwen3:14b`  | ≈ 9.3 GB      |
 
 For inline completions, `qwen2.5-coder:1.5b` (≈ 1 GB) is fast and supports fill-in-the-middle.
 

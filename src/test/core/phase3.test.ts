@@ -105,7 +105,10 @@ suite('core: attachments & sessions', () => {
       id: 'a',
       role: 'assistant',
       createdAt: 0,
-      parts: [{ type: 'text', text: 'Done.' }, { type: 'tool_call', id: 'c', name: 'edit_file', args: { path: 'a.ts' } }],
+      parts: [
+        { type: 'text', text: 'Done.' },
+        { type: 'tool_call', id: 'c', name: 'edit_file', args: { path: 'a.ts' } },
+      ],
     });
     const md = sessionToMarkdown(s);
     assert.match(md, /^# Fix bug/);
@@ -119,9 +122,13 @@ suite('core: session cleanup', () => {
   test('deleting or pruning a session removes its checkpoints', async () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cp-sessions-'));
     const removed: string[] = [];
-    const store = new SessionStore(dir, () => 2, async id => {
-      removed.push(id);
-    });
+    const store = new SessionStore(
+      dir,
+      () => 2,
+      async id => {
+        removed.push(id);
+      }
+    );
     const ids: string[] = [];
     for (let i = 0; i < 3; i++) {
       const s = store.create({});
@@ -148,7 +155,12 @@ suite('core: agent context handling', () => {
       assistant('done'),
       user('second'),
     ];
-    for await (const ev of env.agent.runTurn(history, { model: 'm', mode: 'agent', signal: new AbortController().signal, sessionId: 's' })) {
+    for await (const ev of env.agent.runTurn(history, {
+      model: 'm',
+      mode: 'agent',
+      signal: new AbortController().signal,
+      sessionId: 's',
+    })) {
       void ev;
     }
     const sent = env.provider.requests[0].messages.find(m => m.role === 'tool')!;

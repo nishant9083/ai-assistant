@@ -4,12 +4,12 @@ title: Troubleshooting & FAQ
 
 # Troubleshooting & FAQ
 
-Most problems leave a trace in the log: **CodePilot: Show Logs** (Output panel → *CodePilot*).
+Most problems leave a trace in the log: **CodePilot: Show Logs** (Output panel → _CodePilot_).
 
-## "Cannot reach Ollama" / status bar says *offline*
+## "Cannot reach Ollama" / status bar says _offline_
 
 - Is Ollama running? Start the app, or run `ollama serve`. Check `http://localhost:11434` in a browser — it should
-  say *Ollama is running*.
+  say _Ollama is running_.
 - Ollama on another machine or port: set `ai-assistant.providers.ollama.baseUrl`, and start Ollama with
   `OLLAMA_HOST=0.0.0.0` so it accepts remote connections.
 - Then click **Retry** in the chat, or run **CodePilot: Refresh Models**.

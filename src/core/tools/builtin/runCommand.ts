@@ -39,7 +39,7 @@ function killTree(pid: number | undefined): void {
 export const runCommandTool: Tool<RunArgs> = {
   name: 'run_command',
   description:
-    'Run a shell command in the workspace (non-interactive, no stdin) and return its output and exit code. Use it for builds, tests, linters, git inspection and project scripts. Do NOT start long-running servers or watch modes — they will be killed at the timeout. Use the shell syntax of the environment\'s shell.',
+    "Run a shell command in the workspace (non-interactive, no stdin) and return its output and exit code. Use it for builds, tests, linters, git inspection and project scripts. Do NOT start long-running servers or watch modes — they will be killed at the timeout. Use the shell syntax of the environment's shell.",
   parameters: {
     type: 'object',
     properties: {
@@ -146,7 +146,10 @@ export const runCommandTool: Tool<RunArgs> = {
         }
         const rel = toPosix(path.relative(ctx.workspaceRoot!, cwd)) || '.';
         resolve({
-          content: truncate(`$ ${command}\n${rewritten ? `[Windows paths rewritten with forward slashes for ${shell.label}; write them that way yourself]\n` : ''}[${status}, ${secs}s, cwd ${rel}]\n${output.trim() || '(no output)'}`, ctx.maxResultChars),
+          content: truncate(
+            `$ ${command}\n${rewritten ? `[Windows paths rewritten with forward slashes for ${shell.label}; write them that way yourself]\n` : ''}[${status}, ${secs}s, cwd ${rel}]\n${output.trim() || '(no output)'}`,
+            ctx.maxResultChars
+          ),
           isError: !!errMsg || cancelled || timedOut || code !== 0,
           meta: { exitCode: code, timedOut, command: a.command, cwd: rel },
         });

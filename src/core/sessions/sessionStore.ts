@@ -16,7 +16,6 @@ export interface SessionSummary {
   createdAt: number;
 }
 
-
 export interface Session {
   schema: number;
   id: string;

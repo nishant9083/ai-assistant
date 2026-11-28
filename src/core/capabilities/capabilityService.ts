@@ -6,7 +6,6 @@ import type { ModeAvailability, ModelSummary, Processor, RuntimeProfile } from '
 
 export type { ChatMode, ModeAvailability, ModelSummary, Processor, RuntimeProfile } from '../protocol/models';
 
-
 const FALLBACK_CONTEXT = 8192;
 
 /**

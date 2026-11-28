@@ -8,7 +8,10 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
 const { configuration, commands, keybindings } = pkg.contributes;
 
-const cell = s => String(s ?? '').replace(/\|/g, '\\|').replace(/\r?\n+/g, ' ');
+const cell = s =>
+  String(s ?? '')
+    .replace(/\|/g, '\\|')
+    .replace(/\r?\n+/g, ' ');
 const fmt = v => (v === undefined ? '' : '`' + JSON.stringify(v) + '`');
 const desc = p => {
   let d = p.markdownDescription ?? p.description ?? '';
@@ -50,7 +53,14 @@ for (const k of keybindings ?? []) {
   keys.set(k.command, `${k.key}${k.mac ? ` (macOS: ${k.mac})` : ''}`);
 }
 const hidden = new Set((pkg.contributes.menus.commandPalette ?? []).filter(m => m.when === 'false').map(m => m.command));
-out.push('## Commands', '', 'Run them from the Command Palette (**Ctrl+Shift+P** / **Cmd+Shift+P**).', '', '| Command | Shortcut |', '|---|---|');
+out.push(
+  '## Commands',
+  '',
+  'Run them from the Command Palette (**Ctrl+Shift+P** / **Cmd+Shift+P**).',
+  '',
+  '| Command | Shortcut |',
+  '|---|---|'
+);
 for (const c of commands) {
   if (!hidden.has(c.command)) {
     out.push(`| ${c.category ? `${c.category}: ` : ''}${cell(c.title)} | ${keys.get(c.command) ?? ''} |`);

@@ -78,7 +78,10 @@ function PartView({
 
 function CopyButton({ message }: { message: Message }) {
   const [done, setDone] = useState(false);
-  const text = message.parts.filter(p => p.type === 'text').map(p => (p as { text: string }).text).join('');
+  const text = message.parts
+    .filter(p => p.type === 'text')
+    .map(p => (p as { text: string }).text)
+    .join('');
   if (!text) {
     return null;
   }
@@ -86,7 +89,12 @@ function CopyButton({ message }: { message: Message }) {
     <button
       className="icon-btn"
       title="Copy message"
-      onClick={() => void navigator.clipboard.writeText(text).then(() => { setDone(true); setTimeout(() => setDone(false), 1200); })}
+      onClick={() =>
+        void navigator.clipboard.writeText(text).then(() => {
+          setDone(true);
+          setTimeout(() => setDone(false), 1200);
+        })
+      }
     >
       <span className={`codicon ${done ? 'codicon-check' : 'codicon-copy'}`} />
     </button>
@@ -111,7 +119,10 @@ export const MessageView = memo(function MessageView({
   tools: ToolContext;
 }) {
   if (message.role === 'user') {
-    const text = message.parts.filter(p => p.type === 'text').map(p => (p as { text: string }).text).join('');
+    const text = message.parts
+      .filter(p => p.type === 'text')
+      .map(p => (p as { text: string }).text)
+      .join('');
     const attachments = message.parts.filter(p => p.type === 'attachment' || p.type === 'image');
     return (
       <div className="msg msg-user">
@@ -127,7 +138,9 @@ export const MessageView = memo(function MessageView({
                   title={p.path ?? p.label}
                   onClick={() => p.kind === 'file' && p.path && post({ type: 'open_file', path: p.path })}
                 >
-                  <span className={`codicon codicon-${p.kind === 'file' ? 'file' : p.kind === 'folder' ? 'folder' : p.kind === 'problems' ? 'warning' : 'selection'}`} />
+                  <span
+                    className={`codicon codicon-${p.kind === 'file' ? 'file' : p.kind === 'folder' ? 'folder' : p.kind === 'problems' ? 'warning' : 'selection'}`}
+                  />
                   <span className="chip-label">{p.label}</span>
                   {p.truncated && <span className="muted"> (truncated)</span>}
                 </span>
@@ -158,7 +171,14 @@ export const MessageView = memo(function MessageView({
         </div>
       )}
       {message.parts.map((p, i) => (
-        <PartView key={i} part={p} streaming={streaming} showThinking={showThinking} isLast={i === message.parts.length - 1} tools={tools} />
+        <PartView
+          key={i}
+          part={p}
+          streaming={streaming}
+          showThinking={showThinking}
+          isLast={i === message.parts.length - 1}
+          tools={tools}
+        />
       ))}
       {message.status === 'cancelled' && <div className="msg-note">Stopped</div>}
       {message.status === 'error' && (

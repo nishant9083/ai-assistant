@@ -15,9 +15,7 @@ const marked = new Marked({
       let highlighted: string;
       try {
         highlighted =
-          language && hljs.getLanguage(language)
-            ? hljs.highlight(text, { language, ignoreIllegals: true }).value
-            : escapeHtml(text);
+          language && hljs.getLanguage(language) ? hljs.highlight(text, { language, ignoreIllegals: true }).value : escapeHtml(text);
       } catch {
         highlighted = escapeHtml(text);
       }

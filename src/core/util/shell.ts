@@ -75,7 +75,10 @@ export function which(name: string, probe: ShellProbe): string | undefined {
   const dirs = (envVar(probe, 'PATH') ?? '').split(probe.platform === 'win32' ? ';' : ':').filter(Boolean);
   const exts =
     probe.platform === 'win32' && !p.extname(name)
-      ? (envVar(probe, 'PATHEXT') ?? '.EXE;.CMD;.BAT;.COM').split(';').filter(Boolean).map(e => e.toLowerCase())
+      ? (envVar(probe, 'PATHEXT') ?? '.EXE;.CMD;.BAT;.COM')
+          .split(';')
+          .filter(Boolean)
+          .map(e => e.toLowerCase())
       : [''];
   for (const dir of dirs) {
     for (const ext of exts) {
@@ -140,7 +143,9 @@ function locate(name: string, probe: ShellProbe): string | undefined {
     case 'gitbash':
       return win ? findGitBash(probe) : locate('bash', probe);
     case 'bash':
-      return win ? findGitBash(probe) : which('bash', probe) ?? firstExisting(['/bin/bash', '/usr/bin/bash', '/usr/local/bin/bash', '/opt/homebrew/bin/bash'], probe);
+      return win
+        ? findGitBash(probe)
+        : (which('bash', probe) ?? firstExisting(['/bin/bash', '/usr/bin/bash', '/usr/local/bin/bash', '/opt/homebrew/bin/bash'], probe));
     case 'zsh':
       return which('zsh', probe) ?? (win ? undefined : firstExisting(['/bin/zsh', '/usr/bin/zsh'], probe));
     case 'sh':
@@ -148,7 +153,12 @@ function locate(name: string, probe: ShellProbe): string | undefined {
     case 'fish':
       return which('fish', probe);
     case 'pwsh':
-      return which('pwsh', probe) ?? (win ? firstExisting([path.win32.join(envVar(probe, 'ProgramFiles') ?? 'C:\\Program Files', 'PowerShell', '7', 'pwsh.exe')], probe) : undefined);
+      return (
+        which('pwsh', probe) ??
+        (win
+          ? firstExisting([path.win32.join(envVar(probe, 'ProgramFiles') ?? 'C:\\Program Files', 'PowerShell', '7', 'pwsh.exe')], probe)
+          : undefined)
+      );
     case 'powershell': {
       if (!win) {
         return locate('pwsh', probe);
@@ -169,8 +179,21 @@ function locate(name: string, probe: ShellProbe): string | undefined {
 
 /** Shell kind from an executable path. */
 export function kindFromPath(file: string): ShellKind | undefined {
-  const base = path.win32.basename(path.posix.basename(file)).toLowerCase().replace(/\.exe$/, '');
-  const known: Record<string, ShellKind> = { bash: 'bash', zsh: 'zsh', sh: 'sh', dash: 'sh', ash: 'sh', fish: 'fish', pwsh: 'pwsh', powershell: 'powershell', cmd: 'cmd' };
+  const base = path.win32
+    .basename(path.posix.basename(file))
+    .toLowerCase()
+    .replace(/\.exe$/, '');
+  const known: Record<string, ShellKind> = {
+    bash: 'bash',
+    zsh: 'zsh',
+    sh: 'sh',
+    dash: 'sh',
+    ash: 'sh',
+    fish: 'fish',
+    pwsh: 'pwsh',
+    powershell: 'powershell',
+    cmd: 'cmd',
+  };
   return known[base];
 }
 
@@ -192,13 +215,21 @@ function describe(kind: ShellKind, probe: ShellProbe): { label: string; syntax: 
       };
     }
     case 'fish':
-      return { label: 'fish', syntax: 'fish syntax: $VAR, set -x VAR value (not export), (cmd) instead of $(cmd); && and || work in fish 3+.' };
+      return {
+        label: 'fish',
+        syntax: 'fish syntax: $VAR, set -x VAR value (not export), (cmd) instead of $(cmd); && and || work in fish 3+.',
+      };
     case 'pwsh':
-      return { label: 'PowerShell 7', syntax: 'PowerShell syntax: $env:VAR, ; or && between commands, cmdlets like Get-ChildItem / Select-String; Unix tools like grep, sed, head may not exist.' };
+      return {
+        label: 'PowerShell 7',
+        syntax:
+          'PowerShell syntax: $env:VAR, ; or && between commands, cmdlets like Get-ChildItem / Select-String; Unix tools like grep, sed, head may not exist.',
+      };
     case 'powershell':
       return {
         label: win ? 'Windows PowerShell 5.1' : 'PowerShell',
-        syntax: 'Windows PowerShell 5.1 syntax: $env:VAR; separate commands with ; — && and || are NOT supported (use `cmd1; if ($?) { cmd2 }`); Unix tools like grep, sed, head may not exist.',
+        syntax:
+          'Windows PowerShell 5.1 syntax: $env:VAR; separate commands with ; — && and || are NOT supported (use `cmd1; if ($?) { cmd2 }`); Unix tools like grep, sed, head may not exist.',
       };
     case 'cmd':
       return { label: 'Command Prompt (cmd.exe)', syntax: 'cmd.exe syntax: %VAR%, && and ||, dir, type, findstr; no Unix tools.' };
@@ -247,7 +278,12 @@ export function resolveShell(setting: string | undefined, probe: ShellProbe = re
   }
 
   const auto = autoShell(probe);
-  return { ...auto, source: 'auto', ...describe(auto.kind, probe), ...(warning ? { warning: `${warning} Using ${describe(auto.kind, probe).label} instead.` } : {}) };
+  return {
+    ...auto,
+    source: 'auto',
+    ...describe(auto.kind, probe),
+    ...(warning ? { warning: `${warning} Using ${describe(auto.kind, probe).label} instead.` } : {}),
+  };
 }
 
 const cache = new Map<string, ResolvedShell>();
@@ -378,7 +414,11 @@ const warned = new Set<string>();
  * Environment info with the shell run_command really uses (never the editor's terminal setting),
  * so the system prompt and the command classifier always match what gets spawned.
  */
-export function withShell<T extends { shell?: string; shellSyntax?: string }>(env: T, setting: string | undefined, log?: { info(msg: string): void; warn(msg: string): void }): T {
+export function withShell<T extends { shell?: string; shellSyntax?: string }>(
+  env: T,
+  setting: string | undefined,
+  log?: { info(msg: string): void; warn(msg: string): void }
+): T {
   const s = currentShell(setting);
   const note = s.warning ?? `run_command shell: ${shellSummary(s)} [${s.source}]`;
   if (log && !warned.has(note)) {

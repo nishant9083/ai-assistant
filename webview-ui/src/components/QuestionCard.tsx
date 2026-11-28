@@ -101,7 +101,12 @@ export function QuestionCard({ request }: { request: QuestionRequest }) {
       ))}
 
       <div className="approval-actions">
-        <button className="btn" disabled={!complete} onClick={submit} title={complete ? 'Send your answers (Ctrl+Enter)' : 'Answer every question first'}>
+        <button
+          className="btn"
+          disabled={!complete}
+          onClick={submit}
+          title={complete ? 'Send your answers (Ctrl+Enter)' : 'Answer every question first'}
+        >
           Submit
         </button>
         <span className="spacer" />

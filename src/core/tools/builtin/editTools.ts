@@ -72,12 +72,17 @@ async function planEdit(a: EditArgs, ctx: ToolContext): Promise<PlannedChange> {
   const newS = (a.new_string ?? '').replace(/\r\n/g, '\n');
   const count = text.split(oldS).length - 1;
   if (count === 0) {
-    const firstLine = oldS.split('\n').find(l => l.trim())?.trim();
+    const firstLine = oldS
+      .split('\n')
+      .find(l => l.trim())
+      ?.trim();
     const hint = firstLine && text.includes(firstLine) ? ' The first line exists, so check indentation and the following lines.' : '';
     throw new ToolError(`old_string was not found in ${a.path}.${hint} Read the file again and copy the exact text, including whitespace.`);
   }
   if (count > 1 && !a.replace_all) {
-    throw new ToolError(`old_string appears ${count} times in ${a.path}. Include more surrounding lines to make it unique, or set replace_all: true.`);
+    throw new ToolError(
+      `old_string appears ${count} times in ${a.path}. Include more surrounding lines to make it unique, or set replace_all: true.`
+    );
   }
   const replaced = a.replace_all ? text.split(oldS).join(newS) : text.replace(oldS, () => newS);
   return { abs, rel: relOf(ctx, abs), before, after: eol === '\n' ? replaced : replaced.replace(/\n/g, eol) };

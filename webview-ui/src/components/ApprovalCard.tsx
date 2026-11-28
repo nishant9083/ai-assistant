@@ -71,8 +71,12 @@ export function ApprovalCard({ request }: { request: ApprovalRequest }) {
               }
             }}
           />
-          <button className="btn danger" onClick={() => respond('deny', feedback)}>Deny</button>
-          <button className="btn secondary" onClick={() => setDenying(false)}>Back</button>
+          <button className="btn danger" onClick={() => respond('deny', feedback)}>
+            Deny
+          </button>
+          <button className="btn secondary" onClick={() => setDenying(false)}>
+            Back
+          </button>
         </div>
       ) : (
         <div className="approval-actions">
@@ -82,7 +86,11 @@ export function ApprovalCard({ request }: { request: ApprovalRequest }) {
           <button className="btn secondary" onClick={() => respond('allow_session')} title={request.suggestedRules.join(', ')}>
             Allow {request.suggestedLabel} for this chat
           </button>
-          <button className="btn secondary" onClick={() => respond('allow_always')} title={`Save rule: ${request.suggestedRules.join(', ')}`}>
+          <button
+            className="btn secondary"
+            onClick={() => respond('allow_always')}
+            title={`Save rule: ${request.suggestedRules.join(', ')}`}
+          >
             Always
           </button>
           <span className="spacer" />

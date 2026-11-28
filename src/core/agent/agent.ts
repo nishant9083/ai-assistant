@@ -66,7 +66,11 @@ function isRepeatable(tool: Tool<never>): boolean {
 function callKey(call: ToolCallPart): string {
   const sorted = (v: unknown): unknown =>
     v && typeof v === 'object' && !Array.isArray(v)
-      ? Object.fromEntries(Object.keys(v as object).sort().map(k => [k, sorted((v as Record<string, unknown>)[k])]))
+      ? Object.fromEntries(
+          Object.keys(v as object)
+            .sort()
+            .map(k => [k, sorted((v as Record<string, unknown>)[k])])
+        )
       : v;
   return `${call.name}:${JSON.stringify(sorted(call.args))}`;
 }
@@ -146,7 +150,8 @@ export function isRepeating(parts: Part[]): boolean {
 }
 
 /** Words that indicate the user wants the workspace changed. */
-const CHANGE_REQUEST = /\b(create|add|write|make|implement|fix|change|update|refactor|rename|generate|edit|modify|remove|delete|replace|build|set ?up|scaffold|save)\b/i;
+const CHANGE_REQUEST =
+  /\b(create|add|write|make|implement|fix|change|update|refactor|rename|generate|edit|modify|remove|delete|replace|build|set ?up|scaffold|save)\b/i;
 const WRITE_TOOLS = new Set(['edit_file', 'write_file']);
 
 const APPLY_NUDGE = (): Message => ({
@@ -288,8 +293,7 @@ export class Agent {
       compatTools: resolved.toolCalling === 'compat' ? tools.map(toSpec) : undefined,
       editorBudgetChars: Math.floor(numCtx * CHARS_PER_TOKEN * (tools.length ? 0.1 : 0.25)),
     });
-    const maxSteps =
-      cfg.agent.maxSteps > 0 ? cfg.agent.maxSteps : capabilities.runtimeOf(opts.model).processor === 'cpu' ? 12 : 25;
+    const maxSteps = cfg.agent.maxSteps > 0 ? cfg.agent.maxSteps : capabilities.runtimeOf(opts.model).processor === 'cpu' ? 12 : 25;
 
     // index of the message that started this turn: older tool output gets shortened
     let turnStart = history.length - 1;
@@ -340,7 +344,12 @@ export class Agent {
         const canWrite = tools.some(t => WRITE_TOOLS.has(t.name));
         if (!nudged && !wroteFiles && canWrite && codeBlocks.length > 0 && CHANGE_REQUEST.test(requestText)) {
           nudged = true;
-          yield { type: 'notice', level: 'info', code: 'apply_nudge', message: 'The model printed code instead of changing files — asking it to apply the change with its tools.' };
+          yield {
+            type: 'notice',
+            level: 'info',
+            code: 'apply_nudge',
+            message: 'The model printed code instead of changing files — asking it to apply the change with its tools.',
+          };
           working.push(APPLY_NUDGE());
           continue;
         }
@@ -494,7 +503,10 @@ export class Agent {
 
       let parseErrors: string[] = [];
       if (o.compat && o.parseCalls) {
-        const text = parts.filter(p => p.type === 'text').map(p => (p as { text: string }).text).join('');
+        const text = parts
+          .filter(p => p.type === 'text')
+          .map(p => (p as { text: string }).text)
+          .join('');
         const parsed = parseCompatCalls(text);
         parseErrors = parsed.errors;
         for (const c of parsed.calls) {
@@ -595,7 +607,10 @@ export class Agent {
       // ask the user
       let preview;
       try {
-        preview = await tool.preview?.(c.args as never, this.toolContext(turn, () => undefined));
+        preview = await tool.preview?.(
+          c.args as never,
+          this.toolContext(turn, () => undefined)
+        );
       } catch (err) {
         // the call cannot succeed (e.g. old_string not found): report without bothering the user
         results.set(c.id, { ...base, isError: true, content: this.errorText(err, turn.signal) });
@@ -633,9 +648,9 @@ export class Agent {
         this.deps.permissions.allowForSession(turn.sessionId, suggestion.rules);
       }
       if (decision.action === 'allow_always') {
-        await this.deps.persistRules?.(suggestion.rules).catch(err =>
-          this.deps.host.log.error(`Could not save permission rule: ${(err as Error).message}`)
-        );
+        await this.deps
+          .persistRules?.(suggestion.rules)
+          .catch(err => this.deps.host.log.error(`Could not save permission rule: ${(err as Error).message}`));
       }
       approved.push({ call: c, tool, approval: { by: 'user', detail: decision.action.replace('allow_', '') } });
     }

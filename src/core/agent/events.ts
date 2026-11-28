@@ -21,7 +21,12 @@ export type AgentEvent =
   | { type: 'question_request'; request: QuestionRequest }
   | { type: 'question_resolved'; requestId: string; callId: string; dismissed: boolean }
   | { type: 'files_changed'; checkpoint: CheckpointInfo }
-  | { type: 'notice'; level: 'info' | 'warning'; code?: 'step_limit' | 'mode_fallback' | 'compat' | 'apply_nudge' | 'compacted' | 'repetition'; message: string }
+  | {
+      type: 'notice';
+      level: 'info' | 'warning';
+      code?: 'step_limit' | 'mode_fallback' | 'compat' | 'apply_nudge' | 'compacted' | 'repetition';
+      message: string;
+    }
   | { type: 'usage'; messageId: string; usage: Usage; contextWindow: number }
   | { type: 'message_end'; message: Message }
   | { type: 'error'; message: string; kind?: string }

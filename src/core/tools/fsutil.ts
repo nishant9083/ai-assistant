@@ -34,7 +34,13 @@ export function globToRegExp(glob: string): RegExp {
     } else if (c === '[') {
       const end = glob.indexOf(']', i);
       if (end > i) {
-        re += '[' + glob.slice(i + 1, end).replace(/^!/, '^').replace(/\\/g, '\\\\') + ']';
+        re +=
+          '[' +
+          glob
+            .slice(i + 1, end)
+            .replace(/^!/, '^')
+            .replace(/\\/g, '\\\\') +
+          ']';
         i = end;
       } else {
         re += '\\[';

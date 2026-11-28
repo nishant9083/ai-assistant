@@ -39,8 +39,7 @@ export const readFileTool: Tool<ReadArgs> = {
   modes: ['ask', 'plan', 'agent'],
   ruleKind: 'path',
   ruleTarget: a => a.path,
-  summarize: a =>
-    `Read ${a.path}${a.start_line ? ` (lines ${a.start_line}-${a.end_line ?? 'end'})` : ''}`,
+  summarize: a => `Read ${a.path}${a.start_line ? ` (lines ${a.start_line}-${a.end_line ?? 'end'})` : ''}`,
   async execute(a, ctx) {
     const abs = resolveInWorkspace(ctx.workspaceRoot, a.path);
     let stat;
@@ -93,8 +92,7 @@ interface ListArgs {
 
 export const listDirTool: Tool<ListArgs> = {
   name: 'list_dir',
-  description:
-    'List files and folders in a workspace directory (ignored files such as node_modules are skipped). Folders end with "/".',
+  description: 'List files and folders in a workspace directory (ignored files such as node_modules are skipped). Folders end with "/".',
   parameters: {
     type: 'object',
     properties: {
@@ -170,9 +168,7 @@ export const globTool: Tool<GlobArgs> = {
       filesOnly: true,
       signal: ctx.signal,
     });
-    const matches = entries
-      .map(e => e.rel)
-      .filter(r => re.test(base === '.' ? r : r.slice(base.length + 1)));
+    const matches = entries.map(e => e.rel).filter(r => re.test(base === '.' ? r : r.slice(base.length + 1)));
     const LIMIT = 200;
     let out = matches.slice(0, LIMIT).join('\n') || 'No files matched.';
     if (matches.length > LIMIT) {

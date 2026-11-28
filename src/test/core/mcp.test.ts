@@ -13,14 +13,40 @@ suite('core: MCP config', () => {
     const vscode = parseSource({
       label: '.vscode/mcp.json',
       scope: 'workspace',
-      json: { servers: { a: { type: 'stdio', command: 'npx', args: ['x'] }, b: { type: 'http', url: 'https://h/mcp' } }, inputs: [{ id: 't', type: 'promptString' }] },
+      json: {
+        servers: { a: { type: 'stdio', command: 'npx', args: ['x'] }, b: { type: 'http', url: 'https://h/mcp' } },
+        inputs: [{ id: 't', type: 'promptString' }],
+      },
     });
-    assert.deepStrictEqual(vscode.map(s => [s.name, s.transport]), [['a', 'stdio'], ['b', 'http']]);
+    assert.deepStrictEqual(
+      vscode.map(s => [s.name, s.transport]),
+      [
+        ['a', 'stdio'],
+        ['b', 'http'],
+      ]
+    );
     assert.strictEqual(vscode[0].inputs[0].id, 't');
-    const claude = parseSource({ label: '.mcp.json', scope: 'workspace', json: { mcpServers: { c: { command: 'uvx', args: ['srv'] }, d: { type: 'sse', url: 'http://s' } } } });
-    assert.deepStrictEqual(claude.map(s => [s.name, s.transport]), [['c', 'stdio'], ['d', 'sse']]);
-    const cursor = parseSource({ label: '.cursor/mcp.json', scope: 'workspace', json: { mcpServers: { e: { url: 'http://u' }, off: { command: 'x', disabled: true } } } });
-    assert.deepStrictEqual(cursor.map(s => [s.name, s.transport]), [['e', 'auto-http']]);
+    const claude = parseSource({
+      label: '.mcp.json',
+      scope: 'workspace',
+      json: { mcpServers: { c: { command: 'uvx', args: ['srv'] }, d: { type: 'sse', url: 'http://s' } } },
+    });
+    assert.deepStrictEqual(
+      claude.map(s => [s.name, s.transport]),
+      [
+        ['c', 'stdio'],
+        ['d', 'sse'],
+      ]
+    );
+    const cursor = parseSource({
+      label: '.cursor/mcp.json',
+      scope: 'workspace',
+      json: { mcpServers: { e: { url: 'http://u' }, off: { command: 'x', disabled: true } } },
+    });
+    assert.deepStrictEqual(
+      cursor.map(s => [s.name, s.transport]),
+      [['e', 'auto-http']]
+    );
   });
 
   test('later sources override earlier ones by name', () => {

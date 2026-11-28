@@ -138,7 +138,15 @@ suite('core: read-only tools', () => {
   });
 
   test('todo_write validates items', async () => {
-    const r = await todoTool.execute({ todos: [{ content: 'a', status: 'completed' }, { content: 'b', status: 'pending' }] }, ctx);
+    const r = await todoTool.execute(
+      {
+        todos: [
+          { content: 'a', status: 'completed' },
+          { content: 'b', status: 'pending' },
+        ],
+      },
+      ctx
+    );
     assert.match(r.content, /\[x\] a\n\[ \] b/);
     await assert.rejects(todoTool.execute({ todos: [{ content: 'a', status: 'nope' as never }] }, ctx));
   });
@@ -146,7 +154,8 @@ suite('core: read-only tools', () => {
 
 suite('core: compat tool calling', () => {
   test('parses tool_call blocks, tolerating fences and trailing commas', () => {
-    const text = 'Let me look.\n<tool_call>\n```json\n{"name": "read_file", "arguments": {"path": "a.ts",}}\n```\n</tool_call>\n<tool_call>{bad}</tool_call>';
+    const text =
+      'Let me look.\n<tool_call>\n```json\n{"name": "read_file", "arguments": {"path": "a.ts",}}\n```\n</tool_call>\n<tool_call>{bad}</tool_call>';
     const { calls, errors } = parseCompatCalls(text);
     assert.strictEqual(calls.length, 1);
     assert.strictEqual(calls[0].name, 'read_file');

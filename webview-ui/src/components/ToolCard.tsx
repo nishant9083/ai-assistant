@@ -35,7 +35,11 @@ export function TodoList({ todos }: { todos: TodoItem[] }) {
         <li key={i} className={`todo ${t.status}`}>
           <span
             className={`codicon ${
-              t.status === 'completed' ? 'codicon-pass-filled' : t.status === 'in_progress' ? 'codicon-circle-large-filled' : 'codicon-circle-large'
+              t.status === 'completed'
+                ? 'codicon-pass-filled'
+                : t.status === 'in_progress'
+                  ? 'codicon-circle-large-filled'
+                  : 'codicon-circle-large'
             }`}
           />
           <span>{t.content}</span>
@@ -119,7 +123,11 @@ export const ToolCard = memo(function ToolCard({
           <span className="codicon codicon-question" />
           <span className="tool-summary">{question ? 'Waiting for your answer' : summary}</span>
         </div>
-        {question ? <QuestionCard request={question} /> : <AnsweredQuestions answers={res?.meta?.answers} dismissed={res?.meta?.dismissed} />}
+        {question ? (
+          <QuestionCard request={question} />
+        ) : (
+          <AnsweredQuestions answers={res?.meta?.answers} dismissed={res?.meta?.dismissed} />
+        )}
       </div>
     );
   }

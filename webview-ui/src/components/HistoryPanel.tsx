@@ -54,13 +54,35 @@ function Item({ s, active, onClose }: { s: SessionMeta; active: boolean; onClose
     >
       <span className="history-title">{s.title}</span>
       <span className="history-actions">
-        <button className="icon-btn" title="Export as Markdown" onClick={e => { e.stopPropagation(); post({ type: 'export_session', id: s.id }); }}>
+        <button
+          className="icon-btn"
+          title="Export as Markdown"
+          onClick={e => {
+            e.stopPropagation();
+            post({ type: 'export_session', id: s.id });
+          }}
+        >
           <span className="codicon codicon-export" />
         </button>
-        <button className="icon-btn" title="Rename" onClick={e => { e.stopPropagation(); setTitle(s.title); setEditing(true); }}>
+        <button
+          className="icon-btn"
+          title="Rename"
+          onClick={e => {
+            e.stopPropagation();
+            setTitle(s.title);
+            setEditing(true);
+          }}
+        >
           <span className="codicon codicon-edit" />
         </button>
-        <button className="icon-btn" title="Delete" onClick={e => { e.stopPropagation(); post({ type: 'delete_session', id: s.id }); }}>
+        <button
+          className="icon-btn"
+          title="Delete"
+          onClick={e => {
+            e.stopPropagation();
+            post({ type: 'delete_session', id: s.id });
+          }}
+        >
           <span className="codicon codicon-trash" />
         </button>
       </span>
@@ -101,11 +123,21 @@ export function HistoryPanel({
     <div className="history-panel">
       <div className="history-header">
         <span className="codicon codicon-search" />
-        <input autoFocus placeholder="Search chats" value={query} onChange={e => setQuery(e.target.value)} onKeyDown={e => e.key === 'Escape' && onClose()} />
+        <input
+          autoFocus
+          placeholder="Search chats"
+          value={query}
+          onChange={e => setQuery(e.target.value)}
+          onKeyDown={e => e.key === 'Escape' && onClose()}
+        />
         {workspaceId && (
           <button
             className={`icon-btn ${onlyWorkspace ? 'on' : ''}`}
-            title={onlyWorkspace ? 'Showing chats from this workspace — click to show all' : 'Showing all chats — click to show only this workspace'}
+            title={
+              onlyWorkspace
+                ? 'Showing chats from this workspace — click to show all'
+                : 'Showing all chats — click to show only this workspace'
+            }
             onClick={() => setOnlyWorkspace(v => !v)}
           >
             <span className="codicon codicon-root-folder" />

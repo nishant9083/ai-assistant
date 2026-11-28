@@ -67,7 +67,10 @@ export function call(name: string, args: Record<string, unknown>): ChatChunk {
 export function setup(script: ChatChunk[][], opts: { tools?: boolean; config?: Partial<CoreConfig['agent']> } = {}) {
   const provider = new FakeProvider(script, caps(opts.tools ?? true));
   const cfg: CoreConfig = { ...DEFAULT_CONFIG, agent: { ...DEFAULT_CONFIG.agent, ...opts.config } };
-  const capabilities = new CapabilityService(() => provider, () => cfg);
+  const capabilities = new CapabilityService(
+    () => provider,
+    () => cfg
+  );
   const host: Host = {
     name: 'cli',
     log: { info() {}, warn() {}, error() {} },
@@ -99,7 +102,10 @@ suite('core: agent loop', () => {
   test('runs tools and feeds results back until a final answer', async () => {
     const { agent, provider } = setup([[call('echo', { value: 'a' }), call('echo', { value: 'b' })], [{ type: 'text', text: 'done' }]]);
     const { events, messages } = await run(agent);
-    assert.deepStrictEqual(messages.map(m => m.role), ['assistant', 'tool', 'assistant']);
+    assert.deepStrictEqual(
+      messages.map(m => m.role),
+      ['assistant', 'tool', 'assistant']
+    );
     const results = messages[1].parts.map(p => (p as { content: string }).content);
     assert.deepStrictEqual(results, ['echo:a', 'echo:b']);
     assert.strictEqual(provider.requests.length, 2);

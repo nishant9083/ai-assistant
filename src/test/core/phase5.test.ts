@@ -31,7 +31,10 @@ suite('core: prompt commands', () => {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), 'cp-prompts-'));
     const dir = path.join(root, '.codepilot', 'prompts');
     fs.mkdirSync(dir, { recursive: true });
-    fs.writeFileSync(path.join(dir, 'review.md'), '---\ndescription: Review for security\nmode: plan\n---\nReview this for security issues: $ARGUMENTS');
+    fs.writeFileSync(
+      path.join(dir, 'review.md'),
+      '---\ndescription: Review for security\nmode: plan\n---\nReview this for security issues: $ARGUMENTS'
+    );
     fs.writeFileSync(path.join(dir, 'explain.md'), 'Explain like I am five.');
     const cmds = loadPromptCommands(root, os.tmpdir());
     const review = cmds.find(c => c.name === 'review')!;
@@ -62,7 +65,9 @@ suite('core: OpenAI-compatible provider', () => {
     assert.match(content[0].text!, /^<attachment kind="file" path="a\.ts">[\s\S]*look$/);
     assert.strictEqual(content[1].image_url!.url, 'data:image/png;base64,AAA');
     assert.strictEqual(out[1].content, null);
-    assert.deepStrictEqual(out[1].tool_calls, [{ id: 'c1', type: 'function', function: { name: 'read_file', arguments: '{"path":"a.ts"}' } }]);
+    assert.deepStrictEqual(out[1].tool_calls, [
+      { id: 'c1', type: 'function', function: { name: 'read_file', arguments: '{"path":"a.ts"}' } },
+    ]);
     assert.deepStrictEqual(out[2], { role: 'tool', tool_call_id: 'c1', content: 'data' });
   });
 

@@ -10,9 +10,7 @@ import type { ToolSpec } from '../providers/types';
 const CALL_RE = /<tool_call>\s*([\s\S]*?)\s*<\/tool_call>/g;
 
 export function compatToolPrompt(tools: ToolSpec[]): string {
-  const list = tools
-    .map(t => `## ${t.name}\n${t.description}\nParameters (JSON schema): ${JSON.stringify(t.parameters)}`)
-    .join('\n\n');
+  const list = tools.map(t => `## ${t.name}\n${t.description}\nParameters (JSON schema): ${JSON.stringify(t.parameters)}`).join('\n\n');
   return `# Tools
 You can call tools to inspect the workspace. To call a tool, write exactly this (one block per call):
 
@@ -29,7 +27,10 @@ ${list}`;
 }
 
 function parseJsonLoose(raw: string): unknown {
-  const cleaned = raw.replace(/^```(?:json)?\s*/i, '').replace(/```$/, '').trim();
+  const cleaned = raw
+    .replace(/^```(?:json)?\s*/i, '')
+    .replace(/```$/, '')
+    .trim();
   try {
     return JSON.parse(cleaned);
   } catch {
@@ -76,7 +77,10 @@ export function toCompatHistory(messages: Message[]): Message[] {
       return { ...m, role: 'user', parts: [{ type: 'text', text }] };
     }
     if (m.role === 'assistant' && m.parts.some(p => p.type === 'tool_call')) {
-      const text = m.parts.filter(p => p.type === 'text').map(p => (p as { text: string }).text).join('');
+      const text = m.parts
+        .filter(p => p.type === 'text')
+        .map(p => (p as { text: string }).text)
+        .join('');
       if (text.includes('<tool_call>')) {
         return { ...m, parts: [{ type: 'text', text }] };
       }

@@ -40,7 +40,10 @@ export function parseDuckDuckGo(html: string): SearchResult[] {
       continue; // ads
     }
     const snippet = /class="[^"]*result__snippet[^"]*"[^>]*>([\s\S]*?)<\/(a|div|td)>/.exec(b)?.[1] ?? '';
-    const clean = (s: string) => decodeEntities(s.replace(/<[^>]+>/g, '')).replace(/\s+/g, ' ').trim();
+    const clean = (s: string) =>
+      decodeEntities(s.replace(/<[^>]+>/g, ''))
+        .replace(/\s+/g, ' ')
+        .trim();
     results.push({ title: clean(a[2]), url, snippet: clean(snippet) });
   }
   return results;
@@ -241,7 +244,9 @@ export const webFetchTool: Tool<FetchArgs> = {
         ? `(from character ${start} of ${text.length})\n`
         : '';
     const header = `${title ? `# ${title}\n` : ''}Source: ${res.url || url}\n${position}`;
-    const footer = more ? `\n\n… [${text.length - start - budget} more characters — call web_fetch with start_index=${start + budget} to continue]` : '';
+    const footer = more
+      ? `\n\n… [${text.length - start - budget} more characters — call web_fetch with start_index=${start + budget} to continue]`
+      : '';
     return { content: truncate(`${header}\n${slice}${footer}`, ctx.maxResultChars) };
   },
 };

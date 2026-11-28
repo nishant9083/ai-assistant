@@ -49,7 +49,8 @@ function read(): CoreConfig {
     },
     web: {
       enabled: c.get<boolean>('web.enabled') ?? d.web.enabled,
-      searchProvider: (['duckduckgo', 'searxng', 'brave'] as const).find(p => p === c.get<string>('web.searchProvider')) ?? d.web.searchProvider,
+      searchProvider:
+        (['duckduckgo', 'searxng', 'brave'] as const).find(p => p === c.get<string>('web.searchProvider')) ?? d.web.searchProvider,
       searxngUrl: c.get<string>('web.searxngUrl') ?? '',
     },
     mcp: {

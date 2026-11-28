@@ -48,7 +48,10 @@ function withQuestions(answer: (qs: { id: string }) => QuestionResponse | undefi
   env.tools.register(askUserTool as Tool<never>);
   const questions = new QuestionBroker();
   const host = (env.agent as unknown as { deps: { host: never } }).deps.host;
-  const capabilities = new CapabilityService(() => env.provider, () => env.cfg);
+  const capabilities = new CapabilityService(
+    () => env.provider,
+    () => env.cfg
+  );
   const agent = new Agent({
     provider: () => env.provider,
     capabilities,
@@ -88,7 +91,10 @@ suite('ask_user: in the agent loop', () => {
       ],
     }));
     const { events, messages } = await runTurn(agent, 'plan');
-    assert.ok(provider.requests[0].tools?.some(t => t.name === 'ask_user'), 'offered in Plan mode');
+    assert.ok(
+      provider.requests[0].tools?.some(t => t.name === 'ask_user'),
+      'offered in Plan mode'
+    );
     assert.ok(!events.some(e => e.type === 'approval_request'));
     const req = events.find(e => e.type === 'question_request') as Extract<AgentEvent, { type: 'question_request' }>;
     assert.strictEqual(req.request.questions.length, 2);
@@ -124,7 +130,12 @@ suite('ask_user: in the agent loop', () => {
   test('not offered when no UI can answer', async () => {
     const env = setup([[{ type: 'text', text: 'hi' }]]);
     env.tools.register(askUserTool as Tool<never>);
-    for await (const ev of env.agent.runTurn([user('go')], { model: 'm', mode: 'agent', signal: new AbortController().signal, sessionId: 's' })) {
+    for await (const ev of env.agent.runTurn([user('go')], {
+      model: 'm',
+      mode: 'agent',
+      signal: new AbortController().signal,
+      sessionId: 's',
+    })) {
       void ev;
     }
     assert.ok(!env.provider.requests[0].tools?.some(t => t.name === 'ask_user'));

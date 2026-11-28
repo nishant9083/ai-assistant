@@ -315,7 +315,10 @@ export class McpManager {
       await this.refreshPrompts(st);
       st.status = 'running';
       const info = client.getServerVersion();
-      this.appendLog(st, `Connected${info ? ` to ${info.name} ${info.version}` : ''}: ${st.tools.length} tools, ${st.prompts.length} prompts`);
+      this.appendLog(
+        st,
+        `Connected${info ? ` to ${info.name} ${info.version}` : ''}: ${st.tools.length} tools, ${st.prompts.length} prompts`
+      );
       this.deps.host.log.info(`MCP server "${c.name}" running with ${st.tools.length} tools`);
     } catch (err) {
       if (gen !== st.generation) {
@@ -433,7 +436,14 @@ export class McpManager {
           signal: ctx.signal,
           timeout,
         })) as {
-          content?: { type: string; text?: string; mimeType?: string; data?: string; uri?: string; resource?: { uri: string; text?: string } }[];
+          content?: {
+            type: string;
+            text?: string;
+            mimeType?: string;
+            data?: string;
+            uri?: string;
+            resource?: { uri: string; text?: string };
+          }[];
           structuredContent?: unknown;
           isError?: boolean;
         };

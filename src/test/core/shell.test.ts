@@ -2,7 +2,15 @@ import * as assert from 'assert';
 import { spawnSync } from 'child_process';
 import * as path from 'path';
 import { fromPosixDrivePath, resolveInWorkspace } from '../../core/tools/fsutil';
-import { fixWindowsPathsForPosixShell, kindFromPath, needsWindowsPathFix, resolveShell, shellInvocation, ShellProbe, which } from '../../core/util/shell';
+import {
+  fixWindowsPathsForPosixShell,
+  kindFromPath,
+  needsWindowsPathFix,
+  resolveShell,
+  shellInvocation,
+  ShellProbe,
+  which,
+} from '../../core/util/shell';
 import { buildSystemPrompt } from '../../core/agent/systemPrompt';
 
 function machine(platform: NodeJS.Platform, files: string[], env: Record<string, string> = {}): ShellProbe {
@@ -17,7 +25,11 @@ const WIN_ENV = {
   ProgramFiles: 'C:\\Program Files',
   ComSpec: 'C:\\Windows\\System32\\cmd.exe',
 };
-const WIN_BASE = ['C:\\Windows\\System32\\cmd.exe', 'C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe', 'C:\\Windows\\System32\\bash.exe'];
+const WIN_BASE = [
+  'C:\\Windows\\System32\\cmd.exe',
+  'C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe',
+  'C:\\Windows\\System32\\bash.exe',
+];
 const GIT = ['C:\\Program Files\\Git\\cmd\\git.exe', 'C:\\Program Files\\Git\\bin\\bash.exe'];
 const PWSH = ['C:\\Program Files\\PowerShell\\7\\pwsh.exe'];
 
@@ -31,7 +43,10 @@ suite('Shell resolution', () => {
 
   test('Windows auto: Git found via git.exe on PATH in a custom location', () => {
     const env = { ...WIN_ENV, Path: 'C:\\Windows\\System32;E:\\Tools\\Git\\mingw64\\bin' };
-    const s = resolveShell('', machine('win32', [...WIN_BASE, 'E:\\Tools\\Git\\mingw64\\bin\\git.exe', 'E:\\Tools\\Git\\bin\\bash.exe'], env));
+    const s = resolveShell(
+      '',
+      machine('win32', [...WIN_BASE, 'E:\\Tools\\Git\\mingw64\\bin\\git.exe', 'E:\\Tools\\Git\\bin\\bash.exe'], env)
+    );
     assert.strictEqual(s.path, 'E:\\Tools\\Git\\bin\\bash.exe');
   });
 
@@ -92,9 +107,18 @@ suite('Shell resolution', () => {
   test('this machine: auto shell runs a command with quotes and exit codes', function () {
     this.timeout(30000);
     const s = resolveShell('auto');
-    const cmd = s.kind === 'cmd' ? 'echo "a b" & exit 3' : s.kind === 'pwsh' || s.kind === 'powershell' ? 'Write-Output "a b"; exit 3' : 'echo "a b"; exit 3';
+    const cmd =
+      s.kind === 'cmd'
+        ? 'echo "a b" & exit 3'
+        : s.kind === 'pwsh' || s.kind === 'powershell'
+          ? 'Write-Output "a b"; exit 3'
+          : 'echo "a b"; exit 3';
     const inv = shellInvocation(s, cmd);
-    const r = spawnSync(inv.file, inv.args, { windowsVerbatimArguments: inv.windowsVerbatimArguments, encoding: 'utf8', windowsHide: true });
+    const r = spawnSync(inv.file, inv.args, {
+      windowsVerbatimArguments: inv.windowsVerbatimArguments,
+      encoding: 'utf8',
+      windowsHide: true,
+    });
     assert.match(r.stdout, /a b/, `${s.label}: ${r.stderr}`);
     assert.strictEqual(r.status, 3);
   });
@@ -125,7 +149,10 @@ suite('Windows paths in Git Bash commands', () => {
   const raw = String.raw;
 
   test('unquoted drive paths get forward slashes', () => {
-    assert.strictEqual(fix(raw`dir C:\Users\ados_nishant\AppData\Local\Tesseract-OCR`), 'dir C:/Users/ados_nishant/AppData/Local/Tesseract-OCR');
+    assert.strictEqual(
+      fix(raw`dir C:\Users\ados_nishant\AppData\Local\Tesseract-OCR`),
+      'dir C:/Users/ados_nishant/AppData/Local/Tesseract-OCR'
+    );
     assert.strictEqual(fix(raw`ls D:\a\b && cat E:\x.txt|wc -l`), 'ls D:/a/b && cat E:/x.txt|wc -l');
     assert.strictEqual(fix(raw`PATH=C:\tools\bin:$PATH foo --out=D:\build`), raw`PATH=C:/tools/bin:$PATH foo --out=D:/build`);
     assert.strictEqual(fix(raw`ls C:\\Users\\me`), 'ls C:/Users/me');

@@ -28,7 +28,17 @@ interface MiniDocument {
 // linkedom's typings are ESM-only; its CommonJS build is what gets bundled.
 const { parseHTML } = require('linkedom') as { parseHTML(html: string): { document: MiniDocument } };
 
-const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', mdash: '—', ndash: '–', hellip: '…' };
+const ENTITIES: Record<string, string> = {
+  amp: '&',
+  lt: '<',
+  gt: '>',
+  quot: '"',
+  apos: "'",
+  nbsp: ' ',
+  mdash: '—',
+  ndash: '–',
+  hellip: '…',
+};
 
 /** Decode HTML entities in short strings (titles, snippets). */
 export function decodeEntities(s: string): string {
@@ -144,15 +154,17 @@ function absolutizeLinks(document: Doc, base?: string): void {
 }
 
 function toMarkdown(html: string): string {
-  return nhm
-    .translate(html)
-    .replace(/\[¶\]\([^)]*\)/g, '')
-    // in-page anchors are noise: drop empty ones, keep the text of the others
-    .replace(/\[\]\(#[^)]*\)/g, '')
-    .replace(/\[([^\]]+)\]\(#[^)]*\)/g, '$1')
-    .replace(/¶/g, '')
-    .replace(/\n{3,}/g, '\n\n')
-    .trim();
+  return (
+    nhm
+      .translate(html)
+      .replace(/\[¶\]\([^)]*\)/g, '')
+      // in-page anchors are noise: drop empty ones, keep the text of the others
+      .replace(/\[\]\(#[^)]*\)/g, '')
+      .replace(/\[([^\]]+)\]\(#[^)]*\)/g, '$1')
+      .replace(/¶/g, '')
+      .replace(/\n{3,}/g, '\n\n')
+      .trim()
+  );
 }
 
 export function htmlToText(html: string, baseUrl?: string): HtmlDocument {
@@ -165,7 +177,11 @@ export function htmlToText(html: string, baseUrl?: string): HtmlDocument {
   try {
     const clone = parseHTML(document.toString()).document;
     // headers often hold the article title, so they survive this pre-clean
-    for (const el of clone.querySelectorAll(NOISE_SELECTOR.split(',').filter(s => s !== 'header').join(','))) {
+    for (const el of clone.querySelectorAll(
+      NOISE_SELECTOR.split(',')
+        .filter(s => s !== 'header')
+        .join(',')
+    )) {
       el.remove();
     }
     // linkedom's document is DOM-compatible enough for Readability
@@ -185,6 +201,6 @@ export function htmlToText(html: string, baseUrl?: string): HtmlDocument {
     el.remove();
   }
   const main = document.querySelector(MAIN_SELECTOR);
-  const root = main && (main.textContent ?? '').trim().length > 200 ? main : document.body ?? document.documentElement;
+  const root = main && (main.textContent ?? '').trim().length > 200 ? main : (document.body ?? document.documentElement);
   return { title: pageTitle, text: toMarkdown(root?.innerHTML ?? html), anchorText };
 }

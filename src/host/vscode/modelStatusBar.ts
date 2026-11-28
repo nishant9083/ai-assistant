@@ -119,7 +119,7 @@ export async function pickModel(controller: ChatController): Promise<void> {
 export async function pickModelToPull(controller: ChatController): Promise<void> {
   const state = controller.fullState();
   if (!state.canPullModels) {
-    void vscode.window.showWarningMessage('Downloading models works with Ollama. Add models with your server\'s own tools.');
+    void vscode.window.showWarningMessage("Downloading models works with Ollama. Add models with your server's own tools.");
     return;
   }
   const installed = new Set(state.models.map(m => m.id));
@@ -132,13 +132,18 @@ export async function pickModelToPull(controller: ChatController): Promise<void>
     purpose: r.purpose,
   }));
   items.push({ label: '$(edit) Another model…', detail: 'Any name from ollama.com/library, e.g. qwen3:8b or llama3.2', other: true });
-  const picked = await vscode.window.showQuickPick(items, { title: 'Download a model with Ollama', placeHolder: 'Recommended for this machine' });
+  const picked = await vscode.window.showQuickPick(items, {
+    title: 'Download a model with Ollama',
+    placeHolder: 'Recommended for this machine',
+  });
   if (!picked) {
     return;
   }
   let model = picked.model;
   if (picked.other) {
-    model = (await vscode.window.showInputBox({ title: 'Model to download', prompt: 'Ollama model name, e.g. qwen3:8b', ignoreFocusOut: true }))?.trim();
+    model = (
+      await vscode.window.showInputBox({ title: 'Model to download', prompt: 'Ollama model name, e.g. qwen3:8b', ignoreFocusOut: true })
+    )?.trim();
   }
   if (!model) {
     return;

@@ -35,7 +35,9 @@ suite('onboarding: Ollama pull', () => {
       });
     });
     return new Promise(resolve =>
-      srv.listen(0, '127.0.0.1', () => resolve({ url: `http://127.0.0.1:${(srv.address() as AddressInfo).port}`, close: () => srv.close(), body: () => body }))
+      srv.listen(0, '127.0.0.1', () =>
+        resolve({ url: `http://127.0.0.1:${(srv.address() as AddressInfo).port}`, close: () => srv.close(), body: () => body })
+      )
     );
   }
 
@@ -50,7 +52,10 @@ suite('onboarding: Ollama pull', () => {
       const seen: { status: string; fraction?: number }[] = [];
       await new OllamaProvider({ baseUrl: s.url }).pull('qwen3:4b', p => seen.push(p));
       assert.deepStrictEqual(JSON.parse(s.body()), { model: 'qwen3:4b', stream: true });
-      assert.deepStrictEqual(seen.map(p => p.fraction), [undefined, 0.25, 1, undefined]);
+      assert.deepStrictEqual(
+        seen.map(p => p.fraction),
+        [undefined, 0.25, 1, undefined]
+      );
       assert.strictEqual(seen.at(-1)?.status, 'success');
     } finally {
       s.close();
@@ -60,7 +65,10 @@ suite('onboarding: Ollama pull', () => {
   test('reports errors from the stream', async () => {
     const s = await server([{ status: 'pulling manifest' }, { error: 'pull model manifest: file does not exist' }]);
     try {
-      await assert.rejects(new OllamaProvider({ baseUrl: s.url }).pull('nope:1b', () => undefined), /file does not exist/);
+      await assert.rejects(
+        new OllamaProvider({ baseUrl: s.url }).pull('nope:1b', () => undefined),
+        /file does not exist/
+      );
     } finally {
       s.close();
     }

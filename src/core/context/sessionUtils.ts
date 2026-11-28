@@ -3,7 +3,12 @@ import type { Session } from '../sessions/sessionStore';
 import { completeText, LlmDeps, utilityModel } from './llm';
 
 /** Short title for a chat from its first exchange. */
-export async function generateTitle(deps: LlmDeps, firstUser: string, firstAnswer: string, signal: AbortSignal): Promise<string | undefined> {
+export async function generateTitle(
+  deps: LlmDeps,
+  firstUser: string,
+  firstAnswer: string,
+  signal: AbortSignal
+): Promise<string | undefined> {
   const raw = await completeText(deps, {
     model: utilityModel(deps.config()),
     system:
@@ -22,7 +27,12 @@ export async function generateTitle(deps: LlmDeps, firstUser: string, firstAnswe
 
 /** Export a session as Markdown. */
 export function sessionToMarkdown(session: Session): string {
-  const out: string[] = [`# ${session.title}`, '', `_Exported from CodePilot · ${new Date(session.updatedAt).toLocaleString()}${session.model ? ` · ${session.model}` : ''}_`, ''];
+  const out: string[] = [
+    `# ${session.title}`,
+    '',
+    `_Exported from CodePilot · ${new Date(session.updatedAt).toLocaleString()}${session.model ? ` · ${session.model}` : ''}_`,
+    '',
+  ];
   if (session.summary) {
     out.push('> **Summary of earlier conversation**', '>', ...session.summary.text.split('\n').map(l => `> ${l}`), '');
   }
@@ -32,12 +42,14 @@ export function sessionToMarkdown(session: Session): string {
       out.push('## 🧑 User', '');
       for (const p of m.parts) {
         if (p.type === 'attachment') {
-          out.push(`<details><summary>📎 ${p.label}</summary>`, '', fence(p.content) , p.content, fence(p.content), '', '</details>', '');
+          out.push(`<details><summary>📎 ${p.label}</summary>`, '', fence(p.content), p.content, fence(p.content), '', '</details>', '');
         }
       }
       out.push(textOf(m), '');
     } else if (m.role === 'assistant') {
-      const text = textOf(m).replace(/<tool_call>[\s\S]*?<\/tool_call>/g, '').trim();
+      const text = textOf(m)
+        .replace(/<tool_call>[\s\S]*?<\/tool_call>/g, '')
+        .trim();
       const calls = m.parts.filter(p => p.type === 'tool_call');
       if (text || calls.length) {
         out.push('## 🤖 CodePilot', '');
@@ -60,7 +72,16 @@ export function sessionToMarkdown(session: Session): string {
       for (const p of m.parts) {
         if (p.type === 'tool_result') {
           const body = p.content.length > 2000 ? p.content.slice(0, 2000) + '\n…' : p.content;
-          out.push(`<details><summary>${p.isError ? '❌' : '✅'} ${p.summary ?? p.name}</summary>`, '', fence(body), body, fence(body), '', '</details>', '');
+          out.push(
+            `<details><summary>${p.isError ? '❌' : '✅'} ${p.summary ?? p.name}</summary>`,
+            '',
+            fence(body),
+            body,
+            fence(body),
+            '',
+            '</details>',
+            ''
+          );
         }
       }
     }

@@ -76,11 +76,15 @@ async function askWithQuickPick(req: QuestionRequest, token: vscode.Cancellation
       ...q.options.map(o => ({ label: o.label, detail: o.description })),
       { label: '$(edit) Other…', detail: 'Type your own answer', other: true },
     ];
-    const picked = await vscode.window.showQuickPick(items, {
-      title: `CodePilot asks${total > 1 ? ` (${i + 1}/${total})` : ''}${q.header ? ` — ${q.header}` : ''}`,
-      placeHolder: q.question,
-      ignoreFocusOut: true,
-    }, token);
+    const picked = await vscode.window.showQuickPick(
+      items,
+      {
+        title: `CodePilot asks${total > 1 ? ` (${i + 1}/${total})` : ''}${q.header ? ` — ${q.header}` : ''}`,
+        placeHolder: q.question,
+        ignoreFocusOut: true,
+      },
+      token
+    );
     if (!picked) {
       return { dismissed: true };
     }
@@ -216,7 +220,11 @@ export function registerChatParticipant(context: vscode.ExtensionContext, contro
           break;
         case 'files_changed':
           stream.markdown(`\n\nChanged ${ev.checkpoint.files.length} file(s): ${ev.checkpoint.files.map(f => `\`${f}\``).join(', ')}\n`);
-          stream.button({ command: 'ai-assistant.undoCheckpoint', title: 'Undo these changes', arguments: [NATIVE_SESSION, ev.checkpoint.turnId] });
+          stream.button({
+            command: 'ai-assistant.undoCheckpoint',
+            title: 'Undo these changes',
+            arguments: [NATIVE_SESSION, ev.checkpoint.turnId],
+          });
           break;
         case 'message_end':
           if (ev.message.status === 'error' && ev.message.error) {
@@ -236,16 +244,16 @@ export function registerChatParticipant(context: vscode.ExtensionContext, contro
       })) {
         if (ev.type === 'question_request') {
           const qs = ev.request.questions;
-          stream.markdown(`\n\n❓ **CodePilot has ${qs.length > 1 ? `${qs.length} questions` : 'a question'}** (answer in the picker at the top of the window)\n`);
+          stream.markdown(
+            `\n\n❓ **CodePilot has ${qs.length > 1 ? `${qs.length} questions` : 'a question'}** (answer in the picker at the top of the window)\n`
+          );
           for (const q of qs) {
             stream.markdown(`\n- ${q.header ? `**${q.header}:** ` : ''}${q.question}`);
           }
           const res = await askWithQuickPick(ev.request, token);
           controller.resolveQuestion(ev.request.id, res);
           stream.markdown(
-            res.dismissed
-              ? '\n\n_Skipped._\n\n'
-              : '\n\n' + res.answers.map(a => `- ${a.question} → **${a.answer}**`).join('\n') + '\n\n'
+            res.dismissed ? '\n\n_Skipped._\n\n' : '\n\n' + res.answers.map(a => `- ${a.question} → **${a.answer}**`).join('\n') + '\n\n'
           );
           continue;
         }

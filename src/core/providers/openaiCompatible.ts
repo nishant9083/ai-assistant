@@ -1,13 +1,5 @@
 import { Message, newId, renderAttachment } from '../protocol/messages';
-import {
-  ChatChunk,
-  ChatRequest,
-  GenerateRequest,
-  LLMProvider,
-  ModelCapabilities,
-  ModelInfo,
-  ProviderError,
-} from './types';
+import { ChatChunk, ChatRequest, GenerateRequest, LLMProvider, ModelCapabilities, ModelInfo, ProviderError } from './types';
 
 export interface OpenAICompatibleOptions {
   /** e.g. http://localhost:1234/v1 (LM Studio), http://localhost:8080/v1 (llama.cpp) */

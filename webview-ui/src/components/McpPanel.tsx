@@ -83,11 +83,7 @@ function Server({ s }: { s: McpServerView }) {
               ))}
             </ul>
           )}
-          {s.prompts.length > 0 && (
-            <div className="muted mcp-prompts">
-              Prompts (use with /): {s.prompts.map(p => p.name).join(', ')}
-            </div>
-          )}
+          {s.prompts.length > 0 && <div className="muted mcp-prompts">Prompts (use with /): {s.prompts.map(p => p.name).join(', ')}</div>}
         </div>
       )}
     </div>
