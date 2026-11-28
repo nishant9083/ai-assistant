@@ -130,6 +130,20 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     context.subscriptions.push(participant);
   }
   context.subscriptions.push(
+    vscode.commands.registerCommand('ai-assistant.setBraveKey', async () => {
+      const key = await vscode.window.showInputBox({
+        title: 'Brave Search API key',
+        prompt: 'Get one at https://brave.com/search/api — stored in VS Code secret storage. Leave empty to remove.',
+        password: true,
+        ignoreFocusOut: true,
+      });
+      if (key !== undefined) {
+        await c.setBraveKey(key.trim());
+        if (key.trim()) {
+          await config.update('web.searchProvider', 'brave');
+        }
+      }
+    }),
     vscode.commands.registerCommand('ai-assistant.setApiKey', async () => {
       const key = await vscode.window.showInputBox({
         title: 'API key for the OpenAI-compatible provider',

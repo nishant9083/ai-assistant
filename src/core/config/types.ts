@@ -58,6 +58,11 @@ export interface CoreConfig {
   history: {
     maxSessions: number;
   };
+  web: {
+    enabled: boolean;
+    searchProvider: 'duckduckgo' | 'searxng' | 'brave';
+    searxngUrl: string;
+  };
   mcp: {
     enabled: boolean;
     /** servers defined directly in settings (VS Code / Claude format) */
@@ -86,6 +91,7 @@ export const DEFAULT_CONFIG: CoreConfig = {
   commands: { timeoutSeconds: 120, shell: '' },
   context: { maxContextTokens: 0, autoCompact: true, projectRules: true },
   history: { maxSessions: 100 },
+  web: { enabled: true, searchProvider: 'duckduckgo', searxngUrl: '' },
   mcp: { enabled: true, servers: {}, disabledServers: [], disabledTools: [], toolTimeoutSeconds: 120 },
   inline: { enabled: true, debounceMs: 350 },
 };

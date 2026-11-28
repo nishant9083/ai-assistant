@@ -6,6 +6,12 @@ All notable changes to the "CodePilot AI Assistant" extension will be documented
 
 Work in progress on branch `feat/agentic-v2`. See [docs/UPGRADE_PLAN.md](docs/UPGRADE_PLAN.md).
 
+### Web tools, mode-specific prompts, robustness
+- **`web_search`** (DuckDuckGo with no setup, or SearXNG / Brave Search via `ai-assistant.web.*`) and **`web_fetch`** (public pages → Markdown via Mozilla Readability + linkedom + node-html-markdown; follows `#section` anchors; `start_index` paging; local / private addresses are blocked). In Auto mode searches run freely while page fetches ask, with "allow this site" rules.
+- **Separate system prompts for Ask, Plan and Agent**: each mode now has a complete prompt of its own (role, process, output format, tool guidance limited to the tools actually offered). Plan mode produces Goal / Findings / Approach / Steps / Risks; Agent mode follows understand → explore → implement → verify → report.
+- **Runaway output guard**: replies are capped per model call, and a model that starts repeating itself is stopped (with a notice) instead of generating until the context is full.
+- **Duplicate tool calls**: an identical read-only or web call repeated within a turn is answered with a pointer to the earlier result instead of running (and asking for approval) again.
+
 ### Phase 5 — Native chat, providers, inline, commands
 - **`@codepilot` in VS Code's Chat view**: same agent, modes and tools. Edits show as diffs, commands with their output, approvals as buttons, and an *Undo these changes* button after file edits. Commands: `/ask /plan /agent /explain /fix /doc /refactor /tests`; `#file` / selection references become attachments.
 - **OpenAI-compatible provider** (`ai-assistant.providers.active`): LM Studio, llama.cpp server, vLLM, Jan, LocalAI or hosted APIs. Streaming, tool calls, vision, reasoning output; LM Studio's model capabilities are read from its REST API, otherwise tool support is probed once. API key via *CodePilot: Set API Key* (secret storage).

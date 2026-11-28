@@ -16,6 +16,8 @@ const ICONS: Record<string, string> = {
   edit_file: 'edit',
   write_file: 'new-file',
   run_command: 'terminal',
+  web_search: 'globe',
+  web_fetch: 'link-external',
 };
 
 export interface TodoItem {

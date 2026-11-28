@@ -18,7 +18,7 @@ export type AgentEvent =
   | { type: 'approval_request'; request: ApprovalRequest }
   | { type: 'approval_resolved'; requestId: string; callId: string; action: ApprovalAction }
   | { type: 'files_changed'; checkpoint: CheckpointInfo }
-  | { type: 'notice'; level: 'info' | 'warning'; code?: 'step_limit' | 'mode_fallback' | 'compat' | 'apply_nudge' | 'compacted'; message: string }
+  | { type: 'notice'; level: 'info' | 'warning'; code?: 'step_limit' | 'mode_fallback' | 'compat' | 'apply_nudge' | 'compacted' | 'repetition'; message: string }
   | { type: 'usage'; messageId: string; usage: Usage; contextWindow: number }
   | { type: 'message_end'; message: Message }
   | { type: 'error'; message: string; kind?: string }

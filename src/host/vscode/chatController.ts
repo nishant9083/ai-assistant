@@ -84,7 +84,16 @@ export class ChatController implements vscode.Disposable {
       () => this.config.get(),
       path.join(host.storageDir(), 'runtime-profiles.json')
     );
-    registerBuiltinTools(this.tools, host);
+    registerBuiltinTools(this.tools, host, {
+      web: {
+        enabled: () => this.config.get().web.enabled,
+        config: () => ({
+          provider: this.config.get().web.searchProvider,
+          searxngUrl: this.config.get().web.searxngUrl,
+          braveApiKey: this.braveKey,
+        }),
+      },
+    });
     this.mcp = new McpManager({
       host,
       config: () => this.config.get(),
@@ -157,6 +166,17 @@ export class ChatController implements vscode.Disposable {
 
   /** API key for the OpenAI-compatible provider (SecretStorage) */
   private apiKey: string | undefined;
+  /** Brave Search API key (SecretStorage) */
+  private braveKey: string | undefined;
+
+  async setBraveKey(key: string | undefined): Promise<void> {
+    this.braveKey = key || undefined;
+    if (key) {
+      await this.secrets.store('web.braveApiKey', key);
+    } else {
+      await this.secrets.delete('web.braveApiKey');
+    }
+  }
 
   private providerKey(cfg: CoreConfig): string {
     return JSON.stringify([cfg.providers.active, this.providerUrl(cfg), cfg.providers.openaiCompatible.name]);
@@ -194,6 +214,7 @@ export class ChatController implements vscode.Disposable {
 
   async init(): Promise<void> {
     this.apiKey = await this.secrets.get('openaiCompatible.apiKey');
+    this.braveKey = await this.secrets.get('web.braveApiKey');
     if (this.apiKey && this.config.get().providers.active === 'openai-compatible') {
       this.provider = this.createProvider(this.config.get());
     }

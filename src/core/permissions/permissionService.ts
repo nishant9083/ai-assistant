@@ -176,6 +176,12 @@ export class PermissionService {
       }
       return { decision: 'ask', reason: `Not sure this is safe: ${a.reason}` };
     }
+    if (tool.risk === 'network' && tool.autoApprove) {
+      return { decision: 'allow', reason: 'read-only web access', approval: { by: 'mode', detail: 'web search' } };
+    }
+    if (tool.risk === 'network') {
+      return { decision: 'ask', reason: 'Accessing a web page needs approval' };
+    }
     return { decision: 'ask', reason: `${tool.risk} actions need approval` };
   }
 }

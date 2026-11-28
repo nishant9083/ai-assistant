@@ -38,6 +38,8 @@ export interface Tool<A = Record<string, unknown>> {
   risk: ToolRisk;
   /** chat modes in which the tool is offered */
   modes: ChatMode[];
+  /** low-risk network tool that Auto mode may run without asking (e.g. web_search) */
+  autoApprove?: boolean;
   /** what permission rule patterns are matched against */
   ruleKind?: RuleTargetKind;
   ruleTarget?(args: A): string | undefined;

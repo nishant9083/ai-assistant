@@ -49,6 +49,21 @@ interface TurnState {
   fs: WorkspaceFs;
   /** original contents of files changed during the turn (null = did not exist) */
   originals: Map<string, string | null>;
+  /** read-only / web calls already answered in this turn (cleared when something changes) */
+  answered: Set<string>;
+}
+
+/** Read-only and web tools whose identical repeats within a turn are pointless. */
+function isRepeatable(tool: Tool<never>): boolean {
+  return (tool.risk === 'read' || tool.risk === 'network') && tool.name !== 'todo_write';
+}
+
+function callKey(call: ToolCallPart): string {
+  const sorted = (v: unknown): unknown =>
+    v && typeof v === 'object' && !Array.isArray(v)
+      ? Object.fromEntries(Object.keys(v as object).sort().map(k => [k, sorted((v as Record<string, unknown>)[k])]))
+      : v;
+  return `${call.name}:${JSON.stringify(sorted(call.args))}`;
 }
 
 export type ToolCalling = 'native' | 'compat' | 'none';
@@ -102,6 +117,27 @@ function elideOldToolResults(messages: Message[], turnStart: number): Message[] 
     });
     return changed ? { ...m, parts } : m;
   });
+}
+
+/**
+ * Detect degenerate output: the last lines are a short block repeated over and over
+ * (small models sometimes loop until they hit the token limit).
+ */
+export function isRepeating(parts: Part[]): boolean {
+  const last = parts[parts.length - 1];
+  if (!last || last.type !== 'text' || last.text.length < 400) {
+    return false;
+  }
+  const lines = last.text
+    .slice(-4000)
+    .split('\n')
+    .map(l => l.trim())
+    .filter(Boolean);
+  if (lines.length < 16) {
+    return false;
+  }
+  const tail = lines.slice(-16);
+  return new Set(tail).size <= 4 && tail.some(l => l.length > 8);
 }
 
 /** Words that indicate the user wants the workspace changed. */
@@ -243,6 +279,7 @@ export class Agent {
       summary: opts.summary,
       mode: resolved.mode,
       hasTools: tools.length > 0,
+      toolNames: tools.map(t => t.name),
       compatTools: resolved.toolCalling === 'compat' ? tools.map(toSpec) : undefined,
       editorBudgetChars: Math.floor(numCtx * CHARS_PER_TOKEN * (tools.length ? 0.1 : 0.25)),
     });
@@ -265,6 +302,7 @@ export class Agent {
       maxResultChars,
       fs: createWorkspaceFs(host),
       originals: new Map(),
+      answered: new Set(),
     };
 
     for (let step = 0; step <= maxSteps; step++) {
@@ -363,6 +401,9 @@ export class Agent {
     const messageId = newId('m');
     const parts: Part[] = [];
     const calls: ToolCallPart[] = [];
+    let repeating = false;
+    let stopGeneration = () => undefined as void;
+    let cleanup = () => undefined as void;
     let usage: Usage | undefined;
 
     const appendText = (type: 'text' | 'thinking', text: string) => {
@@ -395,6 +436,13 @@ export class Agent {
         messages = toCompatHistory(messages);
       }
 
+      // own controller so a runaway generation can be stopped without cancelling the turn
+      const generation = new AbortController();
+      const onOuterAbort = () => generation.abort();
+      o.signal.addEventListener('abort', onOuterAbort, { once: true });
+      cleanup = () => o.signal.removeEventListener('abort', onOuterAbort);
+      stopGeneration = () => generation.abort();
+
       const stream = provider().chat(
         {
           model: o.model,
@@ -404,10 +452,12 @@ export class Agent {
           options: {
             temperature: config().chat.temperature,
             numCtx: o.numCtx,
+            // cap a single reply so a looping model cannot run until the context is full
+            maxTokens: Math.max(1024, Math.min(8192, Math.floor(o.numCtx * 0.5))),
             think: o.caps?.thinking ? true : undefined,
           },
         },
-        o.signal
+        generation.signal
       );
 
       for await (const chunk of stream) {
@@ -415,6 +465,10 @@ export class Agent {
           case 'text':
             appendText('text', chunk.text);
             yield { type: 'text_delta', messageId, text: chunk.text };
+            if (chunk.text.includes('\n') && isRepeating(parts)) {
+              repeating = true;
+              stopGeneration();
+            }
             break;
           case 'thinking':
             appendText('thinking', chunk.text);
@@ -449,6 +503,18 @@ export class Agent {
       yield { type: 'message_end', message };
       return { message, calls, parseErrors, outcome: 'ok' };
     } catch (err) {
+      if (repeating && !o.signal.aborted) {
+        // the model got stuck repeating itself: keep what it wrote and end this step
+        yield {
+          type: 'notice',
+          level: 'warning',
+          code: 'repetition',
+          message: 'The model started repeating itself, so its reply was cut off. Try rephrasing, or use a larger model.',
+        };
+        const message = finish('complete');
+        yield { type: 'message_end', message };
+        return { message, calls: [], parseErrors: [], outcome: 'ok' };
+      }
       if (o.signal.aborted || isAbortError(err)) {
         const message = finish('cancelled');
         yield { type: 'message_end', message };
@@ -463,6 +529,8 @@ export class Agent {
       const message = finish('error', msg);
       yield { type: 'message_end', message };
       return { message, calls: [], parseErrors: [], outcome: 'error' };
+    } finally {
+      cleanup();
     }
   }
 
@@ -493,6 +561,15 @@ export class Agent {
       const invalid = validateArgs(tool.parameters, c.args);
       if (invalid) {
         results.set(c.id, { ...base, isError: true, content: `Invalid arguments for ${tool.name}: ${invalid}` });
+        continue;
+      }
+      if (isRepeatable(tool) && turn.answered.has(callKey(c))) {
+        results.set(c.id, {
+          ...base,
+          isError: true,
+          content:
+            'Duplicate call: you already made exactly this call in this turn and its result is above. Use that result, or change the arguments to get something new (for example start_index for web_fetch, or start_line/end_line for read_file).',
+        });
         continue;
       }
       if (turn.signal.aborted) {
@@ -579,6 +656,19 @@ export class Agent {
       }
       const r: ToolResultPart = yield* this.runWithOutput(a.tool, a.call, turn, a.approval);
       results.set(r.callId, r);
+    }
+
+    // remember answered read-only calls; anything that changed the workspace invalidates them
+    for (const a of approved) {
+      const r = results.get(a.call.id);
+      if (!r || r.isError) {
+        continue;
+      }
+      if (isRepeatable(a.tool)) {
+        turn.answered.add(callKey(a.call));
+      } else if (a.tool.risk === 'write' || a.tool.risk === 'execute') {
+        turn.answered.clear();
+      }
     }
 
     // results in call order

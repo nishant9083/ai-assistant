@@ -194,6 +194,11 @@
         "command": "ai-assistant.undoCheckpoint",
         "title": "Undo Checkpoint",
         "category": "CodePilot"
+      },
+      {
+        "command": "ai-assistant.setBraveKey",
+        "title": "Set Brave Search API Key",
+        "category": "CodePilot"
       }
     ],
     "keybindings": [
@@ -588,6 +593,37 @@
         }
       },
       {
+        "title": "Web",
+        "order": 3.65,
+        "properties": {
+          "ai-assistant.web.enabled": {
+            "type": "boolean",
+            "default": true,
+            "markdownDescription": "Let the model search the web (`web_search`) and read public pages (`web_fetch`). Queries are sent to the selected search provider."
+          },
+          "ai-assistant.web.searchProvider": {
+            "type": "string",
+            "enum": [
+              "duckduckgo",
+              "searxng",
+              "brave"
+            ],
+            "enumDescriptions": [
+              "DuckDuckGo — no setup (may rate-limit heavy use)",
+              "Your own SearXNG instance (private; set the URL below)",
+              "Brave Search API (needs an API key: CodePilot: Set Brave Search API Key)"
+            ],
+            "default": "duckduckgo",
+            "description": "Search engine used by web_search."
+          },
+          "ai-assistant.web.searxngUrl": {
+            "type": "string",
+            "default": "",
+            "markdownDescription": "Base URL of a SearXNG instance, e.g. `http://localhost:8888`. The instance must allow the `json` output format."
+          }
+        }
+      },
+      {
         "title": "MCP",
         "order": 3.7,
         "properties": {
@@ -745,6 +781,9 @@
     "webpack-cli": "^6.0.1"
   },
   "dependencies": {
-    "@modelcontextprotocol/sdk": "^1.32.2"
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "@mozilla/readability": "^0.6.0",
+    "linkedom": "^0.18.15",
+    "node-html-markdown": "^2.0.0"
   }
 }

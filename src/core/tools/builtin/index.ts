@@ -6,8 +6,14 @@ import { globTool, listDirTool, readFileTool } from './fileTools';
 import { grepTool } from './grep';
 import { diagnosticsTool, todoTool } from './misc';
 import { runCommandTool } from './runCommand';
+import { createWebSearchTool, webFetchTool, WebSearchConfig } from './webTools';
 
-export function registerBuiltinTools(registry: ToolRegistry, host: Host): void {
+export interface BuiltinToolOptions {
+  /** enables web_search / web_fetch */
+  web?: { enabled: () => boolean; config: () => WebSearchConfig };
+}
+
+export function registerBuiltinTools(registry: ToolRegistry, host: Host, opts: BuiltinToolOptions = {}): void {
   const tools: Tool<never>[] = [
     readFileTool as Tool<never>,
     listDirTool as Tool<never>,
@@ -21,9 +27,21 @@ export function registerBuiltinTools(registry: ToolRegistry, host: Host): void {
   if (host.diagnostics) {
     tools.push(diagnosticsTool as Tool<never>);
   }
+  if (opts.web) {
+    const web = opts.web;
+    const gate = <T>(t: Tool<T>): Tool<T> => ({
+      ...t,
+      // hidden from the model when web access is switched off
+      get modes() {
+        return web.enabled() ? t.modes : [];
+      },
+    });
+    tools.push(gate(createWebSearchTool(web.config)) as Tool<never>, gate(webFetchTool) as Tool<never>);
+  }
   for (const t of tools) {
     registry.register(t);
   }
 }
 
 export type { TodoItem } from './misc';
+export type { WebSearchConfig } from './webTools';

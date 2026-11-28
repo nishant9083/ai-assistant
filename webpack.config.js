@@ -20,7 +20,10 @@ const extensionConfig = {
     libraryTarget: 'commonjs2'
   },
   externals: {
-    vscode: 'commonjs vscode' // the vscode-module is created on-the-fly and must be excluded. Add other modules that cannot be webpack'ed, 📖 -> https://webpack.js.org/configuration/externals/
+    // the vscode-module is created on-the-fly and must be excluded. Add other modules that cannot be webpack'ed, 📖 -> https://webpack.js.org/configuration/externals/
+    vscode: 'commonjs vscode',
+    // optional native dependency of linkedom; it falls back to a built-in shim when missing
+    canvas: 'commonjs canvas',
     // modules added here also need to be added in the .vscodeignore file
   },
   resolve: {

@@ -47,6 +47,11 @@ function read(): CoreConfig {
       autoCompact: c.get<boolean>('context.autoCompact') ?? d.context.autoCompact,
       projectRules: c.get<boolean>('context.projectRules') ?? d.context.projectRules,
     },
+    web: {
+      enabled: c.get<boolean>('web.enabled') ?? d.web.enabled,
+      searchProvider: (['duckduckgo', 'searxng', 'brave'] as const).find(p => p === c.get<string>('web.searchProvider')) ?? d.web.searchProvider,
+      searxngUrl: c.get<string>('web.searxngUrl') ?? '',
+    },
     mcp: {
       enabled: c.get<boolean>('mcp.enabled') ?? d.mcp.enabled,
       servers: c.get<Record<string, unknown>>('mcp.servers') ?? {},
