@@ -1,85 +1,102 @@
-# CodePilot AI Assistant
+<p align="center">
+  <img src="resources/bot128.png" alt="CodePilot" width="96" height="96">
+</p>
 
-![CodePilot Logo](resources/bot128_white.png)
+<h1 align="center">CodePilot</h1>
 
-CodePilot is a powerful AI coding assistant for VS Code that connects to Ollama models to provide intelligent code assistance directly in your editor.
+<p align="center">
+  <strong>A local-first AI coding agent for VS Code.</strong><br>
+  Ask, plan and build with models running on your own machine — Ollama, LM Studio or any OpenAI-compatible server.
+</p>
+
+<p align="center">
+  <a href="https://marketplace.visualstudio.com/items?itemName=nishant-vscode-ext.code-pilot">Marketplace</a> ·
+  <a href="docs/getting-started.md">Getting started</a> ·
+  <a href="docs/index.md">Documentation</a> ·
+  <a href="CONTRIBUTING.md">Contributing</a>
+</p>
+
+---
+
+CodePilot works like the hosted coding assistants — it answers questions about your code, plans changes, edits files,
+runs commands and checks its own work — but the model runs where you choose, and **you decide how much it may do on its
+own**. No account, no telemetry.
 
 ## Features
 
-- **AI Chat Interface**: Interact with AI models through a dedicated chat panel
-- **Template System**: Choose from various specialized prompt templates for different coding tasks
-- **Context-Aware**: Uses your current file or workspace as context for more relevant responses
-- **Code Actions**: Right-click on code to explain, refactor, or document it with AI
-- **Chat History**: Keep track of all your conversations with the AI
-- **File Context**: Select specific files to include as context for your queries
-- **Themes**: Automatically adapts to your VS Code theme
+- **Ask, Plan and Agent modes.** Get answers grounded in your code, a reviewable step-by-step plan, or let the agent
+  implement the task and verify it with your build and tests.
+- **Knows your model and hardware.** Detects tool calling, vision, thinking and context size, and whether a model runs on
+  GPU or CPU. Offers only the modes a model can handle and sizes the context to fit your machine.
+- **Real tools.** Reads and searches the workspace, edits and creates files (with diffs), runs commands in a hidden
+  terminal with live output, searches the web, and asks you questions when a decision is yours.
+- **Permissions you control.** _Manual_ asks before every change, _Auto_ runs safe actions and asks for risky ones,
+  _Custom_ follows your rules (`run_command(npm test*)`, `edit_file(src/**)`). Secrets are always protected, and every
+  change can be undone.
+- **MCP support.** Connect issue trackers, databases, browsers and more. Reads MCP configs from VS Code, Claude and
+  Cursor as they are.
+- **Fits your project.** Follows `AGENTS.md` (and `CLAUDE.md`, `.cursorrules`, Copilot instructions), and turns your
+  saved prompts into slash commands.
+- **Everywhere in the editor.** A chat view with history, `@codepilot` in VS Code's chat, inline completions, and
+  _Explain / Fix / Document / Refactor / Write tests_ from the editor menu.
 
-![CodePilot Screenshot](resources/image.png)
+## Quick start
 
-## Requirements
+1. **Install a model server** — [Ollama](https://ollama.com/download) is the easiest. LM Studio and other
+   OpenAI-compatible servers work too.
+2. **Install CodePilot** from the Marketplace and click the bot icon in the activity bar.
+3. **Get a model** — the chat suggests models that fit your machine and downloads them in one click (or run
+   `ollama pull qwen3:8b`).
+4. **Pick a mode and go.** Try _"Explain how routing works in this project"_ in Ask mode or _"Add input validation to
+   the signup form and run the tests"_ in Agent mode.
 
-- VS Code 1.98.0 or higher
-- [Ollama](https://ollama.com/) installed and running on your machine
-- At least one model pulled in Ollama (recommended: codellama:7b-instruct)
+Open the chat any time with **Ctrl+Alt+A** (**Cmd+Alt+A** on macOS). VS Code's _Get started with CodePilot_ walkthrough
+covers the same steps.
 
-## Installation
+### Which model?
 
-1. Install the extension from the VS Code Marketplace
-2. Install [Ollama](https://ollama.com/) if you haven't already
-3. Pull a model using Ollama (e.g., `ollama pull codellama:7b-instruct`)
-4. Start Ollama on your machine
-5. Configure the extension in VS Code settings
+| Your machine        | Start with   |
+| ------------------- | ------------ |
+| Under 8 GB memory   | `qwen3:1.7b` |
+| 8–16 GB             | `qwen3:4b`   |
+| 16–32 GB            | `qwen3:8b`   |
+| 32 GB+ / strong GPU | `qwen3:14b`  |
 
-## Extension Settings
+Plan and Agent mode need a model with **tool calling**; the model picker marks them. Larger models make much better
+agents. For inline completions, a small coder model such as `qwen2.5-coder:1.5b` is fast. See [Models](docs/models.md).
 
-CodePilot contributes the following settings:
+## Documentation
 
-- `ai-assistant.ollamaEndpoint`: URL for your Ollama instance (default: "http://localhost:11434")
-- `ai-assistant.model`: Default Ollama model to use (default: "codellama:7b-instruct")
-- `ai-assistant.maxContextFiles`: Maximum number of files to include in context (default: 10)
-- `ai-assistant.maxHistoryEntries`: Maximum number of chat histories to keep (default: 30)
-- `ai-assistant.autoAssociateWorkspaces`: Automatically associate chats with the current workspace (default: true)
+| Topic                                            |                                                         |
+| ------------------------------------------------ | ------------------------------------------------------- |
+| [Getting started](docs/getting-started.md)       | Install, connect a server, download a model, first chat |
+| [Chat and modes](docs/chat.md)                   | Modes, @-attachments, slash commands, history, undo     |
+| [Models](docs/models.md)                         | Providers, abilities, hardware and context size         |
+| [Tools](docs/tools.md)                           | Files, commands and shells, web search, questions       |
+| [Permissions](docs/permissions.md)               | Manual / Auto / Custom, rules, protected files          |
+| [Customizing](docs/customization.md)             | `AGENTS.md`, prompt commands, project settings          |
+| [MCP servers](docs/mcp.md)                       | Configuration formats, variables, trust                 |
+| [Editor integration](docs/editor.md)             | `@codepilot`, inline completions, code actions          |
+| [Settings reference](docs/settings.md)           | Every setting and command                               |
+| [Troubleshooting & FAQ](docs/troubleshooting.md) | Connection problems, performance, privacy               |
 
-## Usage
+## Privacy
 
-### Starting a Chat
+CodePilot has no telemetry and no backend of its own. Prompts, code and tool results go only to the model server you
+configure; with a local server they never leave your machine. Web search (DuckDuckGo by default, or your own SearXNG /
+Brave) can be turned off with `ai-assistant.web.enabled`. Keys are kept in VS Code's secret storage.
 
-1. Press `Ctrl+Shift+P` (or `Cmd+Shift+P` on Mac) to open the command palette
-2. Type "CodePilot: Chat" and press Enter
-3. Type your question in the chat panel and press Enter
+## Upgrading from 1.x
 
-### Using Code Actions
+Version 2 is a rewrite. Your settings are migrated automatically; chats saved by 1.x are not shown (their files are
+left untouched). See the [changelog](CHANGELOG.md) for everything that changed.
 
-1. Select some code in your editor
-2. Right-click to open the context menu
-3. Choose "Explain Code", "Refactor Code", or "Document Code"
+## Contributing
 
-### Using Templates
-
-1. In the chat panel, type `/` to see available templates
-2. Select a template to use for your next question
-3. Type your specific question and press Enter
-
-### Including File Context
-
-1. Click the "No files selected" button in the chat panel
-2. Select files to include as context for your queries
-3. Ask your question with the selected files as context
-
-## Tips
-
-- Use the `/` command to access specialized templates for different tasks
-- Include specific files as context when asking about larger projects
-- Try different models for different types of tasks
-
-## Release Notes
-
-See the [CHANGELOG](CHANGELOG.md) for details about each release.
-
-## Privacy & Data
-
-CodePilot runs entirely locally and doesn't send your code to any external servers beyond your local Ollama instance.
+CodePilot is open source and contributions are welcome — bug reports, docs, tools, providers and UI. Read
+[CONTRIBUTING.md](CONTRIBUTING.md) to get set up; the codebase separates a host-agnostic core from the VS Code
+integration, so most features can be built and tested without the editor.
 
 ## License
 
-This extension is licensed under the MIT License.
+[MIT](LICENSE)

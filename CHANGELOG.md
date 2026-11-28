@@ -1,12 +1,49 @@
-# Change Log
+# Changelog
 
-All notable changes to the "CodePilot AI Assistant" extension will be documented in this file.
+All notable changes to CodePilot are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/).
 
-## [2.0.0] - Unreleased
+## [Unreleased]
 
-Work in progress on branch `feat/agentic-v2`. See [docs/UPGRADE_PLAN.md](docs/UPGRADE_PLAN.md).
+## [2.0.0] - 2026-11-28
 
-### Web tools, mode-specific prompts, robustness
+CodePilot 2 is a rewrite: from a chat window for Ollama into a local-first coding agent.
+
+### Highlights
+
+- **Ask, Plan and Agent modes**, enabled per model from its detected abilities.
+- **An agent that does the work**: reads and searches the code, edits files, runs commands, searches the web, asks you
+  questions, and verifies its changes.
+- **Permissions**: Manual / Auto / Custom modes, allow / ask / deny rules, protected secrets, checkpoints with undo.
+- **MCP client** reading VS Code, Claude and Cursor configurations.
+- **Two UIs**: a new chat view in the activity bar and `@codepilot` in VS Code's chat.
+- **Ollama and any OpenAI-compatible server** (LM Studio, llama.cpp, vLLM, …), adapted to GPU / CPU hardware.
+- **Onboarding**: models recommended for your machine and downloaded in one click; a Get Started walkthrough.
+- **Documentation** for users and contributors in `docs/`.
+
+### Upgrading from 1.x
+
+- Settings are migrated automatically on first start: `ai-assistant.ollamaServerUrl` →
+  `ai-assistant.providers.ollama.baseUrl`, `ai-assistant.defaultModel` → `ai-assistant.models.chat`,
+  `ai-assistant.maxChatsToKeep` → `ai-assistant.history.maxSessions`. `chatHistoryEnabled` and
+  `autoAssociateWorkspaces` were removed (history is always kept, per workspace).
+- Chats saved by 1.x are not shown; their files are left untouched in the extension's storage folder.
+- The chat moved from an editor panel to the activity bar (bot icon). `CodePilot: Open Chat` (**Ctrl+Alt+A**) opens it;
+  the 1.x command ids still work.
+- Prompt templates are replaced by slash commands (`/explain`, `/fix`, `/doc`, `/refactor`, `/tests`) and your own
+  prompt files in `.codepilot/prompts/`.
+- The file context selector is replaced by `@` mentions (files, folders, selection, problems, images).
+
+### Onboarding, docs and project
+
+- Recommended models sized to the machine's memory with one-click download and progress (chat view and
+  *CodePilot: Download Model…*); *Install Ollama* link when the server can't be reached.
+- *Get started with CodePilot* walkthrough.
+- The bot mark is used in the chat view and for `@codepilot`.
+- User documentation in `docs/` and a generated settings reference; CONTRIBUTING, Code of Conduct, security policy,
+  issue / PR templates and CI on Windows, macOS and Linux.
+- Fixed: deleting (or pruning) a chat now also deletes its saved checkpoints.
+
+### Agent, tools and prompts
 - **`web_search`** (DuckDuckGo with no setup, or SearXNG / Brave Search via `ai-assistant.web.*`) and **`web_fetch`** (public pages → Markdown via Mozilla Readability + linkedom + node-html-markdown; follows `#section` anchors; `start_index` paging; local / private addresses are blocked). In Auto mode searches run freely while page fetches ask, with "allow this site" rules.
 - **Separate system prompts for Ask, Plan and Agent**: each mode now has a complete prompt of its own (role, process, output format, tool guidance limited to the tools actually offered). Plan mode produces Goal / Findings / Approach / Steps / Risks; Agent mode follows understand → explore → implement → verify → report.
 - **Runaway output guard**: replies are capped per model call, and a model that starts repeating itself is stopped (with a notice) instead of generating until the context is full.
@@ -14,7 +51,7 @@ Work in progress on branch `feat/agentic-v2`. See [docs/UPGRADE_PLAN.md](docs/UP
 - **Command shell detection**: `run_command` now picks its shell itself instead of following VS Code's terminal setting. `ai-assistant.commands.shell` = `auto` (default) uses Git Bash → PowerShell 7 → Windows PowerShell → cmd on Windows and bash → zsh → pwsh → sh on macOS / Linux; a shell name (`gitbash`, `bash`, `zsh`, `sh`, `fish`, `pwsh`, `powershell`, `cmd`) or an executable path can be set. The system prompt and the command classifier always name the shell that actually runs, with syntax notes for it (e.g. "no `&&` in Windows PowerShell 5.1"). PowerShell commands are passed encoded (no quoting issues) with progress bars off and UTF-8 output; WSL's `bash.exe` is never picked automatically. On Windows, file tools and the `run_command` cwd also accept Git Bash / Cygwin / WSL style drive paths (`/c/Users/…`, `/cygdrive/c/…`, `/mnt/c/…`), and unquoted Windows paths in Git Bash commands (`dir C:\Users\me`, which bash would turn into `C:Usersme`) are rewritten with forward slashes before running.
 - **Duplicate tool calls**: an identical read-only or web call repeated within a turn is answered with a pointer to the earlier result instead of running (and asking for approval) again.
 
-### Phase 5 — Native chat, providers, inline, commands
+### Native chat, providers, inline completions, commands
 - **`@codepilot` in VS Code's Chat view**: same agent, modes and tools. Edits show as diffs, commands with their output, approvals as buttons, and an *Undo these changes* button after file edits. Commands: `/ask /plan /agent /explain /fix /doc /refactor /tests`; `#file` / selection references become attachments.
 - **OpenAI-compatible provider** (`ai-assistant.providers.active`): LM Studio, llama.cpp server, vLLM, Jan, LocalAI or hosted APIs. Streaming, tool calls, vision, reasoning output; LM Studio's model capabilities are read from its REST API, otherwise tool support is probed once. API key via *CodePilot: Set API Key* (secret storage).
 - **Prompt commands** in the sidebar: `/explain /fix /doc /refactor /tests` attach the selection (and problems for `/fix`) and pick a suitable mode; custom commands from `.codepilot/prompts/*.md` and `~/.codepilot/prompts/*.md` (front matter: `description`, `mode`, `selection`; `$ARGUMENTS` placeholder).
@@ -22,7 +59,7 @@ Work in progress on branch `feat/agentic-v2`. See [docs/UPGRADE_PLAN.md](docs/UP
 - **Inline completions rewrite**: fill-in-the-middle for models that support it, single- vs multi-line by context, type-through cache, no mid-word suggestions, overlap trimming with the text after the cursor, speed-adaptive debounce, respects `editor.inlineSuggest.enabled`.
 - Integration tests run in a real VS Code (`npm test`).
 
-### Phase 4 — MCP
+### MCP
 - **MCP client** (official SDK) with stdio, Streamable HTTP and SSE transports (URL-only configs try HTTP, then SSE).
 - **Reads every common config format** and merges them (later wins): `~/.codepilot/mcp.json`, VS Code user `mcp.json` / `mcp` setting, `.mcp.json` (Claude), `.cursor/mcp.json`, `.vscode/mcp.json`, `.codepilot/mcp.json`, and `ai-assistant.mcp.servers`. JSON with comments, `${workspaceFolder}`, `${env:…}`, `${input:…}` (asked once, stored in SecretStorage) and `envFile` are supported. Config files are watched and servers restart when they change.
 - **Workspace trust**: servers defined in a workspace don't start until you trust them; trust is tied to the exact command / URL.
@@ -30,7 +67,7 @@ Work in progress on branch `feat/agentic-v2`. See [docs/UPGRADE_PLAN.md](docs/UP
 - **MCP prompts** appear as `/mcp.<server>.<prompt>` slash commands (arguments are asked for, the result goes into the composer).
 - **MCP panel** (plug icon in the chat title bar): status, errors, logs, start/stop/restart, enable/disable servers, per-tool toggles, add/edit config.
 
-### Phase 3 — Context and history
+### Context and history
 - **Automatic compaction**: when a chat approaches the model's context window, older messages are summarized (goal, decisions, work done, current state, next steps) and the model continues from the summary. `/compact`, the context meter or *CodePilot: Compact Chat* do it on demand. A divider in the chat shows where the summary starts.
 - Older tool output is shortened before being re-sent, so long agent sessions use far less context.
 - **@-mentions**: attach files, folders, the current selection / file, or the Problems list; drag files from the Explorer; paste or drop images for vision models (with a warning for models that can't see images).
@@ -39,7 +76,7 @@ Work in progress on branch `feat/agentic-v2`. See [docs/UPGRADE_PLAN.md](docs/UP
 - **Chat history**: automatic titles (utility model), edit-and-resend for earlier messages (offers to revert later file changes), retry, export to Markdown, workspace filter in the history panel.
 - Slash commands: `/compact`, `/new`, `/retry`, `/export`.
 
-### Phase 2 — Edits, commands, permissions
+### Edits, commands, permissions
 - **Agent can change code**: `edit_file` (exact search/replace, CRLF-safe, clear errors for missing/ambiguous snippets) and `write_file`. Edits go through the editor, so open files update and stay in sync.
 - **`run_command`**: runs in a hidden, non-interactive process with live output in the chat, exit code, timeout (`ai-assistant.commands.timeoutSeconds`), Stop support and *Open in terminal*.
 - **Permission modes**: *Manual* (ask before every change/command), *Auto* (workspace edits and safe commands run automatically, risky ones ask; unknown commands can be checked by a model), *Custom* (only allow rules run automatically).
@@ -48,7 +85,7 @@ Work in progress on branch `feat/agentic-v2`. See [docs/UPGRADE_PLAN.md](docs/UP
 - **Checkpoints & undo**: files are snapshotted before a turn changes them; a "Changed N files · Undo" bar restores them.
 - Tool cards show diffs for edits, live command output, and how each action was approved.
 
-### Phase 1 — Agent core
+### Agent core
 - **Ask / Plan / Agent modes** with a mode picker in the composer. Modes are enabled per model from its detected capabilities; unavailable modes explain why and suggest tool-capable models. Plan/Agent fall back to Ask (with a notice) on models without tool support.
 - **Agent loop**: the model can call tools over multiple steps; read-only tools run in parallel; unknown tools / invalid arguments are reported back to the model so it can correct itself; configurable step limit with an automatic final summary and a *Continue* button.
 - **Read-only tools**: `read_file` (line ranges), `list_dir`, `glob`, `grep` (VS Code's bundled ripgrep, with a built-in fallback), `get_diagnostics`, `todo_write`. All confined to the workspace and honouring `.gitignore` / `files.exclude`.
@@ -57,7 +94,7 @@ Work in progress on branch `feat/agentic-v2`. See [docs/UPGRADE_PLAN.md](docs/UP
 - New settings: `ai-assistant.agent.defaultMode`, `agent.maxSteps`, `agent.compatToolCalling`.
 - Core unit tests (`npm run test:unit`) running without VS Code.
 
-### Phase 0 — Foundation
+### Foundation
 - **Chat moved to the activity bar sidebar** with a new React UI (bundled locally, strict CSP, sanitized markdown, theme-aware syntax highlighting, copy / insert / new-file actions on code blocks).
 - **Conversations now have memory**: the full history is sent to the model via Ollama `/api/chat` (v1 sent only the latest prompt).
 - Fixed streaming that could drop tokens when network chunks split JSON lines.

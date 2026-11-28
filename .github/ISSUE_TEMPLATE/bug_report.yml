@@ -1,0 +1,47 @@
+name: Bug report
+description: Something doesn't work as expected
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Thanks for reporting! Please check [Troubleshooting](https://github.com/nishant9083/ai-assistant/blob/main/docs/troubleshooting.md) first.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What did you do, what did you expect, and what happened instead?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Select model …, Agent mode
+        2. Ask "…"
+        3. …
+  - type: input
+    id: version
+    attributes:
+      label: CodePilot version
+      placeholder: 2.0.0
+    validations:
+      required: true
+  - type: input
+    id: vscode
+    attributes:
+      label: VS Code version and OS
+      placeholder: VS Code 1.98, Windows 11
+    validations:
+      required: true
+  - type: input
+    id: model
+    attributes:
+      label: Provider and model
+      placeholder: Ollama 0.6, qwen3:8b (GPU)
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: 'Relevant lines from **CodePilot: Show Logs**. Remove anything private.'
+      render: text

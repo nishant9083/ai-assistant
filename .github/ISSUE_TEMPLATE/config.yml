@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Question or idea
+    url: https://github.com/nishant9083/ai-assistant/discussions
+    about: Ask questions and discuss ideas in Discussions.
+  - name: Security vulnerability
+    url: https://github.com/nishant9083/ai-assistant/security/advisories/new
+    about: Please report security problems privately.
+  - name: Documentation
+    url: https://github.com/nishant9083/ai-assistant/tree/main/docs
+    about: Setup, settings and troubleshooting.
