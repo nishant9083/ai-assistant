@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { ModelSummary } from '../../../src/core/protocol/models';
 import { post } from '../vscode';
+import { BotIcon } from './BotIcon';
 
 export function formatTokens(n: number): string {
   return n >= 1024 ? `${Math.round(n / 1024)}K` : String(n);
@@ -158,7 +159,7 @@ export function ModelPicker({ models, current, disabled }: { models: ModelSummar
   return (
     <div className="model-picker" ref={ref}>
       <button className="chip-btn" disabled={disabled} onClick={() => setOpen(o => !o)} title="Select model">
-        <span className="codicon codicon-hubot" />
+        <BotIcon size={14} className="model-picker-bot" />
         <span className="model-name">{current || 'Select model'}</span>
         <span className="codicon codicon-chevron-down" />
       </button>

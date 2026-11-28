@@ -63,7 +63,7 @@ export class ModelStatusBar implements vscode.Disposable {
       return;
     }
     const model = this.controller.currentModel;
-    const busy = this.controller.busy ? '$(loading~spin) ' : '$(hubot) ';
+    const busy = this.controller.busy ? '$(loading~spin) ' : '$(codepilot-bot) ';
     this.item.text = busy + (model || 'No model');
     const summary = this.controller.modelSummaries.find(m => m.id === model);
     this.item.tooltip = new vscode.MarkdownString(

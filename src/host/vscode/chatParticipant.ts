@@ -266,10 +266,8 @@ export function registerChatParticipant(context: vscode.ExtensionContext, contro
   };
 
   const participant = vscode.chat.createChatParticipant(PARTICIPANT_ID, handler);
-  participant.iconPath = {
-    light: vscode.Uri.joinPath(context.extensionUri, 'resources', 'icons', 'bot-light.svg'),
-    dark: vscode.Uri.joinPath(context.extensionUri, 'resources', 'icons', 'bot-dark.svg'),
-  };
+  // the bot glyph from resources/codepilot.ttf (contributes.icons), coloured by the theme
+  participant.iconPath = new vscode.ThemeIcon('codepilot-bot');
   participant.followupProvider = {
     provideFollowups: () => [],
   };

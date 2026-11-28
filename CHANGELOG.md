@@ -46,7 +46,8 @@ CodePilot 2 is a rewrite: from a chat window for Ollama into a local-first codin
 - Recommended models sized to the machine's memory with one-click download and progress (chat view and
   *CodePilot: Download Model…*); *Install Ollama* link when the server can't be reached.
 - *Get started with CodePilot* walkthrough.
-- The bot mark is used in the chat view and for `@codepilot`.
+- The bot mark is used throughout: activity bar, chat view, `@codepilot`, status bar and command icons (an icon font,
+  `resources/codepilot.ttf`).
 - User documentation in `docs/` and a generated settings reference; CONTRIBUTING, Code of Conduct, security policy,
   issue / PR templates and CI on Windows, macOS and Linux.
 - Fixed: deleting (or pruning) a chat now also deletes its saved checkpoints.

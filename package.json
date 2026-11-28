@@ -39,6 +39,15 @@
   ],
   "main": "./dist/extension.js",
   "contributes": {
+    "icons": {
+      "codepilot-bot": {
+        "description": "CodePilot",
+        "default": {
+          "fontPath": "resources/codepilot.ttf",
+          "fontCharacter": "\\E000"
+        }
+      }
+    },
     "viewsContainers": {
       "activitybar": [
         {
@@ -62,7 +71,7 @@
         "command": "ai-assistant.openChat",
         "title": "Open Chat",
         "category": "CodePilot",
-        "icon": "$(comment-discussion)"
+        "icon": "$(codepilot-bot)"
       },
       {
         "command": "ai-assistant.newChat",
@@ -92,7 +101,7 @@
         "command": "ai-assistant.selectModel",
         "title": "Select Model",
         "category": "CodePilot",
-        "icon": "$(hubot)"
+        "icon": "$(codepilot-bot)"
       },
       {
         "command": "ai-assistant.refreshModels",
