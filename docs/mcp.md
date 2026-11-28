@@ -94,6 +94,8 @@ source and tools, and lets you:
 
 - Tools appear to the model as `mcp__<server>__<tool>`. Tools marked read-only by the server are treated like reads;
   others need approval unless a [rule](permissions.md#rules) allows them, e.g. `mcp__github__get_*`.
+- Images in tool results (browser screenshots, rendered charts, …) are passed to the model if it can see images; see
+  [Images](tools.md#images).
 - Prompts offered by a server become slash commands: `/mcp.<server>.<prompt>`.
 - `ai-assistant.mcp.toolTimeoutSeconds` limits a single call (default 120 s). `ai-assistant.mcp.enabled: false`
   disables MCP entirely.

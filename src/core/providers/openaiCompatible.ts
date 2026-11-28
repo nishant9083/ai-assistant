@@ -1,4 +1,5 @@
 import { Message, newId, renderAttachment } from '../protocol/messages';
+import { toolImageCaption } from '../util/images';
 import { ChatChunk, ChatRequest, GenerateRequest, LLMProvider, ModelCapabilities, ModelInfo, ProviderError } from './types';
 
 export interface OpenAICompatibleOptions {
@@ -24,6 +25,18 @@ export function toOpenAIMessages(messages: Message[]): OAIMessage[] {
       for (const p of m.parts) {
         if (p.type === 'tool_result') {
           out.push({ role: 'tool', tool_call_id: p.callId, content: p.content });
+        }
+      }
+      // tool messages are text-only in this API: images follow as a user message, after all results
+      for (const p of m.parts) {
+        if (p.type === 'tool_result' && p.images?.length) {
+          out.push({
+            role: 'user',
+            content: [
+              { type: 'text', text: toolImageCaption(p) },
+              ...p.images.map(i => ({ type: 'image_url', image_url: { url: `data:${i.mimeType};base64,${i.data}` } })),
+            ],
+          });
         }
       }
       continue;

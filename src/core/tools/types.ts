@@ -1,5 +1,5 @@
 import type { Host } from '../host';
-import type { ToolResultMeta } from '../protocol/messages';
+import type { ImagePart, ToolResultMeta } from '../protocol/messages';
 import type { ChatMode } from '../protocol/models';
 import type { ApprovalPreview, ToolRisk } from '../protocol/permissions';
 import type { QuestionResponse, UserQuestion } from '../protocol/questions';
@@ -25,6 +25,8 @@ export interface ToolContext {
   /** shell for run_command (undefined = auto-detected) */
   shell?: ResolvedShell;
   commandTimeoutMs: number;
+  /** the current model can see images, so tools may return them */
+  vision: boolean;
   /** ask the user questions and wait for the answers; undefined when no UI can answer */
   askUser?(questions: UserQuestion[]): Promise<QuestionResponse>;
 }
@@ -33,6 +35,8 @@ export interface ToolResult {
   content: string;
   isError?: boolean;
   meta?: ToolResultMeta;
+  /** images for the model to look at (only sent when it can see images; see util/images.ts) */
+  images?: ImagePart[];
 }
 
 export interface Tool<A = Record<string, unknown>> {

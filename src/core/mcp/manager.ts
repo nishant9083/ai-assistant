@@ -24,6 +24,7 @@ import {
   readSourceFile,
 } from './config';
 import { McpTrustStore } from './trust';
+import { McpCallResult, mcpToolResult } from './result';
 
 const CLIENT_INFO = { name: 'codepilot', version: '2.0.0' };
 const CONNECT_TIMEOUT_MS = 30_000;
@@ -435,34 +436,8 @@ export class McpManager {
         const res = (await client.callTool({ name: rt.name, arguments: args }, undefined, {
           signal: ctx.signal,
           timeout,
-        })) as {
-          content?: {
-            type: string;
-            text?: string;
-            mimeType?: string;
-            data?: string;
-            uri?: string;
-            resource?: { uri: string; text?: string };
-          }[];
-          structuredContent?: unknown;
-          isError?: boolean;
-        };
-        const parts: string[] = [];
-        for (const c of res.content ?? []) {
-          if (c.type === 'text') {
-            parts.push(c.text ?? '');
-          } else if (c.type === 'image' || c.type === 'audio') {
-            parts.push(`[${c.type} ${c.mimeType ?? ''}, ${Math.round(((c.data?.length ?? 0) * 3) / 4 / 1024)} KB]`);
-          } else if (c.type === 'resource') {
-            parts.push(c.resource?.text ?? `[resource ${c.resource?.uri}]`);
-          } else if (c.type === 'resource_link') {
-            parts.push(`[resource ${c.uri}]`);
-          }
-        }
-        if (!parts.length && res.structuredContent !== undefined) {
-          parts.push(JSON.stringify(res.structuredContent, null, 2));
-        }
-        return { content: parts.join('\n') || '(no output)', isError: res.isError === true };
+        })) as McpCallResult;
+        return mcpToolResult(res);
       },
     };
   }

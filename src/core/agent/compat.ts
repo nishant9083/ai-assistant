@@ -4,7 +4,8 @@
  * blocks in its reply; results are sent back as user messages with <tool_result> blocks.
  * Experimental: reliability depends heavily on the model.
  */
-import { Message, newId, ToolCallPart } from '../protocol/messages';
+import { ImagePart, Message, newId, Part, ToolCallPart } from '../protocol/messages';
+import { toolImageCaption } from '../util/images';
 import type { ToolSpec } from '../providers/types';
 
 const CALL_RE = /<tool_call>\s*([\s\S]*?)\s*<\/tool_call>/g;
@@ -67,14 +68,15 @@ export function parseCompatCalls(text: string): ParsedCalls {
 export function toCompatHistory(messages: Message[]): Message[] {
   return messages.map(m => {
     if (m.role === 'tool') {
-      const text = m.parts
-        .filter(p => p.type === 'tool_result')
-        .map(p => {
-          const r = p as Extract<typeof p, { type: 'tool_result' }>;
-          return `<tool_result name="${r.name}"${r.isError ? ' error="true"' : ''}>\n${r.content}\n</tool_result>`;
+      const results = m.parts.filter((p): p is Extract<Part, { type: 'tool_result' }> => p.type === 'tool_result');
+      const text = results
+        .map(r => {
+          const caption = r.images?.length ? `\n${toolImageCaption(r)}` : '';
+          return `<tool_result name="${r.name}"${r.isError ? ' error="true"' : ''}>\n${r.content}${caption}\n</tool_result>`;
         })
         .join('\n\n');
-      return { ...m, role: 'user', parts: [{ type: 'text', text }] };
+      const images: ImagePart[] = results.flatMap(r => r.images ?? []);
+      return { ...m, role: 'user', parts: [{ type: 'text', text }, ...images] };
     }
     if (m.role === 'assistant' && m.parts.some(p => p.type === 'tool_call')) {
       const text = m.parts

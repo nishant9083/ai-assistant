@@ -1,7 +1,8 @@
 import * as fs from 'fs/promises';
 import * as path from 'path';
 import { globToRegExp, loadIgnore, looksBinary, resolveInWorkspace, toPosix, walk } from '../fsutil';
-import { Tool, ToolContext, ToolError, truncate } from '../types';
+import { Tool, ToolContext, ToolError, ToolResult, truncate } from '../types';
+import { formatBytes, IMAGE_FORMATS, MAX_IMAGE_BYTES, sniffImage, UNSUPPORTED_IMAGE_EXT } from '../../util/images';
 
 const MAX_FILE_BYTES = 2 * 1024 * 1024;
 const DEFAULT_LINES = 400;
@@ -16,6 +17,36 @@ function rel(ctx: ToolContext, abs: string): string {
 
 // ------------------------------------------------------------------ read_file
 
+/** If the file is an image, return it for the model to look at (or explain why it can't). */
+async function readImageIfAny(abs: string, shown: string, size: number, ctx: ToolContext): Promise<ToolResult | undefined> {
+  const head = Buffer.alloc(16);
+  const fh = await fs.open(abs, 'r');
+  try {
+    await fh.read(head, 0, head.length, 0);
+  } finally {
+    await fh.close();
+  }
+  const mimeType = sniffImage(head);
+  if (!mimeType) {
+    return undefined;
+  }
+  if (!ctx.vision) {
+    throw new ToolError(
+      `${shown} is an image, but the current model cannot see images. Tell the user: to let you look at it, they can switch to a vision model (marked with an eye in the model picker), or mark this model as vision-capable with the ai-assistant.models.overrides setting if it is.`
+    );
+  }
+  if (size > MAX_IMAGE_BYTES) {
+    throw new ToolError(
+      `${shown} is ${formatBytes(size)}; images up to ${formatBytes(MAX_IMAGE_BYTES)} can be viewed. Make a smaller copy (for example: magick "${shown}" -resize 1600x1600 smaller.png) and read that instead.`
+    );
+  }
+  const data = (await fs.readFile(abs)).toString('base64');
+  return {
+    content: `${rel(ctx, abs)}: ${mimeType.replace('image/', '').toUpperCase()} image, ${formatBytes(size)}. The image is attached below.`,
+    images: [{ type: 'image', mimeType, data }],
+  };
+}
+
 interface ReadArgs {
   path: string;
   start_line?: number;
@@ -25,7 +56,7 @@ interface ReadArgs {
 export const readFileTool: Tool<ReadArgs> = {
   name: 'read_file',
   description:
-    'Read a text file from the workspace. Returns numbered lines. For large files, read a range with start_line/end_line (1-based, inclusive).',
+    'Read a text file from the workspace. Returns numbered lines. For large files, read a range with start_line/end_line (1-based, inclusive). Also opens images (PNG, JPEG, WebP, GIF) such as screenshots, diagrams and UI mockups so you can look at them, if the current model can see images.',
   parameters: {
     type: 'object',
     properties: {
@@ -50,6 +81,15 @@ export const readFileTool: Tool<ReadArgs> = {
     }
     if (stat.isDirectory()) {
       throw new ToolError(`${a.path} is a directory. Use list_dir instead.`);
+    }
+    const image = await readImageIfAny(abs, a.path, stat.size, ctx);
+    if (image) {
+      return image;
+    }
+    if (UNSUPPORTED_IMAGE_EXT.test(abs)) {
+      throw new ToolError(
+        `${a.path} is an image in a format models can't read (they take ${IMAGE_FORMATS}). Convert it to PNG first (for example with ImageMagick: magick "${a.path}" out.png), then read the PNG.`
+      );
     }
     if (stat.size > MAX_FILE_BYTES && !a.start_line) {
       throw new ToolError(`${a.path} is ${Math.round(stat.size / 1024)} KB; read it in ranges using start_line/end_line.`);

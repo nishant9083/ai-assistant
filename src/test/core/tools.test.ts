@@ -50,6 +50,7 @@ export function ctxFor(root: string): ToolContext {
     beforeWrite: async () => undefined,
     emit: () => undefined,
     commandTimeoutMs: 30000,
+    vision: false,
   };
 }
 

@@ -61,6 +61,8 @@ export interface ToolResultPart {
   name: string;
   content: string;
   isError?: boolean;
+  /** images the tool returned (a picture read with read_file, an MCP screenshot, …) */
+  images?: ImagePart[];
   /** one-line description of the call, e.g. "Read src/app.ts" */
   summary?: string;
   durationMs?: number;

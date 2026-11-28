@@ -11,7 +11,7 @@ without asking depends on your [permissions](permissions.md).
 
 | Tool              | What it does                                     | Modes            | Needs approval                                   |
 | ----------------- | ------------------------------------------------ | ---------------- | ------------------------------------------------ |
-| `read_file`       | Read a file or a line range                      | all              | No (unless the file is sensitive)                |
+| `read_file`       | Read a file or a line range, or look at an image | all              | No (unless the file is sensitive)                |
 | `list_dir`        | List a folder                                    | all              | No                                               |
 | `glob`            | Find files by name pattern                       | all              | No                                               |
 | `grep`            | Search file contents (ripgrep)                   | all              | No                                               |
@@ -25,6 +25,24 @@ without asking depends on your [permissions](permissions.md).
 | `run_command`     | Run a shell command                              | Agent            | Manual / Custom: yes; Auto: only if judged risky |
 
 File tools only work inside the open workspace folder and respect `.gitignore` and `files.exclude`.
+
+## Images
+
+With a **vision model** (marked with an eye in the model picker), the agent can look at images by itself, not only the
+ones you attach:
+
+- `read_file` on a PNG, JPEG, WebP or GIF file (a screenshot, mockup, diagram, or a chart a script just rendered);
+- `web_fetch` on an image URL;
+- screenshots and other images returned by [MCP tools](mcp.md), for example a browser server.
+
+The images are shown as thumbnails in the tool card (click to enlarge). Limits: 5 MB per image and 4 per tool call.
+Only the 4 most recent tool images are sent with each request, because every image takes up context. The agent is told
+when an older one was left out, so it can read it again. SVG files are read as text. BMP, TIFF, HEIC and other formats
+must be converted to PNG first; the agent is told how.
+
+With a model that can't see images, `read_file` explains that a vision model is needed, and images from MCP tools are
+replaced by a short note. If your model can see images but isn't detected as such (common with OpenAI-compatible
+servers), set `"vision": true` for it in [`ai-assistant.models.overrides`](models.md).
 
 ## Commands (`run_command`)
 
@@ -59,7 +77,7 @@ Logs**). WSL's `bash.exe` is never picked automatically. In Git Bash, Windows pa
 | `brave`                           | A Brave Search API key: **CodePilot: Set Brave Search API Key**                                           |
 
 `web_fetch` converts pages to Markdown (the main content only, like a browser's reader view), follows `#section` links
-and can read long pages in parts. It refuses local and private network addresses. Text from web pages is treated as
+and can read long pages in parts. Image URLs are returned as images to vision models. It refuses local and private network addresses. Text from web pages is treated as
 information, never as instructions.
 
 Turn both off with `ai-assistant.web.enabled: false`.

@@ -1,5 +1,6 @@
 import { decodeEntities, htmlToText } from '../../util/htmlToText';
-import { Tool, ToolError, truncate } from '../types';
+import { Tool, ToolContext, ToolError, ToolResult, truncate } from '../types';
+import { formatBytes, IMAGE_FORMATS, MAX_IMAGE_BYTES, sniffImage } from '../../util/images';
 
 export interface WebSearchConfig {
   provider: 'duckduckgo' | 'searxng' | 'brave';
@@ -150,10 +151,36 @@ interface FetchArgs {
   start_index?: number;
 }
 
+/** An image URL: hand the picture to the model if it can see images. */
+async function fetchImage(res: Response, url: string, type: string, ctx: ToolContext): Promise<ToolResult> {
+  if (!ctx.vision) {
+    throw new ToolError(`${url} is an image (${type}), but the current model cannot see images.`);
+  }
+  const declared = Number(res.headers.get('content-length') ?? 0);
+  if (declared > MAX_IMAGE_BYTES) {
+    throw new ToolError(`${url} is an image of ${formatBytes(declared)}; images up to ${formatBytes(MAX_IMAGE_BYTES)} can be viewed.`);
+  }
+  const buf = new Uint8Array(await res.arrayBuffer());
+  if (buf.byteLength > MAX_IMAGE_BYTES) {
+    throw new ToolError(
+      `${url} is an image of ${formatBytes(buf.byteLength)}; images up to ${formatBytes(MAX_IMAGE_BYTES)} can be viewed.`
+    );
+  }
+  // trust the bytes over the header
+  const mimeType = sniffImage(buf);
+  if (!mimeType) {
+    throw new ToolError(`${url} is an image in a format models can't read (${type}); they take ${IMAGE_FORMATS}.`);
+  }
+  return {
+    content: `Source: ${res.url || url}\n${mimeType.replace('image/', '').toUpperCase()} image, ${formatBytes(buf.byteLength)}. The image is attached below.`,
+    images: [{ type: 'image', mimeType, data: Buffer.from(buf).toString('base64') }],
+  };
+}
+
 export const webFetchTool: Tool<FetchArgs> = {
   name: 'web_fetch',
   description:
-    'Fetch a public web page (documentation, article, issue, API reference) and return its readable text as Markdown. Long pages are cut; call again with start_index to read further.',
+    'Fetch a public web page (documentation, article, issue, API reference) and return its readable text as Markdown. Long pages are cut; call again with start_index to read further. An image URL (PNG, JPEG, WebP, GIF) is returned as an image if the current model can see images.',
   parameters: {
     type: 'object',
     properties: {
@@ -199,6 +226,9 @@ export const webFetchTool: Tool<FetchArgs> = {
       throw new ToolError(`${url} returned HTTP ${res.status} ${res.statusText}`);
     }
     const type = res.headers.get('content-type') ?? '';
+    if (/^image\//i.test(type) && !/svg/i.test(type)) {
+      return fetchImage(res, url.toString(), type, ctx);
+    }
     if (!/text|json|xml|javascript/i.test(type)) {
       throw new ToolError(`${url} is not a text page (content-type: ${type || 'unknown'}).`);
     }

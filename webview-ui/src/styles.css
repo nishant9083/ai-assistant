@@ -1295,6 +1295,34 @@ kbd {
 .chip-x:hover {
   opacity: 1;
 }
+.tool-images {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 6px 8px;
+  border-top: 1px solid var(--border);
+}
+.tool-image-thumb,
+.tool-image-full {
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: transparent;
+  cursor: zoom-in;
+  line-height: 0;
+}
+.tool-image-thumb img {
+  max-width: 160px;
+  max-height: 110px;
+  border-radius: 3px;
+}
+.tool-image-full {
+  cursor: zoom-out;
+}
+.tool-image-full img {
+  max-width: 100%;
+  border-radius: 3px;
+}
 .msg-thumb {
   max-width: 120px;
   max-height: 90px;

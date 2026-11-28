@@ -19,6 +19,7 @@ import type { AgentEvent } from './events';
 import { buildSystemPrompt } from './systemPrompt';
 import { currentShell, withShell } from '../util/shell';
 import { loadProjectRules } from '../context/projectRules';
+import { MAX_IMAGES_PER_RESULT, prepareToolImages } from '../util/images';
 
 export interface AgentDeps {
   provider: () => LLMProvider;
@@ -56,6 +57,8 @@ interface TurnState {
   originals: Map<string, string | null>;
   /** read-only / web calls already answered in this turn (cleared when something changes) */
   answered: Set<string>;
+  /** the model can see images returned by tools */
+  vision: boolean;
 }
 
 /** Read-only and web tools whose identical repeats within a turn are pointless. */
@@ -84,6 +87,8 @@ export interface ResolvedMode {
 }
 
 const CHARS_PER_TOKEN = 3.5;
+/** rough context cost of one image, in characters (~850 tokens) */
+const IMAGE_CHARS = 3000;
 
 const WRAP_UP_MESSAGE = (): Message => ({
   id: newId('m'),
@@ -179,13 +184,13 @@ function messageChars(m: Message): number {
         n += p.name.length + JSON.stringify(p.args).length;
         break;
       case 'tool_result':
-        n += p.content.length;
+        n += p.content.length + (p.images?.length ?? 0) * IMAGE_CHARS;
         break;
       case 'attachment':
         n += p.content.length + 60;
         break;
       case 'image':
-        n += 3000; // rough per-image cost
+        n += IMAGE_CHARS;
         break;
     }
   }
@@ -292,6 +297,7 @@ export class Agent {
       toolNames: tools.map(t => t.name),
       compatTools: resolved.toolCalling === 'compat' ? tools.map(toSpec) : undefined,
       editorBudgetChars: Math.floor(numCtx * CHARS_PER_TOKEN * (tools.length ? 0.1 : 0.25)),
+      vision: !!caps?.vision,
     });
     const maxSteps = cfg.agent.maxSteps > 0 ? cfg.agent.maxSteps : capabilities.runtimeOf(opts.model).processor === 'cpu' ? 12 : 25;
 
@@ -312,6 +318,7 @@ export class Agent {
       fs: createWorkspaceFs(host),
       originals: new Map(),
       answered: new Set(),
+      vision: !!caps?.vision,
     };
 
     for (let step = 0; step <= maxSteps; step++) {
@@ -445,7 +452,7 @@ export class Agent {
       const reserveForOutput = Math.min(4096, Math.floor(o.numCtx * 0.2));
       const toolSchemaTokens = estimateTokens(JSON.stringify(o.tools.map(toSpec)));
       const budget = o.numCtx - estimateTokens(o.system) - reserveForOutput - toolSchemaTokens;
-      let messages = Agent.fitHistory(working, Math.max(budget, 256));
+      let messages = Agent.fitHistory(prepareToolImages(working, { vision: !!o.caps?.vision }), Math.max(budget, 256));
       if (o.compat) {
         messages = toCompatHistory(messages);
       }
@@ -765,6 +772,7 @@ export class Agent {
       emit,
       shell: currentShell(cfg.commands.shell),
       commandTimeoutMs: Math.max(1, cfg.commands.timeoutSeconds) * 1000,
+      vision: turn.vision,
       beforeWrite: async abs => {
         if (!turn.originals.has(abs)) {
           turn.originals.set(abs, (await turn.fs.read(abs)) ?? null);
@@ -815,6 +823,7 @@ export class Agent {
         content: truncate(r.content, turn.maxResultChars),
         isError: r.isError,
         meta: r.meta,
+        images: r.images?.length ? r.images.slice(0, MAX_IMAGES_PER_RESULT) : undefined,
         durationMs: Date.now() - started,
       };
     } catch (err) {

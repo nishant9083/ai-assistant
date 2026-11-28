@@ -6,6 +6,9 @@ All notable changes to CodePilot are documented here. The format follows [Keep a
 
 ### Added
 
+- The agent can look at images by itself with a vision model: `read_file` opens PNG, JPEG, WebP and GIF files,
+  `web_fetch` opens image URLs, and screenshots from MCP tools (for example a browser) reach the model instead of a
+  placeholder. Images show as thumbnails in the tool card.
 - Set the context window per model from the model picker (Auto, a preset or a custom size). Saved as
   `ai-assistant.context.perModel`.
 

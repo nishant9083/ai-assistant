@@ -1,5 +1,6 @@
 import { Message, newId, Part, renderAttachment } from '../protocol/messages';
 import { readNdjson } from './ndjson';
+import { toolImageCaption } from '../util/images';
 import { ChatChunk, ChatRequest, GenerateRequest, LLMProvider, ModelCapabilities, ModelInfo, ProviderError, RunningModel } from './types';
 
 interface OllamaMessage {
@@ -339,9 +340,15 @@ function normalizeArgs(a: unknown): Record<string, unknown> {
 /** Convert one neutral message into one or more Ollama messages. */
 export function toOllamaMessages(m: Message): OllamaMessage[] {
   if (m.role === 'tool') {
-    return m.parts
-      .filter((p): p is Extract<Part, { type: 'tool_result' }> => p.type === 'tool_result')
-      .map(p => ({ role: 'tool', content: p.content, tool_name: p.name }));
+    const results = m.parts.filter((p): p is Extract<Part, { type: 'tool_result' }> => p.type === 'tool_result');
+    const out: OllamaMessage[] = results.map(p => ({ role: 'tool', content: p.content, tool_name: p.name }));
+    // images go in a user message after the results: chat templates often drop images on tool messages
+    for (const p of results) {
+      if (p.images?.length) {
+        out.push({ role: 'user', content: toolImageCaption(p), images: p.images.map(i => i.data) });
+      }
+    }
+    return out;
   }
   const out: OllamaMessage = { role: m.role, content: '' };
   const attachments: string[] = [];

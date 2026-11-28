@@ -1,5 +1,5 @@
 import { memo, useEffect, useRef, useState } from 'react';
-import type { ToolCallPart, ToolResultPart } from '../../../src/core/protocol/messages';
+import type { ImagePart, ToolCallPart, ToolResultPart } from '../../../src/core/protocol/messages';
 import type { ApprovalRequest } from '../../../src/core/protocol/permissions';
 import type { QuestionRequest } from '../../../src/core/protocol/questions';
 import type { ToolRun } from '../state';
@@ -79,6 +79,26 @@ function LiveOutput({ text }: { text: string }) {
     <pre className="tool-output live" ref={ref}>
       {text}
     </pre>
+  );
+}
+
+/** Images a tool returned to the model: thumbnails, click one to enlarge. */
+function ToolImages({ images }: { images: ImagePart[] }) {
+  const [enlarged, setEnlarged] = useState<number | undefined>();
+  return (
+    <div className="tool-images">
+      {enlarged !== undefined && images[enlarged] ? (
+        <button className="tool-image-full" onClick={() => setEnlarged(undefined)} title="Click to shrink">
+          <img src={`data:${images[enlarged].mimeType};base64,${images[enlarged].data}`} alt="Image the tool returned" />
+        </button>
+      ) : (
+        images.map((img, i) => (
+          <button key={i} className="tool-image-thumb" onClick={() => setEnlarged(i)} title="Seen by the model — click to enlarge">
+            <img src={`data:${img.mimeType};base64,${img.data}`} alt="Image the tool returned" />
+          </button>
+        ))
+      )}
+    </div>
   );
 }
 
@@ -190,6 +210,8 @@ export const ToolCard = memo(function ToolCard({
       {approval && <ApprovalCard request={approval} />}
 
       {liveOutput && <LiveOutput text={run!.output!} />}
+
+      {res?.images && res.images.length > 0 && <ToolImages images={res.images} />}
 
       {expanded && res && !liveOutput && (
         <div className="tool-body">

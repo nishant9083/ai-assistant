@@ -31,7 +31,9 @@ export function transcript(messages: Message[], maxChars: number): string {
           lines.push(`AGENT CALLED ${p.name} ${JSON.stringify(p.args).slice(0, 300)}`);
           break;
         case 'tool_result':
-          lines.push(`RESULT (${p.name}${p.isError ? ', error' : ''}): ${p.content.slice(0, 500)}`);
+          lines.push(
+            `RESULT (${p.name}${p.isError ? ', error' : ''}${p.images?.length ? `, ${p.images.length} image(s)` : ''}): ${p.content.slice(0, 500)}`
+          );
           break;
       }
     }
