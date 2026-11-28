@@ -58,7 +58,12 @@ export class SessionStore {
   private loaded: Promise<void> | undefined;
   private queue: Promise<unknown> = Promise.resolve();
 
-  constructor(storageDir: string, private readonly maxSessions: () => number) {
+  constructor(
+    storageDir: string,
+    private readonly maxSessions: () => number,
+    /** called after a session is deleted or pruned (e.g. to remove its checkpoints) */
+    private readonly onRemoved?: (id: string) => Promise<void>
+  ) {
     this.dir = path.join(storageDir, 'sessions');
     this.indexPath = path.join(this.dir, 'index.json');
   }
@@ -196,6 +201,7 @@ export class SessionStore {
       await fs.rm(this.fileOf(id), { force: true });
       await this.writeIndex();
     });
+    await this.onRemoved?.(id).catch(() => undefined);
     return true;
   }
 
@@ -208,6 +214,7 @@ export class SessionStore {
     for (const m of sorted.slice(max)) {
       this.index.delete(m.id);
       await fs.rm(this.fileOf(m.id), { force: true });
+      await this.onRemoved?.(m.id).catch(() => undefined);
     }
   }
 }

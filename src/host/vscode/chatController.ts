@@ -1,13 +1,14 @@
 import * as fs from 'fs';
+import * as os from 'os';
 import * as path from 'path';
 import * as vscode from 'vscode';
 import { Agent } from '../../core/agent/agent';
 import type { AgentEvent } from '../../core/agent/events';
 import { CapabilityService, ModelSummary } from '../../core/capabilities/capabilityService';
+import { recommendModels } from '../../core/capabilities/recommend';
 import type { CoreConfig } from '../../core/config/types';
-import type { Host } from '../../core/host';
 import { Message, newId, Part, textOf } from '../../core/protocol/messages';
-import type { ConnectionState, FromWebview, ToWebview, WebviewState } from '../../core/protocol/webview';
+import type { ConnectionState, FromWebview, PullState, ToWebview, WebviewState } from '../../core/protocol/webview';
 import { OllamaProvider } from '../../core/providers/ollama';
 import { OpenAICompatibleProvider } from '../../core/providers/openaiCompatible';
 import type { LLMProvider, ModelInfo } from '../../core/providers/types';
@@ -145,7 +146,7 @@ export class ChatController implements vscode.Disposable {
       this.broadcastState({ questions: this.questions.list(this.session.id) })
     );
     this.disposables.push({ dispose: offQuestions });
-    this.store = new SessionStore(host.storageDir(), () => this.config.get().history.maxSessions);
+    this.store = new SessionStore(host.storageDir(), () => this.config.get().history.maxSessions, id => this.checkpoints.deleteSession(id));
     this.session = this.store.create({ workspaceId: host.workspaceId() });
     this.connection = { status: 'connecting', provider: this.provider.displayName, baseUrl: this.providerUrl(config.get()) };
 
@@ -429,6 +430,9 @@ export class ChatController implements vscode.Disposable {
       permissionMode: this.config.get().permissions.mode,
       approvals: this.approvals.list(this.session.id),
       questions: this.questions.list(this.session.id),
+      canPullModels: this.provider instanceof OllamaProvider,
+      recommendedModels: recommendModels(os.totalmem()),
+      pull: this.pullState,
       rulesFiles: this.rulesFiles(),
       mcpServers: this.mcp.list(),
       slashCommands: this.slashCommands(),
@@ -482,6 +486,72 @@ export class ChatController implements vscode.Disposable {
   }
 
   private modelInfos: ModelInfo[] = [];
+  private pullState?: PullState;
+  private pullAbort?: AbortController;
+
+  cancelPull(): void {
+    this.pullAbort?.abort();
+  }
+
+  /** Download a model with Ollama, then select it (chat) or use it for completions. */
+  async pullModel(model: string, purpose: 'chat' | 'completion' = 'chat', report?: (s: PullState) => void): Promise<boolean> {
+    model = model.trim();
+    if (!model || !(this.provider instanceof OllamaProvider)) {
+      void vscode.window.showWarningMessage('Downloading models is only possible with Ollama. Use your server\'s own tools to add models.');
+      return false;
+    }
+    if (this.pullAbort) {
+      void vscode.window.showInformationMessage(`Already downloading ${this.pullState?.model}.`);
+      return false;
+    }
+    const provider = this.provider;
+    const abort = (this.pullAbort = new AbortController());
+    let last = 0;
+    const update = (s: PullState | undefined) => {
+      this.pullState = s;
+      this.broadcastState({ pull: s });
+      if (s) {
+        report?.(s);
+      }
+    };
+    update({ model, status: 'starting' });
+    this.host.log.info(`Pulling ${model}`);
+    try {
+      await provider.pull(
+        model,
+        p => {
+          const now = Date.now();
+          if (now - last > 250 || p.fraction === 1) {
+            last = now;
+            update({ model, status: p.status, fraction: p.fraction });
+          }
+        },
+        abort.signal
+      );
+      update(undefined);
+      this.host.log.info(`Pulled ${model}`);
+      if (purpose === 'completion') {
+        if (!this.config.get().models.completion) {
+          await this.config.update('models.completion', model);
+        }
+        await this.refreshModels();
+      } else {
+        await this.refreshModels();
+        await this.selectModel(model);
+      }
+      void vscode.window.showInformationMessage(`${model} is ready${purpose === 'completion' ? ' for inline completions' : ''}.`);
+      return true;
+    } catch (err) {
+      const cancelled = abort.signal.aborted;
+      const error = cancelled ? 'Download cancelled.' : (err as Error).message;
+      this.host.log.warn(`Pull of ${model} failed: ${error}`);
+      update({ model, status: 'failed', error });
+      setTimeout(() => this.pullState?.model === model && !this.pullAbort && update(undefined), cancelled ? 1500 : 15000);
+      return false;
+    } finally {
+      this.pullAbort = undefined;
+    }
+  }
 
   private async doRefreshModels(): Promise<void> {
     const baseUrl = this.providerUrl(this.config.get());
@@ -512,7 +582,7 @@ export class ChatController implements vscode.Disposable {
       this.host.log.warn(`Model refresh failed: ${this.connection.error}`);
     }
     this.rebuildSummaries();
-    this.broadcastState({ connection: this.connection, models: this.models, currentModel: this.currentModel });
+    this.broadcastState({ connection: this.connection, models: this.models, currentModel: this.currentModel, canPullModels: this.provider instanceof OllamaProvider });
     this.stateEmitter.fire();
   }
 
@@ -638,6 +708,17 @@ export class ChatController implements vscode.Disposable {
         break;
       case 'refresh_models':
         await this.refreshModels();
+        break;
+      case 'pull_model':
+        await this.pullModel(msg.model, msg.purpose);
+        break;
+      case 'cancel_pull':
+        this.pullAbort?.abort();
+        break;
+      case 'open_external':
+        if (/^https:\/\//.test(msg.url)) {
+          await vscode.env.openExternal(vscode.Uri.parse(msg.url));
+        }
         break;
       case 'open_settings':
         await vscode.commands.executeCommand('workbench.action.openSettings', '@ext:nishant-vscode-ext.code-pilot');

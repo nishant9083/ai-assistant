@@ -114,3 +114,48 @@ export async function pickModel(controller: ChatController): Promise<void> {
     await controller.selectModel(pick.id);
   }
 }
+
+/** "CodePilot: Download Model…" — recommended models for this machine, or any Ollama model name. */
+export async function pickModelToPull(controller: ChatController): Promise<void> {
+  const state = controller.fullState();
+  if (!state.canPullModels) {
+    void vscode.window.showWarningMessage('Downloading models works with Ollama. Add models with your server\'s own tools.');
+    return;
+  }
+  const installed = new Set(state.models.map(m => m.id));
+  type Item = vscode.QuickPickItem & { model?: string; purpose?: 'chat' | 'completion'; other?: boolean };
+  const items: Item[] = state.recommendedModels.map(r => ({
+    label: `${r.primary ? '$(star-full) ' : ''}${r.id}`,
+    description: `${r.size}${installed.has(r.id) ? ' · installed' : ''}`,
+    detail: r.note,
+    model: r.id,
+    purpose: r.purpose,
+  }));
+  items.push({ label: '$(edit) Another model…', detail: 'Any name from ollama.com/library, e.g. qwen3:8b or llama3.2', other: true });
+  const picked = await vscode.window.showQuickPick(items, { title: 'Download a model with Ollama', placeHolder: 'Recommended for this machine' });
+  if (!picked) {
+    return;
+  }
+  let model = picked.model;
+  if (picked.other) {
+    model = (await vscode.window.showInputBox({ title: 'Model to download', prompt: 'Ollama model name, e.g. qwen3:8b', ignoreFocusOut: true }))?.trim();
+  }
+  if (!model) {
+    return;
+  }
+  await vscode.window.withProgress(
+    { location: vscode.ProgressLocation.Notification, title: `Downloading ${model}`, cancellable: true },
+    async (progress, token) => {
+      token.onCancellationRequested(() => controller.cancelPull());
+      let done = 0;
+      await controller.pullModel(model!, picked.purpose ?? 'chat', s => {
+        const pct = s.fraction !== undefined ? Math.round(s.fraction * 100) : undefined;
+        const increment = pct !== undefined && pct > done ? pct - done : 0;
+        if (pct !== undefined) {
+          done = Math.max(done, pct);
+        }
+        progress.report({ message: `${s.status}${pct !== undefined ? ` ${pct}%` : ''}`, increment });
+      });
+    }
+  );
+}

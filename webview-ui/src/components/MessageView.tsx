@@ -4,6 +4,7 @@ import type { ApprovalRequest } from '../../../src/core/protocol/permissions';
 import type { QuestionRequest } from '../../../src/core/protocol/questions';
 import type { ToolRun } from '../state';
 import { post } from '../vscode';
+import { BotIcon } from './BotIcon';
 import { Markdown } from './Markdown';
 import { ToolCard } from './ToolCard';
 
@@ -167,6 +168,7 @@ export const MessageView = memo(function MessageView({
       )}
       {!streaming && showFooter && (
         <div className="msg-footer">
+          <BotIcon size={13} className="msg-bot" />
           {message.model && <span className="msg-model">{message.model}</span>}
           {message.usage?.tokensPerSecond && <span className="msg-model">{Math.round(message.usage.tokensPerSecond)} tok/s</span>}
           <CopyButton message={message} />

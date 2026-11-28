@@ -49,6 +49,8 @@ export const initialState: UiState = {
   permissionMode: 'manual',
   approvals: [],
   questions: [],
+  canPullModels: false,
+  recommendedModels: [],
   rulesFiles: [],
   toolRuns: {},
   notices: [],

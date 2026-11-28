@@ -1,20 +1,37 @@
-.vscode/**
-.vscode-test/**
+# Sources and build inputs (the extension ships the bundles in dist/)
 src/**
 webview-ui/**
 out/**
-docs/**
+scripts/**
 node_modules/**
-.gitignore
-.yarnrc
 webpack.config.js
-vsc-extension-quickstart.md
-**/tsconfig.json
-**/*.map
-**/*.ts
-**/.vscode-test.*
 eslint.config.mjs
-.git/**
+**/tsconfig.json
+**/*.ts
+**/*.map
+
+# Tests and tooling
+.vscode/**
+.vscode-test/**
+**/.vscode-test.*
 .github/**
-screenshots/**
-examples/**
+.git/**
+.gitignore
+.gitattributes
+.editorconfig
+.prettierrc.json
+.prettierignore
+.yarnrc
+*.vsix
+
+# Docs for the website / contributors (README, CHANGELOG and LICENSE are packaged)
+docs/**
+CONTRIBUTING.md
+CODE_OF_CONDUCT.md
+SECURITY.md
+AGENTS.md
+
+# Unused images
+resources/image.png
+resources/bot.png
+resources/bot128_white.png

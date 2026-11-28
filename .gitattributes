@@ -1,0 +1,9 @@
+# Keep LF in the repository and working tree on every OS (matches .editorconfig / Prettier)
+* text=auto eol=lf
+
+*.png binary
+*.ico binary
+*.ttf binary
+*.woff binary
+*.woff2 binary
+*.vsix binary

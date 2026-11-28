@@ -5,6 +5,7 @@ import type { AgentEvent } from '../agent/events';
 import type { ChatMode, ModelSummary, SessionMeta } from './models';
 import type { ApprovalDecision, ApprovalRequest, CheckpointInfo, PermissionMode } from './permissions';
 import type { QuestionRequest, QuestionResponse } from './questions';
+import type { RecommendedModel } from '../capabilities/recommend';
 import type { McpServerView } from './mcp';
 import type { Message } from './messages';
 
@@ -14,6 +15,15 @@ export interface ConnectionState {
   baseUrl: string;
   error?: string;
   version?: string;
+}
+
+/** A model download in progress (Ollama). */
+export interface PullState {
+  model: string;
+  status: string;
+  /** 0–1 when known */
+  fraction?: number;
+  error?: string;
 }
 
 export interface SessionView {
@@ -71,6 +81,11 @@ export interface WebviewState {
   approvals: ApprovalRequest[];
   /** ask_user questions waiting for the user in this session */
   questions: QuestionRequest[];
+  /** the provider can download models (Ollama) */
+  canPullModels: boolean;
+  /** suggested models for this machine (shown when none are installed) */
+  recommendedModels: RecommendedModel[];
+  pull?: PullState;
   settings: { showThinking: boolean };
 }
 
@@ -111,6 +126,9 @@ export type FromWebview =
   | { type: 'open_file'; path: string; line?: number }
   | { type: 'open_terminal'; command: string; cwd?: string }
   | { type: 'refresh_models' }
+  | { type: 'pull_model'; model: string; purpose?: 'chat' | 'completion' }
+  | { type: 'cancel_pull' }
+  | { type: 'open_external'; url: string }
   | { type: 'open_settings' }
   | { type: 'insert_code'; code: string }
   | { type: 'new_file'; code: string; language?: string };

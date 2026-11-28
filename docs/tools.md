@@ -1,0 +1,77 @@
+---
+title: Tools
+---
+
+# Tools
+
+Tools are what the agent uses to act. Which tools a model gets depends on the [mode](chat.md#modes); whether a call runs
+without asking depends on your [permissions](permissions.md).
+
+## Built-in tools
+
+| Tool | What it does | Modes | Needs approval |
+|---|---|---|---|
+| `read_file` | Read a file or a line range | all | No (unless the file is sensitive) |
+| `list_dir` | List a folder | all | No |
+| `glob` | Find files by name pattern | all | No |
+| `grep` | Search file contents (ripgrep) | all | No |
+| `get_diagnostics` | Errors and warnings from the Problems panel | all | No |
+| `todo_write` | Keep a task list for the current job | Plan, Agent | No |
+| `ask_user` | Ask you up to 4 questions with suggested answers | all | No |
+| `web_search` | Search the web | all (if enabled) | In Auto mode: no |
+| `web_fetch` | Read a public web page as Markdown | all (if enabled) | Yes, unless allowed by a rule |
+| `edit_file` | Replace an exact piece of text in a file | Agent | Manual / Custom: yes; Auto: no |
+| `write_file` | Create a file or replace its content | Agent | Manual / Custom: yes; Auto: no |
+| `run_command` | Run a shell command | Agent | Manual / Custom: yes; Auto: only if judged risky |
+
+File tools only work inside the open workspace folder and respect `.gitignore` and `files.exclude`.
+
+## Commands (`run_command`)
+
+- Commands run in a **hidden process** with no input, in the workspace folder. Their output streams live into the tool
+  card; **Open in terminal** re-runs a command in a visible terminal.
+- Commands are killed after `ai-assistant.commands.timeoutSeconds` (default 120 s). The agent is told not to start
+  servers or watch modes.
+- Colours and pagers are switched off (`CI=1`, `NO_COLOR=1`, `GIT_PAGER=cat`) so output stays readable.
+
+### Which shell
+
+`ai-assistant.commands.shell` decides the shell. The model is told which shell it is, so it writes matching syntax.
+
+| Value | Shell |
+|---|---|
+| `auto` (default) | **Windows:** Git Bash → PowerShell 7 → Windows PowerShell → cmd. **macOS / Linux:** bash → zsh → PowerShell 7 → sh |
+| `gitbash`, `bash`, `zsh`, `sh`, `fish`, `pwsh`, `powershell`, `cmd` | That shell, if installed |
+| A path | e.g. `C:\Program Files\Git\bin\bash.exe` or `/opt/homebrew/bin/bash` |
+
+If the configured shell isn't found, `auto` is used and a warning goes to the CodePilot log (**CodePilot: Show
+Logs**). WSL's `bash.exe` is never picked automatically. In Git Bash, Windows paths written with backslashes
+(`C:\Users\me`) are converted to forward slashes before the command runs.
+
+## Web tools
+
+`web_search` uses DuckDuckGo by default — no account needed. Alternatives:
+
+| `ai-assistant.web.searchProvider` | Setup |
+|---|---|
+| `duckduckgo` | None (may rate-limit heavy use) |
+| `searxng` | Your own SearXNG instance; set `ai-assistant.web.searxngUrl` and enable the `json` format on the instance |
+| `brave` | A Brave Search API key: **CodePilot: Set Brave Search API Key** |
+
+`web_fetch` converts pages to Markdown (the main content only, like a browser's reader view), follows `#section` links
+and can read long pages in parts. It refuses local and private network addresses. Text from web pages is treated as
+information, never as instructions.
+
+Turn both off with `ai-assistant.web.enabled: false`.
+
+## Asking you questions (`ask_user`)
+
+When a decision is genuinely yours — an ambiguous requirement, a trade-off between approaches, a risky step — the agent
+can ask. Each question has one or two suggested answers and an *Other* field for your own. Your answers go straight back
+to the agent. **Skip** tells it to continue with sensible defaults. In `@codepilot` chat the questions appear as a
+picker at the top of the window.
+
+## MCP tools
+
+Tools from [MCP servers](mcp.md) appear as `mcp__<server>__<tool>`. Their approval follows the server's own hints
+(read-only tools are treated like reads) and your rules, e.g. `mcp__github__*`.

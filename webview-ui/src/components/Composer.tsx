@@ -1,4 +1,4 @@
-import { ClipboardEvent, DragEvent, KeyboardEvent, useEffect, useMemo, useRef, useState } from 'react';
+import { ClipboardEvent, DragEvent, KeyboardEvent, useEffect, useRef, useState } from 'react';
 import type { AttachmentRef, MentionItem } from '../../../src/core/protocol/webview';
 import type { UiState } from '../state';
 import { post } from '../vscode';
@@ -96,6 +96,8 @@ export function Composer({ state, onCancelEdit }: { state: UiState; onCancelEdit
       setText(t => (t ? t + '\n' : '') + state.prefill!.text);
       ref.current?.focus();
     }
+    // runs once per prefill request (identified by its nonce), not when other fields change
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state.prefill?.nonce]);
   useEffect(() => {
     if (state.editing) {
@@ -103,6 +105,8 @@ export function Composer({ state, onCancelEdit }: { state: UiState; onCancelEdit
       setChips([]);
       ref.current?.focus();
     }
+    // runs once per edit request (identified by its nonce)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state.editing?.nonce]);
 
   // ------------------------------------------------------------ popups
@@ -163,7 +167,8 @@ export function Composer({ state, onCancelEdit }: { state: UiState; onCancelEdit
     }
   };
 
-  const items = useMemo(() => {
+  // recomputed every render: cheap, and the pick callbacks always see the current state
+  const items = (() => {
     if (!popup) {
       return [];
     }
@@ -190,7 +195,7 @@ export function Composer({ state, onCancelEdit }: { state: UiState; onCancelEdit
       icon: m.kind === 'file' ? 'file' : m.kind === 'folder' ? 'folder' : m.kind === 'problems' ? 'warning' : 'selection',
       pick: () => pickMention(m),
     }));
-  }, [popup, state.mentionResults, text, chips]);
+  })();
 
   useEffect(() => setSelected(0), [items.length, popup?.kind]);
 

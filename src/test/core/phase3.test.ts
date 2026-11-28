@@ -115,6 +115,28 @@ suite('core: attachments & sessions', () => {
   });
 });
 
+suite('core: session cleanup', () => {
+  test('deleting or pruning a session removes its checkpoints', async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cp-sessions-'));
+    const removed: string[] = [];
+    const store = new SessionStore(dir, () => 2, async id => {
+      removed.push(id);
+    });
+    const ids: string[] = [];
+    for (let i = 0; i < 3; i++) {
+      const s = store.create({});
+      s.messages.push(user(`m${i}`));
+      await store.save(s);
+      await new Promise(r => setTimeout(r, 5)); // distinct updatedAt for pruning order
+      ids.push(s.id);
+    }
+    assert.deepStrictEqual(removed, [ids[0]], 'oldest pruned past maxSessions');
+    await store.delete(ids[2]);
+    assert.deepStrictEqual(removed, [ids[0], ids[2]]);
+    fs.rmSync(dir, { recursive: true, force: true });
+  });
+});
+
 suite('core: agent context handling', () => {
   test('older tool results are shortened, the current turn is not', async () => {
     const env = setup([[{ type: 'text', text: 'ok' }]]);

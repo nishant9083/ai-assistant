@@ -128,6 +128,78 @@ pre {
   border-color: var(--vscode-inputValidation-errorBorder);
   background: var(--vscode-inputValidation-errorBackground);
 }
+.banner.info {
+  border-color: var(--vscode-inputValidation-infoBorder, var(--border));
+  background: var(--vscode-inputValidation-infoBackground, transparent);
+}
+.progress {
+  height: 4px;
+  margin-top: 6px;
+  border-radius: 2px;
+  overflow: hidden;
+  background: var(--vscode-progressBar-background, var(--accent));
+  background: color-mix(in srgb, var(--vscode-progressBar-background, #0e70c0) 25%, transparent);
+}
+.progress-bar {
+  height: 100%;
+  background: var(--vscode-progressBar-background, #0e70c0);
+  transition: width 0.25s;
+}
+.progress-bar.indeterminate {
+  width: 30%;
+  animation: progress-slide 1.2s ease-in-out infinite;
+}
+@keyframes progress-slide {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(340%);
+  }
+}
+
+/* ---------------------------------------------------------------- onboarding */
+
+.model-setup {
+  width: 100%;
+  max-width: 420px;
+  margin: 8px auto;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  text-align: left;
+}
+.model-setup p {
+  margin: 4px 0 8px;
+}
+.model-setup ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.model-setup li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 0;
+  border-top: 1px solid var(--border);
+}
+.setup-model {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+.setup-name {
+  font-weight: 600;
+}
+.setup-name .codicon {
+  color: var(--vscode-charts-yellow, var(--accent));
+}
+.setup-note,
+.model-setup .small {
+  font-size: 12px;
+}
 .banner-body {
   flex: 1;
   min-width: 0;
@@ -408,7 +480,10 @@ pre {
   text-align: center;
 }
 .empty-logo {
-  font-size: 40px !important;
+  opacity: 0.75;
+}
+.msg-bot {
+  flex: none;
   opacity: 0.7;
 }
 .empty h2 {

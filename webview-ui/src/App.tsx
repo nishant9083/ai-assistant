@@ -2,12 +2,14 @@ import { Fragment, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useS
 import type { Message, ToolCallPart, ToolResultPart } from '../../src/core/protocol/messages';
 import type { ApprovalRequest, CheckpointInfo } from '../../src/core/protocol/permissions';
 import type { QuestionRequest } from '../../src/core/protocol/questions';
+import { BotIcon } from './components/BotIcon';
 import { Composer } from './components/Composer';
 import { Markdown } from './components/Markdown';
 import { HistoryPanel } from './components/HistoryPanel';
 import { McpPanel } from './components/McpPanel';
 import { MessageView, ToolContext } from './components/MessageView';
 import { MODE_INFO } from './components/ModeSelector';
+import { ModelSetup, PullBanner } from './components/Onboarding';
 import { TodoItem, TodoList, todosOf } from './components/ToolCard';
 import { initialState, reducer, UiState } from './state';
 import { onMessage, post } from './vscode';
@@ -26,7 +28,11 @@ function ConnectionBanner({ state }: { state: UiState }) {
         <div className="muted">
           {c.provider === 'Ollama' ? (
             <>
-              Make sure Ollama is installed and running (<code>ollama serve</code>), or change the server URL in settings.
+              Make sure Ollama is installed and running (start the Ollama app, or run <code>ollama serve</code>), or change the server URL in
+              settings.{' '}
+              <button className="link-btn" onClick={() => post({ type: 'open_external', url: 'https://ollama.com/download' })}>
+                Install Ollama
+              </button>
             </>
           ) : (
             <>Make sure {c.provider} is running at <code>{c.baseUrl}</code> with its server enabled, or change the URL in settings.</>
@@ -46,7 +52,7 @@ function EmptyState({ state }: { state: UiState }) {
   const modeAvail = model?.modes.find(m => m.mode === state.mode);
   return (
     <div className="empty">
-      <div className="empty-logo codicon codicon-hubot" />
+      <BotIcon size={44} className="empty-logo" />
       <h2>CodePilot</h2>
       <p className="muted">
         <span className={`codicon codicon-${MODE_INFO[state.mode].icon}`} /> {MODE_INFO[state.mode].label} mode —{' '}
@@ -57,11 +63,7 @@ function EmptyState({ state }: { state: UiState }) {
           <span className="codicon codicon-book" /> Using {state.rulesFiles.join(', ')}
         </p>
       )}
-      {state.connection.status === 'connected' && state.models.length === 0 && (
-        <p className="muted">
-          No chat models found. Pull one, e.g. <code>ollama pull qwen2.5-coder:7b</code>, then refresh.
-        </p>
-      )}
+      <ModelSetup state={state} />
       {model && modeAvail && !modeAvail.available && (
         <p className="hint">
           <span className="codicon codicon-info" /> {modeAvail.reason}, so this chat will use Ask mode. Choose a model with the{' '}
@@ -294,6 +296,7 @@ export function App() {
       )}
       {state.mcpOpen && <McpPanel servers={state.mcpServers} onClose={() => dispatch({ type: 'toggle_mcp', open: false })} />}
       <ConnectionBanner state={state} />
+      <PullBanner state={state} />
       <div className="messages" ref={listRef} onScroll={onScroll}>
         {!state.ready ? null : showEmpty ? (
           <EmptyState state={state} />

@@ -1,28 +1,33 @@
 {
   "name": "code-pilot",
   "displayName": "CodePilot AI Assistant",
-  "description": "Local-first agentic AI coding assistant for VS Code, powered by Ollama models",
-  "version": "2.0.0-dev",
+  "description": "Local-first AI coding agent for VS Code: chat, plan and implement changes with models running on your machine (Ollama, LM Studio, OpenAI-compatible).",
+  "version": "2.0.0",
   "publisher": "nishant-vscode-ext",
   "license": "MIT",
   "engines": {
     "vscode": "^1.98.0"
   },
   "categories": [
-    "Other",
+    "AI",
+    "Chat",
     "Programming Languages",
     "Machine Learning",
-    "Education"
+    "Other"
   ],
   "keywords": [
     "ai",
+    "agent",
     "assistant",
     "codepilot",
     "ollama",
+    "lm studio",
+    "local llm",
     "llm",
     "chat",
     "copilot",
-    "code"
+    "mcp",
+    "code completion"
   ],
   "icon": "resources/bot128.png",
   "repository": {
@@ -33,7 +38,6 @@
     "onStartupFinished"
   ],
   "main": "./dist/extension.js",
-  "files": [],
   "contributes": {
     "viewsContainers": {
       "activitybar": [
@@ -95,6 +99,12 @@
         "title": "Refresh Models",
         "category": "CodePilot",
         "icon": "$(refresh)"
+      },
+      {
+        "command": "ai-assistant.pullModel",
+        "title": "Download Model…",
+        "category": "CodePilot",
+        "icon": "$(cloud-download)"
       },
       {
         "command": "ai-assistant.stopGeneration",
@@ -265,6 +275,11 @@
           "command": "ai-assistant.refreshModels",
           "when": "view == codepilot.chatView",
           "group": "1_model@2"
+        },
+        {
+          "command": "ai-assistant.pullModel",
+          "when": "view == codepilot.chatView",
+          "group": "1_model@3"
         },
         {
           "command": "ai-assistant.openSettings",
@@ -752,22 +767,92 @@
           }
         ]
       }
+    ],
+    "walkthroughs": [
+      {
+        "id": "codepilot.gettingStarted",
+        "title": "Get started with CodePilot",
+        "description": "Run a local AI coding agent in VS Code: connect a model server, download a model and start working.",
+        "steps": [
+          {
+            "id": "server",
+            "title": "Install and start Ollama",
+            "description": "CodePilot runs models on your machine. Install Ollama (or use LM Studio / any OpenAI-compatible server) and start it.\n[Download Ollama](https://ollama.com/download)\n[Check connection](command:ai-assistant.refreshModels)",
+            "media": {
+              "markdown": "resources/walkthrough/server.md"
+            },
+            "completionEvents": [
+              "onCommand:ai-assistant.refreshModels"
+            ]
+          },
+          {
+            "id": "model",
+            "title": "Download a model",
+            "description": "Pick a model sized for this machine. Models with tool support unlock Plan and Agent mode.\n[Download a model](command:ai-assistant.pullModel)\n[Select an installed model](command:ai-assistant.selectModel)",
+            "media": {
+              "markdown": "resources/walkthrough/model.md"
+            },
+            "completionEvents": [
+              "onCommand:ai-assistant.pullModel",
+              "onCommand:ai-assistant.selectModel"
+            ]
+          },
+          {
+            "id": "chat",
+            "title": "Open the chat",
+            "description": "Ask about your code, plan a change, or let the agent implement it.\n[Open chat](command:ai-assistant.openChat)",
+            "media": {
+              "markdown": "resources/walkthrough/chat.md"
+            },
+            "completionEvents": [
+              "onCommand:ai-assistant.openChat",
+              "onView:codepilot.chatView"
+            ]
+          },
+          {
+            "id": "permissions",
+            "title": "Decide what the agent may do",
+            "description": "Manual asks before every change and command; Auto only asks for risky ones; Custom follows your rules.\n[Permission settings](command:workbench.action.openSettings?%5B%22ai-assistant.permissions%22%5D)",
+            "media": {
+              "markdown": "resources/walkthrough/permissions.md"
+            },
+            "completionEvents": [
+              "onSettingChanged:ai-assistant.permissions.mode"
+            ]
+          },
+          {
+            "id": "customize",
+            "title": "Teach it about your project",
+            "description": "Add an AGENTS.md with your conventions, reusable prompts in .codepilot/prompts, and MCP servers for extra tools.\n[Add MCP servers](command:ai-assistant.openMcpConfig)",
+            "media": {
+              "markdown": "resources/walkthrough/customize.md"
+            }
+          }
+        ]
+      }
     ]
   },
   "scripts": {
     "vscode:prepublish": "npm run package",
     "build:webview": "vite build --config webview-ui/vite.config.ts",
     "watch:webview": "vite build --watch --config webview-ui/vite.config.ts",
+    "watch:extension": "webpack --watch",
     "compile": "npm run build:webview && webpack",
     "watch": "npm run build:webview && webpack --watch",
     "package": "npm run build:webview && webpack --mode production --devtool hidden-source-map",
     "typecheck": "tsc -p . --noEmit && tsc -p webview-ui --noEmit",
+    "lint": "eslint src webview-ui/src",
+    "lint:fix": "eslint src webview-ui/src --fix",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "check": "npm run typecheck && npm run lint -- --max-warnings 0 && npm run format:check && npm run test:unit",
+    "docs:settings": "node scripts/generate-settings-doc.mjs",
     "compile-tests": "tsc -p . --outDir out",
     "watch-tests": "tsc -p . -w --outDir out",
     "pretest": "npm run compile-tests && npm run compile && npm run lint",
-    "lint": "eslint src webview-ui/src",
     "test": "vscode-test",
-    "test:unit": "tsc -p . --outDir out && mocha --ui tdd \"out/test/core/**/*.test.js\""
+    "test:unit": "tsc -p . --outDir out && mocha --ui tdd \"out/test/core/**/*.test.js\"",
+    "vsix": "vsce package"
   },
   "devDependencies": {
     "@types/mocha": "^10.0.10",
@@ -781,10 +866,14 @@
     "@vscode/codicons": "^0.0.46-24",
     "@vscode/test-cli": "^0.0.10",
     "@vscode/test-electron": "^2.4.1",
+    "@vscode/vsce": "^3.9.2",
     "dompurify": "^3.5.0",
     "eslint": "^9.21.0",
+    "eslint-config-prettier": "^10.1.9",
+    "eslint-plugin-react-hooks": "^5.2.0",
     "highlight.js": "^11.12.0",
     "marked": "^15.0.12",
+    "prettier": "^3.10.1",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "ts-loader": "^9.5.2",
@@ -798,5 +887,14 @@
     "@mozilla/readability": "^0.6.0",
     "linkedom": "^0.18.15",
     "node-html-markdown": "^2.0.0"
-  }
+  },
+  "homepage": "https://github.com/nishant9083/ai-assistant#readme",
+  "bugs": {
+    "url": "https://github.com/nishant9083/ai-assistant/issues"
+  },
+  "galleryBanner": {
+    "color": "#1e1e1e",
+    "theme": "dark"
+  },
+  "qna": "https://github.com/nishant9083/ai-assistant/discussions"
 }

@@ -258,7 +258,10 @@ export function registerChatParticipant(context: vscode.ExtensionContext, contro
   };
 
   const participant = vscode.chat.createChatParticipant(PARTICIPANT_ID, handler);
-  participant.iconPath = vscode.Uri.joinPath(context.extensionUri, 'resources', 'bot128.png');
+  participant.iconPath = {
+    light: vscode.Uri.joinPath(context.extensionUri, 'resources', 'icons', 'bot-light.svg'),
+    dark: vscode.Uri.joinPath(context.extensionUri, 'resources', 'icons', 'bot-dark.svg'),
+  };
   participant.followupProvider = {
     provideFollowups: () => [],
   };

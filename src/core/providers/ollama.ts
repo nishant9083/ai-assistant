@@ -108,6 +108,21 @@ export class OllamaProvider implements LLMProvider {
     return v.version;
   }
 
+  /** Download a model (`ollama pull`), reporting progress (0–1 once sizes are known). */
+  async pull(model: string, onProgress: (p: { status: string; fraction?: number }) => void, signal?: AbortSignal): Promise<void> {
+    const res = await this.request('/api/pull', { method: 'POST', body: JSON.stringify({ model, stream: true }), signal });
+    if (!res.body) {
+      throw new ProviderError('Ollama sent no pull progress', 'http');
+    }
+    for await (const line of readNdjson<{ status?: string; total?: number; completed?: number; error?: string }>(res.body)) {
+      if (line.error) {
+        throw new ProviderError(line.error, 'model');
+      }
+      const fraction = line.total ? Math.min(1, (line.completed ?? 0) / line.total) : undefined;
+      onProgress({ status: line.status ?? '', fraction });
+    }
+  }
+
   async listModels(signal?: AbortSignal): Promise<ModelInfo[]> {
     const data = await this.getJson<{ models: OllamaTagModel[] }>('/api/tags', signal);
     return (data.models ?? []).map(m => ({

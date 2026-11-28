@@ -1,40 +1,66 @@
-// See https://go.microsoft.com/fwlink/?LinkId=733558
-// for the documentation about the tasks.json format
+// See https://go.microsoft.com/fwlink/?LinkId=733558 for the tasks.json format.
+// The problem matchers are defined here, so no extra extension is needed.
 {
-	"version": "2.0.0",
-	"tasks": [
-		{
-			"type": "npm",
-			"script": "watch",
-			"problemMatcher": "$ts-webpack-watch",
-			"isBackground": true,
-			"presentation": {
-				"reveal": "never",
-				"group": "watchers"
-			},
-			"group": {
-				"kind": "build",
-				"isDefault": true
-			}
-		},
-		{
-			"type": "npm",
-			"script": "watch-tests",
-			"problemMatcher": "$tsc-watch",
-			"isBackground": true,
-			"presentation": {
-				"reveal": "never",
-				"group": "watchers"
-			},
-			"group": "build"
-		},
-		{
-			"label": "tasks: watch-tests",
-			"dependsOn": [
-				"npm: watch",
-				"npm: watch-tests"
-			],
-			"problemMatcher": []
-		}
-	]
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "watch",
+      "dependsOn": ["watch: extension", "watch: webview"],
+      "dependsOrder": "parallel",
+      "problemMatcher": [],
+      "group": { "kind": "build", "isDefault": true }
+    },
+    {
+      "label": "watch: extension",
+      "type": "npm",
+      "script": "watch:extension",
+      "isBackground": true,
+      "presentation": { "reveal": "never", "group": "watchers" },
+      "problemMatcher": {
+        "owner": "webpack",
+        "source": "ts",
+        "fileLocation": "absolute",
+        "pattern": [
+          { "regexp": "\\[tsl\\] (ERROR|WARNING) in (.*)\\((\\d+),(\\d+)\\)", "severity": 1, "file": 2, "line": 3, "column": 4 },
+          { "regexp": "\\s*TS(\\d+):\\s*(.*)$", "code": 1, "message": 2 }
+        ],
+        "background": { "activeBegins": true, "beginsPattern": "Compiler starting", "endsPattern": "Compiler finished" }
+      }
+    },
+    {
+      "label": "watch: webview",
+      "type": "npm",
+      "script": "watch:webview",
+      "isBackground": true,
+      "presentation": { "reveal": "never", "group": "watchers" },
+      "problemMatcher": {
+        "owner": "vite",
+        "fileLocation": "absolute",
+        "pattern": { "regexp": "^(.*?):(\\d+):(\\d+):\\s+(?:ERROR|error):\\s+(.*)$", "file": 1, "line": 2, "column": 3, "message": 4 },
+        "background": { "activeBegins": true, "beginsPattern": "build started", "endsPattern": "built in \\d+" }
+      }
+    },
+    {
+      "label": "watch: tests",
+      "type": "npm",
+      "script": "watch-tests",
+      "isBackground": true,
+      "presentation": { "reveal": "never", "group": "watchers" },
+      "problemMatcher": "$tsc-watch",
+      "group": "build"
+    },
+    {
+      "label": "unit tests",
+      "type": "npm",
+      "script": "test:unit",
+      "problemMatcher": "$tsc",
+      "group": { "kind": "test", "isDefault": true }
+    },
+    {
+      "label": "check (typecheck, lint, format, unit tests)",
+      "type": "npm",
+      "script": "check",
+      "problemMatcher": ["$tsc", "$eslint-stylish"]
+    }
+  ]
 }
