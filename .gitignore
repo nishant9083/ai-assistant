@@ -3,3 +3,6 @@ dist
 node_modules
 .vscode-test/
 *.vsix
+
+# internal planning notes (not tracked)
+docs/development/upgrade-plan.md

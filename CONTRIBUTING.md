@@ -77,8 +77,6 @@ Key ideas:
 - **Tools declare their risk** (`none`, `read`, `write`, `execute`, `network`); the `PermissionService` decides whether a
   call runs, asks or is blocked. Tools never ask for permission themselves.
 
-The design history and rationale are in [docs/development/upgrade-plan.md](docs/development/upgrade-plan.md).
-
 ### Adding a built-in tool
 
 1. Create it in `src/core/tools/builtin/` (see `misc.ts` or `askUser.ts` for small examples): name, description written

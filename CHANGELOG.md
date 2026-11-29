@@ -112,6 +112,11 @@ CodePilot 2 is a rewrite: from a chat window for Ollama into a local-first codin
 - Inline suggestions: debounced, cancellable, use native fill-in-the-middle when the model supports it.
 - Removed `axios` and `node-fetch` dependencies; core is now host-independent (prepares for a CLI).
 
+### Contributors
+
+- Nishant Verma
+- Claude (Anthropic), AI pair programmer: design and implementation of the 2.0 rewrite with Nishant
+
 ## [1.0.0] - 2023-11-29
 
 ### Added
