@@ -24,7 +24,7 @@
           { "regexp": "\\[tsl\\] (ERROR|WARNING) in (.*)\\((\\d+),(\\d+)\\)", "severity": 1, "file": 2, "line": 3, "column": 4 },
           { "regexp": "\\s*TS(\\d+):\\s*(.*)$", "code": 1, "message": 2 }
         ],
-        "background": { "activeBegins": true, "beginsPattern": "Compiler starting", "endsPattern": "Compiler finished" }
+        "background": { "activeOnStart": true, "beginsPattern": "Compiler starting", "endsPattern": "Compiler finished" }
       }
     },
     {
@@ -37,7 +37,7 @@
         "owner": "vite",
         "fileLocation": "absolute",
         "pattern": { "regexp": "^(.*?):(\\d+):(\\d+):\\s+(?:ERROR|error):\\s+(.*)$", "file": 1, "line": 2, "column": 3, "message": 4 },
-        "background": { "activeBegins": true, "beginsPattern": "build started", "endsPattern": "built in \\d+" }
+        "background": { "activeOnStart": true, "beginsPattern": "build started", "endsPattern": "built in \\d+" }
       }
     },
     {

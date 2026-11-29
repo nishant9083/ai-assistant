@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="resources/bot128.png" alt="CodePilot" width="96" height="96">
+  <img src="resources/bot_color.png" alt="CodePilot" width="96" height="96">
 </p>
 
 <h1 align="center">CodePilot</h1>
