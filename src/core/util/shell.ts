@@ -17,6 +17,8 @@ export type ShellKind = 'bash' | 'zsh' | 'sh' | 'fish' | 'pwsh' | 'powershell' |
 export const SHELL_NAMES = ['auto', 'gitbash', 'bash', 'zsh', 'sh', 'fish', 'pwsh', 'powershell', 'cmd'] as const;
 
 export interface ResolvedShell {
+  /** what the model passes as run_command's `shell` argument: bash (Git Bash on Windows), zsh, sh, fish, pwsh, powershell, cmd */
+  id: ShellKind;
   kind: ShellKind;
   /** executable to spawn */
   path: string;
@@ -263,7 +265,7 @@ export function resolveShell(setting: string | undefined, probe: ShellProbe = re
       } else if (!probe.exists(raw)) {
         warning = `Shell "${raw}" was not found.`;
       } else {
-        return { kind, path: raw, source: 'setting', ...describe(kind, probe) };
+        return { id: kind, kind, path: raw, source: 'setting', ...describe(kind, probe) };
       }
     } else if (!(SHELL_NAMES as readonly string[]).includes(name)) {
       warning = `Unknown shell "${raw}". Use one of: ${SHELL_NAMES.join(', ')}, or a path to the executable.`;
@@ -271,7 +273,7 @@ export function resolveShell(setting: string | undefined, probe: ShellProbe = re
       const found = locate(name, probe);
       if (found) {
         const kind = name === 'gitbash' || name === 'bash' ? 'bash' : (kindFromPath(found) ?? (name as ShellKind));
-        return { kind, path: found, source: 'setting', ...describe(kind, probe) };
+        return { id: kind, kind, path: found, source: 'setting', ...describe(kind, probe) };
       }
       warning = `Shell "${raw}" is not installed on this machine.`;
     }
@@ -280,6 +282,7 @@ export function resolveShell(setting: string | undefined, probe: ShellProbe = re
   const auto = autoShell(probe);
   return {
     ...auto,
+    id: auto.kind,
     source: 'auto',
     ...describe(auto.kind, probe),
     ...(warning ? { warning: `${warning} Using ${describe(auto.kind, probe).label} instead.` } : {}),
@@ -301,6 +304,75 @@ export function currentShell(setting: string | undefined): ResolvedShell {
 
 export function clearShellCache(): void {
   cache.clear();
+  listCache.clear();
+}
+
+/**
+ * Every shell installed on this machine that run_command can use, the default (from the setting)
+ * first. The model picks one per command with run_command's `shell` argument.
+ */
+export function listShells(setting: string | undefined, probe: ShellProbe = realProbe()): ResolvedShell[] {
+  const out: ResolvedShell[] = [resolveShell(setting, probe)];
+  const names =
+    probe.platform === 'win32' ? ['gitbash', 'pwsh', 'powershell', 'cmd', 'zsh', 'fish'] : ['bash', 'zsh', 'fish', 'sh', 'pwsh'];
+  const same = (a: string, b: string) => (probe.platform === 'win32' ? a.toLowerCase() === b.toLowerCase() : a === b);
+  for (const name of names) {
+    const found = locate(name, probe);
+    if (!found) {
+      continue;
+    }
+    const kind = name === 'gitbash' || name === 'bash' ? 'bash' : (kindFromPath(found) ?? (name as ShellKind));
+    // one entry per id (the model addresses shells by id) and per executable
+    if (out.some(s => s.id === kind || same(s.path, found))) {
+      continue;
+    }
+    out.push({ id: kind, kind, path: found, source: 'auto', ...describe(kind, probe) });
+  }
+  return out;
+}
+
+const listCache = new Map<string, ResolvedShell[]>();
+
+/** listShells for the current machine, cached per setting value. */
+export function availableShells(setting: string | undefined): ResolvedShell[] {
+  const key = (setting ?? '').trim();
+  let hit = listCache.get(key);
+  if (!hit) {
+    hit = listShells(key);
+    listCache.set(key, hit);
+  }
+  return hit;
+}
+
+const ALIASES: Record<string, ShellKind> = {
+  gitbash: 'bash',
+  git: 'bash',
+  powershell7: 'pwsh',
+  ps7: 'pwsh',
+  windowspowershell: 'powershell',
+  powershell51: 'powershell',
+  ps: 'powershell',
+  cmdexe: 'cmd',
+  commandprompt: 'cmd',
+};
+
+/**
+ * The shell the model asked for (by id, alias, label or executable name) among the available ones.
+ * An empty request means the default (the first). undefined when it isn't available.
+ */
+export function pickShell(shells: ResolvedShell[], requested: string | undefined): ResolvedShell | undefined {
+  const norm = (v: string) => v.toLowerCase().replace(/[\s_.()-]/g, '');
+  const want = norm(requested ?? '');
+  if (!want || want === 'default' || want === 'auto') {
+    return shells[0];
+  }
+  const id = ALIASES[want] ?? (/[\\/]/.test(requested!) ? kindFromPath(requested!.trim()) : undefined) ?? want;
+  return shells.find(s => s.id === id) ?? shells.find(s => norm(s.label) === want);
+}
+
+/** "bash (Git Bash), pwsh (PowerShell 7)" — for error messages. */
+export function shellChoices(shells: { id: string; label: string }[]): string {
+  return shells.map(s => `${s.id} (${s.label})`).join(', ');
 }
 
 /** One-line description for prompts: "Git Bash (C:\…\bash.exe)". */
@@ -408,13 +480,21 @@ export function shellInvocation(s: ResolvedShell, command: string, platform: Nod
   }
 }
 
+/** A shell offered to the model (see EnvironmentInfo.shells). */
+export interface ShellOption {
+  id: string;
+  label: string;
+  path: string;
+  syntax: string;
+}
+
 const warned = new Set<string>();
 
 /**
  * Environment info with the shell run_command really uses (never the editor's terminal setting),
  * so the system prompt and the command classifier always match what gets spawned.
  */
-export function withShell<T extends { shell?: string; shellSyntax?: string }>(
+export function withShell<T extends { shell?: string; shellSyntax?: string; shells?: ShellOption[] }>(
   env: T,
   setting: string | undefined,
   log?: { info(msg: string): void; warn(msg: string): void }
@@ -429,5 +509,6 @@ export function withShell<T extends { shell?: string; shellSyntax?: string }>(
       log.info(note);
     }
   }
-  return { ...env, shell: shellSummary(s), shellSyntax: s.syntax };
+  const shells = availableShells(setting).map(o => ({ id: o.id, label: o.label, path: o.path, syntax: o.syntax }));
+  return { ...env, shell: shellSummary(s), shellSyntax: s.syntax, shells };
 }

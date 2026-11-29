@@ -193,6 +193,12 @@ export const ToolCard = memo(function ToolCard({
             <span className="add">+{res.meta.added}</span> <span className="del">-{res.meta.removed}</span>
           </span>
         )}
+        {isCommand && (res?.meta?.shell || typeof call.args.shell === 'string') && (
+          <span className="muted tool-shell" title={res?.meta?.shellPath ?? 'Shell'}>
+            <span className="codicon codicon-terminal" />
+            {res?.meta?.shell ?? String(call.args.shell)}
+          </span>
+        )}
         {isCommand && res?.meta && res.meta.exitCode !== undefined && !res.meta.timedOut && (
           <span className={`exit ${res.meta.exitCode === 0 ? 'ok' : 'bad'}`}>exit {res.meta.exitCode ?? '?'}</span>
         )}
@@ -234,10 +240,13 @@ export const ToolCard = memo(function ToolCard({
                 <div className="tool-actions">
                   <button
                     className="link-btn"
-                    onClick={() => post({ type: 'open_terminal', command: res.meta!.command!, cwd: res.meta!.cwd })}
+                    onClick={() =>
+                      post({ type: 'open_terminal', command: res.meta!.command!, cwd: res.meta!.cwd, shellPath: res.meta!.shellPath })
+                    }
                   >
-                    Open in terminal
+                    Open in terminal{res.meta.shell ? ` (${res.meta.shell})` : ''}
                   </button>
+                  {res.meta.envs && <span className="muted">Active: {res.meta.envs}</span>}
                 </div>
               )}
             </>

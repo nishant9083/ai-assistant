@@ -46,6 +46,8 @@ export interface CoreConfig {
     timeoutSeconds: number;
     /** 'auto' (or empty), a shell name (gitbash, bash, zsh, sh, fish, pwsh, powershell, cmd) or an executable path — see util/shell.ts */
     shell: string;
+    /** activate the workspace's Python venv / conda env and node_modules/.bin for every command */
+    activateEnvironments: boolean;
   };
   context: {
     /** 0 = automatic (based on model + hardware) */
@@ -90,7 +92,7 @@ export const DEFAULT_CONFIG: CoreConfig = {
   chat: { temperature: 0.4, showThinking: true },
   agent: { defaultMode: 'agent', maxSteps: 0, compatToolCalling: false },
   permissions: { mode: 'manual', allow: [], ask: [], deny: [], autoAllowReads: true, modelClassifier: true },
-  commands: { timeoutSeconds: 120, shell: 'auto' },
+  commands: { timeoutSeconds: 120, shell: 'auto', activateEnvironments: true },
   context: { maxContextTokens: 0, perModel: {}, autoCompact: true, projectRules: true },
   history: { maxSessions: 100 },
   web: { enabled: true, searchProvider: 'duckduckgo', searxngUrl: '' },

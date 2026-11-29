@@ -17,7 +17,9 @@ export interface PermissionCheck {
 
 export type CommandClassifier = (
   command: string,
-  signal: AbortSignal
+  signal: AbortSignal,
+  /** the shell the model asked for (run_command's `shell` argument) */
+  shell?: string
 ) => Promise<{ verdict: 'safe' | 'dangerous'; reason: string } | undefined>;
 
 const SENSITIVE_PATHS: [RegExp, string][] = [
@@ -182,7 +184,8 @@ export class PermissionService {
         return { decision: 'ask', reason: `Potentially dangerous: ${a.reason}` };
       }
       if (cfg.modelClassifier && this.deps.classify) {
-        const v = await this.deps.classify(target, signal).catch(() => undefined);
+        const shell = typeof args.shell === 'string' ? args.shell : undefined;
+        const v = await this.deps.classify(target, signal, shell).catch(() => undefined);
         if (v?.verdict === 'safe') {
           return { decision: 'allow', reason: v.reason, approval: { by: 'classifier', detail: `model: ${v.reason}` } };
         }

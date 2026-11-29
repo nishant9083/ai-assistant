@@ -122,7 +122,7 @@ suite('core: tools in the scratch folder', () => {
     assert.ok(!r.isError, r.content);
     const fwd = scratch.replace(/\\/g, '/');
     assert.ok(r.content.includes(`${fwd} ${scratch} ${ctx.workspaceRoot!.replace(/\\/g, '/')}`), r.content);
-    assert.match(r.content, /cwd \$CODEPILOT_SCRATCH\]/);
+    assert.match(r.content, /cwd \$CODEPILOT_SCRATCH, shell /);
     assert.strictEqual(r.meta?.cwd, '$CODEPILOT_SCRATCH');
   });
 });

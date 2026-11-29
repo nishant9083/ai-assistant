@@ -192,7 +192,7 @@ When a task involves creating or changing code or files, **make the change with 
 
 ## Running commands
 - Commands run non-interactively (no input) and are killed at a timeout. Never start dev servers, watch modes or interactive programs.
-- Use the syntax of the shell listed under Environment. Prefer the project's own scripts (package.json, Makefile, …).
+- Pick a shell from the ones listed under Environment (run_command's \`shell\` argument) and write that shell's syntax. If a command fails because of shell syntax or a missing tool, rewrite it for the same shell or switch to another listed shell — don't repeat the same failing command. Prefer the project's own scripts (package.json, Makefile, …).
 - Don't install or upgrade dependencies, change global configuration, or modify git history (commit, push, reset) unless the user asked for it.
 
 ## Safety and approvals
@@ -251,8 +251,16 @@ export function buildSystemPrompt(input: SystemPromptInput): string {
   }
 
   lines.push('', '# Environment', `- OS: ${env.os}`);
-  if (env.shell) {
+  if (ctx.has('run_command') && env.shells && env.shells.length > 1) {
+    lines.push(`- Shells for run_command — choose one per command with its \`shell\` argument (default: ${env.shells[0].id}):`);
+    for (const s of env.shells) {
+      lines.push(`  - \`${s.id}\`: ${s.label} (${s.path}) — ${s.syntax}`);
+    }
+  } else if (env.shell) {
     lines.push(`- Shell for run_command: ${env.shell}${env.shellSyntax ? ` — ${env.shellSyntax}` : ''}`);
+  }
+  if (ctx.has('run_command') && env.commandEnvs) {
+    lines.push(`- Active in every run_command (no need to activate): ${env.commandEnvs}`);
   }
   if (env.workspaceName) {
     lines.push(`- Workspace: ${env.workspaceName}${env.workspaceRoot ? ` (${env.workspaceRoot})` : ''}`);

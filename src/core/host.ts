@@ -24,6 +24,10 @@ export interface EnvironmentInfo {
   shell?: string;
   /** syntax guidance for that shell */
   shellSyntax?: string;
+  /** every shell run_command can use, the default first (filled by core) */
+  shells?: { id: string; label: string; path: string; syntax: string }[];
+  /** workspace environments activated in commands, e.g. "Python venv .venv" (filled by core) */
+  commandEnvs?: string;
   workspaceName?: string;
   workspaceRoot?: string;
   activeEditor?: EditorContext;

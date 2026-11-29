@@ -44,6 +44,11 @@ export function ApprovalCard({ request }: { request: ApprovalRequest }) {
       )}
       {p?.kind === 'command' && (
         <div className="approval-preview">
+          {p.shell && (
+            <div className="muted approval-shell">
+              <span className="codicon codicon-terminal" /> {p.shell}
+            </div>
+          )}
           <pre className="command-line">
             <span className="muted">{p.cwd === '.' ? '' : `${p.cwd} `}$ </span>
             {p.command}

@@ -2,20 +2,7 @@
 
 All notable changes to CodePilot are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/).
 
-## [Unreleased]
-
-### Added
-
-- A private scratch folder per chat for the agent's temporary files (throwaway scripts, notes, test data, rendered
-  images), outside your project: `$CODEPILOT_SCRATCH/…` in file tools and the `CODEPILOT_SCRATCH` variable in commands.
-  No approval needed for files there; deleted with the chat. **CodePilot: Open Scratch Folder** shows it.
-- The agent can look at images by itself with a vision model: `read_file` opens PNG, JPEG, WebP and GIF files,
-  `web_fetch` opens image URLs, and screenshots from MCP tools (for example a browser) reach the model instead of a
-  placeholder. Images show as thumbnails in the tool card.
-- Set the context window per model from the model picker (Auto, a preset or a custom size). Saved as
-  `ai-assistant.context.perModel`.
-
-## [2.0.0] - 2026-11-28
+## [2.0.0] - [Unreleased]
 
 CodePilot 2 is a rewrite: from a chat window for Ollama into a local-first coding agent.
 
@@ -62,6 +49,11 @@ CodePilot 2 is a rewrite: from a chat window for Ollama into a local-first codin
 - **`ask_user` tool**: the agent can ask you up to 4 questions at once, each with 1–2 suggested answers plus "Other" for your own text. In the chat panel they appear as a card (pick or type, then Submit, or Skip); in `@codepilot` chat as a picker. Your answers go straight back to the agent and stay visible in the conversation. Available in Ask, Plan and Agent mode, never needs approval; each mode's prompt says when asking is appropriate.
 - **Command shell detection**: `run_command` now picks its shell itself instead of following VS Code's terminal setting. `ai-assistant.commands.shell` = `auto` (default) uses Git Bash → PowerShell 7 → Windows PowerShell → cmd on Windows and bash → zsh → pwsh → sh on macOS / Linux; a shell name (`gitbash`, `bash`, `zsh`, `sh`, `fish`, `pwsh`, `powershell`, `cmd`) or an executable path can be set. The system prompt and the command classifier always name the shell that actually runs, with syntax notes for it (e.g. "no `&&` in Windows PowerShell 5.1"). PowerShell commands are passed encoded (no quoting issues) with progress bars off and UTF-8 output; WSL's `bash.exe` is never picked automatically. On Windows, file tools and the `run_command` cwd also accept Git Bash / Cygwin / WSL style drive paths (`/c/Users/…`, `/cygdrive/c/…`, `/mnt/c/…`), and unquoted Windows paths in Git Bash commands (`dir C:\Users\me`, which bash would turn into `C:Usersme`) are rewritten with forward slashes before running.
 - **Duplicate tool calls**: an identical read-only or web call repeated within a turn is answered with a pointer to the earlier result instead of running (and asking for approval) again.
+- **Scratch folder**: a private folder per chat for the agent's temporary files (throwaway scripts, notes, test data, rendered images), outside your project: `$CODEPILOT_SCRATCH/…` in file tools and the `CODEPILOT_SCRATCH` variable in commands. No approval needed for files there; deleted with the chat. **CodePilot: Open Scratch Folder** shows it.
+- **The agent sees images** by itself with a vision model: `read_file` opens PNG, JPEG, WebP and GIF files, `web_fetch` opens image URLs, and screenshots from MCP tools (for example a browser) reach the model instead of a placeholder. Images show as thumbnails in the tool card.
+- **The agent picks the shell per command**: it is told every shell installed on the machine (Git Bash, PowerShell 7, Windows PowerShell, cmd, bash, zsh, fish, sh) and chooses one with `run_command`'s `shell` argument, switching shells when a command fails because of shell syntax. `ai-assistant.commands.shell` is now the default. The tool card, approvals and `@codepilot` show which shell a command ran in, and **Open in terminal** uses that shell.
+- **Cut-off replies are reported**: when the connection to the model server closes before the reply is finished (the server stopped, or a proxy or tunnel dropped it), the chat says so and keeps the partial reply, instead of ending as if the model had finished.
+- **Project environments are active in commands**: a Python venv or conda environment in the workspace (`.venv`, `venv`, `env`, `.env`, `.conda`) and `node_modules/.bin` are activated for every command, in every shell (`ai-assistant.commands.activateEnvironments`).
 
 ### Native chat, providers, inline completions, commands
 - **`@codepilot` in VS Code's Chat view**: same agent, modes and tools. Edits show as diffs, commands with their output, approvals as buttons, and an *Undo these changes* button after file edits. Commands: `/ask /plan /agent /explain /fix /doc /refactor /tests`; `#file` / selection references become attachments.
@@ -87,6 +79,7 @@ CodePilot 2 is a rewrite: from a chat window for Ollama into a local-first codin
 - **Agent mode applies changes**: firmer instructions to use `write_file` / `edit_file` instead of printing code, plus a one-time nudge when a model prints code for a change request without touching any file.
 - **Chat history**: automatic titles (utility model), edit-and-resend for earlier messages (offers to revert later file changes), retry, export to Markdown, workspace filter in the history panel.
 - Slash commands: `/compact`, `/new`, `/retry`, `/export`.
+- **Context window per model** from the model picker (Auto, a preset or a custom size). Saved as `ai-assistant.context.perModel`.
 
 ### Edits, commands, permissions
 - **Agent can change code**: `edit_file` (exact search/replace, CRLF-safe, clear errors for missing/ambiguous snippets) and `write_file`. Edits go through the editor, so open files update and stay in sync.

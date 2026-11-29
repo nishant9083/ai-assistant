@@ -75,7 +75,13 @@ servers), set `"vision": true` for it in [`ai-assistant.models.overrides`](model
 
 ### Which shell
 
-`ai-assistant.commands.shell` decides the shell. The model is told which shell it is, so it writes matching syntax.
+The model is told every shell installed on your machine (with syntax notes for each) and picks one per command with
+`run_command`'s `shell` argument, for example `pwsh` for a PowerShell cmdlet or `bash` for a Unix pipeline. If a
+command fails because of the shell, it can try another one. The tool card and the approval show which shell a command
+ran in, and **Open in terminal** opens a terminal with that same shell. Every shell gets the same environment (the
+scratch folder variables, the activated project environments below, colours off, …).
+
+`ai-assistant.commands.shell` sets the **default**: the shell used when the model doesn't choose one, listed first.
 
 | Value                                                               | Shell                                                                                                              |
 | ------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
@@ -86,6 +92,18 @@ servers), set `"vision": true` for it in [`ai-assistant.models.overrides`](model
 If the configured shell isn't found, `auto` is used and a warning goes to the CodePilot log (**CodePilot: Show
 Logs**). WSL's `bash.exe` is never picked automatically. In Git Bash, Windows paths written with backslashes
 (`C:\Users\me`) are converted to forward slashes before the command runs.
+
+### Project environments
+
+Commands run with the workspace's language environments already active, in every shell:
+
+- a Python virtual environment in `.venv`, `venv`, `env` or `.env` (the folder with `pyvenv.cfg`), or a conda
+  environment created inside the project (`.conda`, …), so `python` and `pip` are the project's;
+- `node_modules/.bin`, so local tools such as `tsc`, `eslint` or `vitest` run without `npx`.
+
+This works like the activate scripts (`VIRTUAL_ENV` / `CONDA_PREFIX` and `PATH`), without running any script. The model
+is told which environments are active, and the tool card shows them. Turn it off with
+`ai-assistant.commands.activateEnvironments`.
 
 ## Web tools
 

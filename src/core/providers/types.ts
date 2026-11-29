@@ -105,6 +105,20 @@ export class ProviderError extends Error {
   }
 }
 
+/**
+ * The response stream ended before the server's final message (or broke off with a network error):
+ * the reply is incomplete, so say so instead of treating it as finished.
+ */
+export function incompleteReplyError(server: string, cause?: unknown): ProviderError {
+  const detail = cause instanceof Error ? ` (${cause.message})` : '';
+  return new ProviderError(
+    `The connection to ${server} closed before the model finished its reply${detail}, so the reply is incomplete. ` +
+      'The server may have stopped (crash, out of memory, restart), or a proxy or tunnel in between dropped the connection — ' +
+      "check the server's log, then try again.",
+    'connection'
+  );
+}
+
 export function isAbortError(err: unknown): boolean {
   return (err instanceof ProviderError && err.kind === 'aborted') || (err instanceof Error && err.name === 'AbortError');
 }

@@ -629,6 +629,11 @@
             "maximum": 1800,
             "description": "Kill agent commands that run longer than this."
           },
+          "ai-assistant.commands.activateEnvironments": {
+            "type": "boolean",
+            "default": true,
+            "markdownDescription": "Activate the workspace's language environments in every agent command, whichever shell it uses: a Python virtual environment or conda environment in `.venv`, `venv`, `env`, `.env` or `.conda`, and `node_modules/.bin`. Done with environment variables and `PATH`, like the activate scripts."
+          },
           "ai-assistant.commands.shell": {
             "type": "string",
             "default": "auto",
@@ -645,7 +650,7 @@
               "C:\\Program Files\\Git\\bin\\bash.exe",
               "/bin/zsh"
             ],
-            "markdownDescription": "Shell used by the agent's `run_command` tool (the model is told the same shell, so it writes matching syntax).\n\n- `auto` (default): **Windows** — Git Bash → PowerShell 7 (`pwsh`) → Windows PowerShell → `cmd`; **macOS / Linux** — `bash` → `zsh` → `pwsh` → `sh`.\n- A name: `gitbash`, `bash`, `zsh`, `sh`, `fish`, `pwsh`, `powershell`, `cmd`.\n- A full path to one of those executables, e.g. `C:\\Program Files\\Git\\bin\\bash.exe` or `/opt/homebrew/bin/bash`.\n\nIf the configured shell isn't found, `auto` is used and a warning is logged. WSL's `bash.exe` is never picked automatically."
+            "markdownDescription": "Default shell for the agent's `run_command` tool. The model is told every shell installed on this machine and may pick another one per command; this one is used when it doesn't choose.\n\n- `auto` (default): **Windows** — Git Bash → PowerShell 7 (`pwsh`) → Windows PowerShell → `cmd`; **macOS / Linux** — `bash` → `zsh` → `pwsh` → `sh`.\n- A name: `gitbash`, `bash`, `zsh`, `sh`, `fish`, `pwsh`, `powershell`, `cmd`.\n- A full path to one of those executables, e.g. `C:\\Program Files\\Git\\bin\\bash.exe` or `/opt/homebrew/bin/bash`.\n\nIf the configured shell isn't found, `auto` is used and a warning is logged. WSL's `bash.exe` is never picked automatically."
           }
         }
       },

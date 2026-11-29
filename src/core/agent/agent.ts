@@ -18,7 +18,8 @@ import { createWorkspaceFs, WorkspaceFs } from '../tools/workspaceFs';
 import { parseCompatCalls, toCompatHistory } from './compat';
 import type { AgentEvent } from './events';
 import { buildSystemPrompt } from './systemPrompt';
-import { currentShell, withShell } from '../util/shell';
+import { describeEnvs, detectProjectEnvs } from '../util/projectEnv';
+import { availableShells, withShell } from '../util/shell';
 import { loadProjectRules } from '../context/projectRules';
 import { MAX_IMAGES_PER_RESULT, prepareToolImages } from '../util/images';
 
@@ -290,6 +291,9 @@ export class Agent {
     const numCtx = capabilities.effectiveContext(opts.model);
     const maxResultChars = Math.max(4000, Math.min(60000, Math.floor(numCtx * CHARS_PER_TOKEN * 0.3)));
     const env = withShell(await host.environment(), cfg.commands.shell, host.log);
+    if (cfg.commands.activateEnvironments) {
+      env.commandEnvs = describeEnvs(detectProjectEnvs(host.workspaceRoot())) || undefined;
+    }
     const scratchDir = tools.length ? scratchDirFor(host.storageDir(), opts.sessionId) : undefined;
     const projectRules = cfg.context.projectRules ? loadProjectRules(host.workspaceRoot()).text : '';
     const system = buildSystemPrompt({
@@ -776,7 +780,8 @@ export class Agent {
       maxResultChars: turn.maxResultChars,
       fs: turn.fs,
       emit,
-      shell: currentShell(cfg.commands.shell),
+      shells: availableShells(cfg.commands.shell),
+      activateEnvs: cfg.commands.activateEnvironments,
       commandTimeoutMs: Math.max(1, cfg.commands.timeoutSeconds) * 1000,
       vision: turn.vision,
       scratchDir: turn.scratchDir,

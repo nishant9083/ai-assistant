@@ -1064,6 +1064,21 @@ kbd {
   font-size: 11px;
   white-space: nowrap;
 }
+.tool-shell {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 11px;
+  white-space: nowrap;
+}
+.tool-shell .codicon,
+.approval-shell .codicon {
+  font-size: 11px;
+}
+.approval-shell {
+  font-size: 11px;
+  padding: 4px 8px 0;
+}
 .exit {
   font-size: 11px;
   padding: 0 4px;

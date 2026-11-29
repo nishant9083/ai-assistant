@@ -1,7 +1,17 @@
 import { Message, newId, Part, renderAttachment } from '../protocol/messages';
 import { readNdjson } from './ndjson';
 import { toolImageCaption } from '../util/images';
-import { ChatChunk, ChatRequest, GenerateRequest, LLMProvider, ModelCapabilities, ModelInfo, ProviderError, RunningModel } from './types';
+import {
+  ChatChunk,
+  ChatRequest,
+  GenerateRequest,
+  LLMProvider,
+  ModelCapabilities,
+  ModelInfo,
+  ProviderError,
+  RunningModel,
+  incompleteReplyError,
+} from './types';
 
 interface OllamaMessage {
   role: string;
@@ -279,8 +289,14 @@ export class OllamaProvider implements LLMProvider {
       if (signal.aborted) {
         throw new ProviderError('Request cancelled', 'aborted');
       }
-      throw err;
+      // a network error mid-stream ("terminated", "socket hang up"), not an error Ollama reported
+      throw err instanceof ProviderError || err instanceof SyntaxError ? err : incompleteReplyError('Ollama', err);
     }
+    if (signal.aborted) {
+      throw new ProviderError('Request cancelled', 'aborted');
+    }
+    // the stream ended without Ollama's final "done" message
+    throw incompleteReplyError('Ollama');
   }
 
   async generate(req: GenerateRequest, signal: AbortSignal): Promise<string> {

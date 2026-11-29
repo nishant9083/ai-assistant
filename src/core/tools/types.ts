@@ -22,8 +22,10 @@ export interface ToolContext {
   beforeWrite(abs: string): Promise<void>;
   /** stream live output (e.g. command output) to the UI */
   emit(chunk: string): void;
-  /** shell for run_command (undefined = auto-detected) */
-  shell?: ResolvedShell;
+  /** shells run_command may use, the default first (undefined = auto-detected) */
+  shells?: ResolvedShell[];
+  /** activate the workspace's language environments (Python venv, conda, node_modules/.bin) in commands */
+  activateEnvs?: boolean;
   commandTimeoutMs: number;
   /** the agent's private scratch folder for this chat (absolute), if any */
   scratchDir?: string;

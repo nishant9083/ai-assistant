@@ -1,6 +1,15 @@
 import { Message, newId, renderAttachment } from '../protocol/messages';
 import { toolImageCaption } from '../util/images';
-import { ChatChunk, ChatRequest, GenerateRequest, LLMProvider, ModelCapabilities, ModelInfo, ProviderError } from './types';
+import {
+  ChatChunk,
+  ChatRequest,
+  GenerateRequest,
+  LLMProvider,
+  ModelCapabilities,
+  ModelInfo,
+  ProviderError,
+  incompleteReplyError,
+} from './types';
 
 export interface OpenAICompatibleOptions {
   /** e.g. http://localhost:1234/v1 (LM Studio), http://localhost:8080/v1 (llama.cpp) */
@@ -235,9 +244,12 @@ export class OpenAICompatibleProvider implements LLMProvider {
     const started = Date.now();
     let completionTokens = 0;
     let usageSent = false;
+    // the stream is complete once the server sends [DONE] or a finish_reason (some servers omit [DONE])
+    let finished = false;
     try {
       for await (const data of readSse(res.body)) {
         if (data === '[DONE]') {
+          finished = true;
           break;
         }
         const j = JSON.parse(data) as {
@@ -255,6 +267,9 @@ export class OpenAICompatibleProvider implements LLMProvider {
         };
         if (j.error) {
           throw new ProviderError(j.error.message ?? 'stream error', 'model');
+        }
+        if (j.choices?.[0]?.finish_reason) {
+          finished = true;
         }
         const delta = j.choices?.[0]?.delta;
         const reasoning = delta?.reasoning_content ?? delta?.reasoning;
@@ -291,7 +306,14 @@ export class OpenAICompatibleProvider implements LLMProvider {
       if (signal.aborted) {
         throw new ProviderError('Request cancelled', 'aborted');
       }
-      throw err;
+      // a network error mid-stream ("terminated", "socket hang up"), not an error the server reported
+      throw err instanceof ProviderError || err instanceof SyntaxError ? err : incompleteReplyError(this.displayName, err);
+    }
+    if (signal.aborted) {
+      throw new ProviderError('Request cancelled', 'aborted');
+    }
+    if (!finished) {
+      throw incompleteReplyError(this.displayName);
     }
     for (const c of [...calls.entries()].sort((a, b) => a[0] - b[0]).map(e => e[1])) {
       let args: Record<string, unknown>;

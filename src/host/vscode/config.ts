@@ -41,6 +41,7 @@ function read(): CoreConfig {
     commands: {
       timeoutSeconds: c.get<number>('commands.timeoutSeconds') ?? d.commands.timeoutSeconds,
       shell: c.get<string>('commands.shell') ?? d.commands.shell,
+      activateEnvironments: c.get<boolean>('commands.activateEnvironments') ?? d.commands.activateEnvironments,
     },
     context: {
       maxContextTokens: c.get<number>('context.maxContextTokens') ?? 0,

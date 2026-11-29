@@ -50,6 +50,11 @@ export interface ToolResultMeta {
   timedOut?: boolean;
   command?: string;
   cwd?: string;
+  /** run_command: the shell it ran in ("Git Bash") and its executable */
+  shell?: string;
+  shellPath?: string;
+  /** run_command: workspace environments that were active, e.g. "Python venv .venv" */
+  envs?: string;
   /** ask_user: the answers, or dismissed */
   answers?: { question: string; answer: string; custom?: boolean }[];
   dismissed?: boolean;

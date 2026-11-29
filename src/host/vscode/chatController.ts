@@ -16,6 +16,7 @@ import type { ChatMode } from '../../core/protocol/models';
 import { Session, SessionMeta, SessionStore } from '../../core/sessions/sessionStore';
 import { pruneScratch, removeScratch, scratchDirFor } from '../../core/sessions/scratch';
 import { resolveToolPath } from '../../core/tools/fsutil';
+import { availableShells } from '../../core/util/shell';
 import { CheckpointStore } from '../../core/checkpoints/checkpointStore';
 import { ApprovalBroker } from '../../core/permissions/approvalBroker';
 import { QuestionBroker } from '../../core/agent/questionBroker';
@@ -744,7 +745,7 @@ export class ChatController implements vscode.Disposable {
         await this.openFile(msg.path, msg.line);
         break;
       case 'open_terminal':
-        this.openTerminal(msg.command, msg.cwd);
+        this.openTerminal(msg.command, msg.cwd, msg.shellPath);
         break;
       case 'refresh_models':
         await this.refreshModels();
@@ -1189,9 +1190,15 @@ export class ChatController implements vscode.Disposable {
     await vscode.window.showTextDocument(doc, { selection: new vscode.Range(pos, pos), preview: true });
   }
 
-  private openTerminal(command: string, cwd?: string): void {
+  private openTerminal(command: string, cwd?: string, shellPath?: string): void {
     const root = this.host.workspaceRoot();
-    const term = vscode.window.createTerminal({ name: 'CodePilot', cwd: (cwd && this.resolveShownPath(cwd)) || root });
+    // the same shell the agent used, if it is one CodePilot detected
+    const shell = shellPath && availableShells(this.config.get().commands.shell).find(s => s.path === shellPath);
+    const term = vscode.window.createTerminal({
+      name: shell ? `CodePilot (${shell.label})` : 'CodePilot',
+      cwd: (cwd && this.resolveShownPath(cwd)) || root,
+      shellPath: shell ? shell.path : undefined,
+    });
     term.show();
     term.sendText(command, false);
   }

@@ -1,15 +1,35 @@
 import { spawn } from 'child_process';
 import { stat } from 'fs/promises';
 import { commandRulePrefix } from '../../permissions/commandRisk';
-import { currentShell, fixWindowsPathsForPosixShell, needsWindowsPathFix, shellInvocation } from '../../util/shell';
+import { activateEnvs, describeEnvs, detectProjectEnvs } from '../../util/projectEnv';
+import {
+  availableShells,
+  fixWindowsPathsForPosixShell,
+  needsWindowsPathFix,
+  pickShell,
+  ResolvedShell,
+  shellChoices,
+  shellInvocation,
+} from '../../util/shell';
 import { ensureScratch, SCRATCH_VAR, WORKSPACE_VAR } from '../../sessions/scratch';
 import { shownPath, toolPath } from '../paths';
-import { Tool, ToolError, truncate } from '../types';
+import { Tool, ToolContext, ToolError, truncate } from '../types';
 
 interface RunArgs {
   command: string;
+  shell?: string;
   cwd?: string;
   timeout_seconds?: number;
+}
+
+/** The shell the model asked for, or a ToolError naming the ones it can use. */
+function shellFor(a: RunArgs, ctx: ToolContext): ResolvedShell {
+  const shells = ctx.shells?.length ? ctx.shells : availableShells('');
+  const s = pickShell(shells, a.shell);
+  if (!s) {
+    throw new ToolError(`Shell "${a.shell}" is not available on this machine. Use one of: ${shellChoices(shells)}.`);
+  }
+  return s;
 }
 
 const ANSI = /\x1b\[[0-9;?]*[ -/]*[@-~]|\x1b\][^\x07]*\x07|\r(?!\n)/g;
@@ -40,11 +60,16 @@ function killTree(pid: number | undefined): void {
 export const runCommandTool: Tool<RunArgs> = {
   name: 'run_command',
   description:
-    "Run a shell command in the workspace (non-interactive, no stdin) and return its output and exit code. Use it for builds, tests, linters, git inspection and project scripts. Do NOT start long-running servers or watch modes — they will be killed at the timeout. Use the shell syntax of the environment's shell. To try something out, write a throwaway script to $CODEPILOT_SCRATCH/ and run it with cwd $CODEPILOT_SCRATCH, so nothing is left in the workspace; such a script reaches project files through $CODEPILOT_WORKSPACE (the workspace root).",
+    "Run a shell command in the workspace (non-interactive, no stdin) and return its output and exit code. Use it for builds, tests, linters, git inspection and project scripts. Do NOT start long-running servers or watch modes — they will be killed at the timeout. Pick the shell with `shell` (the shells available are listed in the environment; default: the first) and write that shell's syntax — if a command fails because of the shell, another shell may do it more easily. The project's Python virtual environment / conda environment and node_modules/.bin are already active in every shell. To try something out, write a throwaway script to $CODEPILOT_SCRATCH/ and run it with cwd $CODEPILOT_SCRATCH, so nothing is left in the workspace; such a script reaches project files through $CODEPILOT_WORKSPACE (the workspace root).",
   parameters: {
     type: 'object',
     properties: {
-      command: { type: 'string', description: 'The command line to run' },
+      command: { type: 'string', description: "The command line to run, in the chosen shell's syntax" },
+      shell: {
+        type: 'string',
+        description:
+          'Shell to run it in, by id: bash (Git Bash on Windows), zsh, sh, fish, pwsh, powershell or cmd — only the ones listed as available. Default: the first available shell',
+      },
       cwd: {
         type: 'string',
         description: 'Working directory relative to the workspace root (default: root), or $CODEPILOT_SCRATCH for your scratch folder',
@@ -63,12 +88,14 @@ export const runCommandTool: Tool<RunArgs> = {
   },
   summarize: a => `Run ${a.command}`,
   async preview(a, ctx) {
-    return { kind: 'command', command: a.command, cwd: shownPath(ctx, toolPath(ctx, a.cwd).abs) };
+    const shell = pickShell(ctx.shells?.length ? ctx.shells : availableShells(''), a.shell);
+    return { kind: 'command', command: a.command, cwd: shownPath(ctx, toolPath(ctx, a.cwd).abs), shell: shell?.label };
   },
   async execute(a, ctx) {
     if (!a.command?.trim()) {
       throw new ToolError('command is empty.');
     }
+    const shell = shellFor(a, ctx);
     const target = toolPath(ctx, a.cwd);
     const cwd = target.abs;
     if (ctx.scratchDir) {
@@ -83,7 +110,7 @@ export const runCommandTool: Tool<RunArgs> = {
     }
     const timeoutMs = Math.min(1800, Math.max(1, a.timeout_seconds ?? ctx.commandTimeoutMs / 1000)) * 1000;
     const started = Date.now();
-    const shell = ctx.shell ?? currentShell('');
+    const envs = ctx.activateEnvs === false ? [] : detectProjectEnvs(ctx.workspaceRoot);
     const command = needsWindowsPathFix(shell) ? fixWindowsPathsForPosixShell(a.command) : a.command;
     const rewritten = command !== a.command;
 
@@ -108,7 +135,7 @@ export const runCommandTool: Tool<RunArgs> = {
         detached: process.platform !== 'win32',
         stdio: ['ignore', 'pipe', 'pipe'],
         env: {
-          ...process.env,
+          ...activateEnvs(process.env, envs),
           CI: '1',
           FORCE_COLOR: '0',
           NO_COLOR: '1',
@@ -162,13 +189,22 @@ export const runCommandTool: Tool<RunArgs> = {
           status = `exit code ${code}`;
         }
         const rel = shownPath(ctx, cwd);
+        const envText = describeEnvs(envs);
         resolve({
           content: truncate(
-            `$ ${command}\n${rewritten ? `[Windows paths rewritten with forward slashes for ${shell.label}; write them that way yourself]\n` : ''}[${status}, ${secs}s, cwd ${rel}]\n${output.trim() || '(no output)'}`,
+            `$ ${command}\n${rewritten ? `[Windows paths rewritten with forward slashes for ${shell.label}; write them that way yourself]\n` : ''}[${status}, ${secs}s, cwd ${rel}, shell ${shell.id} (${shell.label})${envText ? `, active: ${envText}` : ''}]\n${output.trim() || '(no output)'}`,
             ctx.maxResultChars
           ),
           isError: !!errMsg || cancelled || timedOut || code !== 0,
-          meta: { exitCode: code, timedOut, command: a.command, cwd: rel },
+          meta: {
+            exitCode: code,
+            timedOut,
+            command: a.command,
+            cwd: rel,
+            shell: shell.label,
+            shellPath: shell.path,
+            ...(envText ? { envs: envText } : {}),
+          },
         });
       };
       proc.on('error', err => finish(null, err.message));

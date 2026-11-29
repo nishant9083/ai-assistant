@@ -14,7 +14,7 @@ export type ApprovalPreview =
       removed: number;
       /** full new content (omitted when large) */ proposed?: string;
     }
-  | { kind: 'command'; command: string; cwd: string }
+  | { kind: 'command'; command: string; cwd: string; shell?: string }
   | { kind: 'args'; args: Record<string, unknown> };
 
 export interface ApprovalRequest {

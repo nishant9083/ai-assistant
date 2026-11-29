@@ -3,7 +3,7 @@ import type { CoreConfig } from '../config/types';
 import type { Host } from '../host';
 import { newId } from '../protocol/messages';
 import type { LLMProvider } from '../providers/types';
-import { withShell } from '../util/shell';
+import { availableShells, pickShell, shellSummary, withShell } from '../util/shell';
 import type { CommandClassifier } from './permissionService';
 
 const SYSTEM = `You are a security reviewer for an AI coding agent. Decide whether a shell command is SAFE to run automatically in the user's project without asking them.
@@ -22,17 +22,20 @@ export function createModelClassifier(deps: {
   host: Host;
 }): CommandClassifier {
   const cache = new Map<string, { verdict: 'safe' | 'dangerous'; reason: string }>();
-  return async (command, signal) => {
-    const hit = cache.get(command);
+  return async (command, signal, requestedShell) => {
+    const cfg = deps.config();
+    const chosen = pickShell(availableShells(cfg.commands.shell), requestedShell);
+    const key = `${chosen?.id ?? ''}\n${command}`;
+    const hit = cache.get(key);
     if (hit) {
       return hit;
     }
-    const cfg = deps.config();
     const model = cfg.models.utility || cfg.models.chat;
     if (!model) {
       return undefined;
     }
     const env = withShell(await deps.host.environment(), cfg.commands.shell);
+    const shellName = chosen ? shellSummary(chosen) : (env.shell ?? 'default');
     const caps = await deps.capabilities.get(model, signal).catch(() => undefined);
     const timeout = AbortSignal.timeout(30_000);
     const combined = AbortSignal.any([signal, timeout]);
@@ -49,7 +52,7 @@ export function createModelClassifier(deps: {
             parts: [
               {
                 type: 'text',
-                text: `OS: ${env.os}\nShell: ${env.shell ?? 'default'}\nWorking directory: ${env.workspaceRoot ?? 'unknown'} (the project)\nCommand: ${command}`,
+                text: `OS: ${env.os}\nShell: ${shellName}\nWorking directory: ${env.workspaceRoot ?? 'unknown'} (the project)\nCommand: ${command}`,
               },
             ],
           },
@@ -75,7 +78,7 @@ export function createModelClassifier(deps: {
     const parsed = JSON.parse(m[0]) as { verdict?: string; reason?: string };
     const verdict = parsed.verdict === 'safe' ? 'safe' : 'dangerous';
     const result = { verdict, reason: String(parsed.reason ?? '').slice(0, 160) || verdict } as const;
-    cache.set(command, result);
+    cache.set(key, result);
     deps.host.log.info(`Risk check for "${command}": ${result.verdict} (${result.reason})`);
     return result;
   };

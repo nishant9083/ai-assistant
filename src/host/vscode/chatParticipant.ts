@@ -187,7 +187,9 @@ export function registerChatParticipant(context: vscode.ExtensionContext, contro
             }
           } else if (r.name === 'run_command') {
             const tail = r.content.split('\n').slice(-15).join('\n');
-            stream.markdown(`\n\n**${r.summary}** — ${r.meta?.timedOut ? 'timed out' : `exit ${r.meta?.exitCode ?? '?'}`}`);
+            stream.markdown(
+              `\n\n**${r.summary}** — ${r.meta?.shell ? `${r.meta.shell}, ` : ''}${r.meta?.timedOut ? 'timed out' : `exit ${r.meta?.exitCode ?? '?'}`}`
+            );
             stream.markdown(fence(tail));
           } else if (r.name === 'read_file' && !r.isError && root) {
             const p = (r.summary ?? '').replace(/^Read /, '').replace(/ \(lines.*\)$/, '');
@@ -203,6 +205,9 @@ export function registerChatParticipant(context: vscode.ExtensionContext, contro
           if (req.preview?.kind === 'diff') {
             stream.markdown(fence(req.preview.diff.split('\n').slice(2).join('\n'), 'diff'));
           } else if (req.preview?.kind === 'command') {
+            if (req.preview.shell) {
+              stream.markdown(`\n_in ${req.preview.shell}_\n`);
+            }
             stream.markdown(fence(req.preview.command, 'sh'));
           }
           const btn = (action: ApprovalAction, title: string) =>

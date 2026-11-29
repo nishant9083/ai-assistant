@@ -126,7 +126,7 @@ export type FromWebview =
   | { type: 'undo_turn'; turnId: string }
   | { type: 'open_diff'; path: string; proposed: string }
   | { type: 'open_file'; path: string; line?: number }
-  | { type: 'open_terminal'; command: string; cwd?: string }
+  | { type: 'open_terminal'; command: string; cwd?: string; shellPath?: string }
   | { type: 'refresh_models' }
   | { type: 'pull_model'; model: string; purpose?: 'chat' | 'completion' }
   | { type: 'cancel_pull' }
