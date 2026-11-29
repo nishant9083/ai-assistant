@@ -81,7 +81,10 @@ Changing these always asks, whatever the mode (an explicit rule can still allow 
 
 Reading environment files, keys and credentials asks as well.
 
+The agent's own [scratch folder](tools.md#scratch-folder) is the exception the other way round: reading and writing
+there never asks, because it is outside your project.
+
 ## Undo
 
-Before the agent changes a file, CodePilot saves the original. Each turn that changed files ends with a checkpoint bar
+Before the agent changes a file in your project, CodePilot saves the original. Each turn that changed files ends with a checkpoint bar
 listing them; **Undo** restores everything that turn changed. See [Chat](chat.md#undo).

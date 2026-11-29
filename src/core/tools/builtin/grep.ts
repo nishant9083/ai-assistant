@@ -1,7 +1,8 @@
 import { spawn } from 'child_process';
 import * as fs from 'fs/promises';
 import * as path from 'path';
-import { DEFAULT_IGNORES, globToRegExp, loadIgnore, looksBinary, resolveInWorkspace, toPosix, walk } from '../fsutil';
+import { DEFAULT_IGNORES, globToRegExp, loadIgnore, looksBinary, toPosix, walk } from '../fsutil';
+import { baseDir, toolPath } from '../paths';
 import { Tool, ToolContext, ToolError, truncate } from '../types';
 
 interface GrepArgs {
@@ -35,21 +36,26 @@ export const grepTool: Tool<GrepArgs> = {
   ruleTarget: a => a.path || '.',
   summarize: a => `Search "${a.pattern}"${a.glob ? ` in ${a.glob}` : ''}${a.path ? ` under ${a.path}` : ''}`,
   async execute(a, ctx) {
-    const abs = resolveInWorkspace(ctx.workspaceRoot, a.path);
+    const target = toolPath(ctx, a.path);
+    const abs = target.abs;
+    const root = baseDir(ctx, target);
     const max = Math.min(500, Math.max(1, a.max_results ?? 100));
     const rg = ctx.host.ripgrepPath?.();
     let lines: string[];
     try {
-      lines = rg ? await ripgrep(rg, a, abs, max, ctx) : await jsGrep(a, abs, max, ctx);
+      lines = rg ? await ripgrep(rg, a, root, abs, max, ctx) : await jsGrep(a, root, abs, max, ctx);
     } catch (err) {
       if (err instanceof ToolError) {
         throw err;
       }
       // ripgrep failed to start: fall back
-      lines = await jsGrep(a, abs, max, ctx);
+      lines = await jsGrep(a, root, abs, max, ctx);
     }
     if (lines.length === 0) {
       return { content: 'No matches found.' };
+    }
+    if (target.scratch) {
+      lines = lines.map(l => `$CODEPILOT_SCRATCH/${l}`);
     }
     const more = lines.length > max ? `\n… more matches omitted; refine the pattern or path.` : '';
     return { content: truncate(lines.slice(0, max).join('\n') + more, ctx.maxResultChars) };
@@ -61,8 +67,7 @@ function clip(s: string): string {
   return s.length > LINE_MAX ? s.slice(0, LINE_MAX) + '…' : s;
 }
 
-function ripgrep(rg: string, a: GrepArgs, abs: string, max: number, ctx: ToolContext): Promise<string[]> {
-  const root = ctx.workspaceRoot!;
+function ripgrep(rg: string, a: GrepArgs, root: string, abs: string, max: number, ctx: ToolContext): Promise<string[]> {
   const args = ['--line-number', '--no-heading', '--color', 'never', '--max-columns', '400', '--max-count', '50'];
   if (!a.case_sensitive) {
     args.push('--ignore-case');
@@ -115,14 +120,13 @@ function ripgrep(rg: string, a: GrepArgs, abs: string, max: number, ctx: ToolCon
   });
 }
 
-async function jsGrep(a: GrepArgs, abs: string, max: number, ctx: ToolContext): Promise<string[]> {
+async function jsGrep(a: GrepArgs, root: string, abs: string, max: number, ctx: ToolContext): Promise<string[]> {
   let re: RegExp;
   try {
     re = new RegExp(a.pattern, a.case_sensitive ? '' : 'i');
   } catch (e) {
     throw new ToolError(`Invalid regular expression: ${(e as Error).message}`);
   }
-  const root = ctx.workspaceRoot!;
   const st = await fs.stat(abs).catch(() => undefined);
   if (!st) {
     throw new ToolError(`Path not found: ${a.path}`);

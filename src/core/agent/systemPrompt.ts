@@ -20,6 +20,8 @@ export interface SystemPromptInput {
   editorBudgetChars: number;
   /** the model can see images (tools may return them) */
   vision?: boolean;
+  /** the agent's private scratch folder for this chat (absolute path) */
+  scratchDir?: string;
 }
 
 interface PromptContext {
@@ -77,6 +79,25 @@ function imagesSection(c: PromptContext): string {
   ].filter(Boolean);
   return `## Images
 You can see images: ${ways.join('; ')}. A tool's images arrive in a message right after its result. When the task involves something visual (a UI bug, a design to match, a chart, an error screenshot), look at the image instead of guessing, and describe only what you actually see.`;
+}
+
+function scratchSection(c: PromptContext, dir: string, workspaceRoot?: string): string {
+  const shown = dir.replace(/\\/g, '/');
+  const lines = [
+    '## Scratch folder',
+    `You have a private scratch folder for this chat: ${shown}. File tools reach it as $CODEPILOT_SCRATCH/… (e.g. $CODEPILOT_SCRATCH/notes.md)${c.has('run_command') ? '; in run_command it is the environment variable CODEPILOT_SCRATCH, and you can use it as cwd' : ''}.`,
+    ...(workspaceRoot && c.has('run_command')
+      ? [
+          '- A script that runs in the scratch folder does not start in the project: refer to project files by full path, e.g. ' +
+            workspaceRoot.replace(/\\/g, '/') +
+            '/data.csv, or through the environment variable CODEPILOT_WORKSPACE.',
+        ]
+      : []),
+    '- Use it for anything temporary: throwaway scripts and experiments, notes to yourself on a long task, downloaded or generated test data, and images or screenshots you render to look at.',
+    "- Never leave temporary files in the user's workspace, and never put the work the user asked for in the scratch folder: deliverables belong in the workspace.",
+    "- Reading and writing there needs no approval and doesn't change the user's project. Running commands follows the normal rules. The folder is deleted with the chat.",
+  ];
+  return lines.join('\n');
 }
 
 // ======================================================================== Ask
@@ -206,6 +227,10 @@ export function buildSystemPrompt(input: SystemPromptInput): string {
     hasMcp: [...names].some(n => n.startsWith('mcp__')),
   };
   const lines: string[] = [PROMPTS[input.mode](ctx)];
+
+  if (input.scratchDir && (ctx.has('write_file') || ctx.has('run_command'))) {
+    lines.push('', scratchSection(ctx, input.scratchDir, env.workspaceRoot));
+  }
 
   if (input.vision && (ctx.has('read_file') || ctx.hasMcp)) {
     lines.push('', imagesSection(ctx));

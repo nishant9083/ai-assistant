@@ -96,6 +96,7 @@ Run them from the Command Palette (**Ctrl+Shift+P** / **Cmd+Shift+P**).
 | CodePilot: Chat History                             |                               |
 | CodePilot: Compact Chat (summarize older messages)  |                               |
 | CodePilot: Export Chat as Markdown                  |                               |
+| CodePilot: Open Scratch Folder                      |                               |
 | CodePilot: Select Model                             | ctrl+alt+s (macOS: cmd+alt+s) |
 | CodePilot: Refresh Models                           |                               |
 | CodePilot: Download Model…                          |                               |

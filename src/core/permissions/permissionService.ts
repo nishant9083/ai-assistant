@@ -6,6 +6,8 @@ import type { ApprovalInfo } from '../protocol/permissions';
 import type { Tool } from '../tools/types';
 import { assessCommand } from './commandRisk';
 import { evaluateRules, RuleSet } from './rules';
+import { scratchDirFor } from '../sessions/scratch';
+import { resolveToolPath } from '../tools/fsutil';
 
 export interface PermissionCheck {
   decision: 'allow' | 'ask' | 'deny';
@@ -93,6 +95,15 @@ export class PermissionService {
     return { allow: [...c.allow, ...p.allow], ask: [...c.ask, ...p.ask], deny: [...c.deny, ...p.deny] };
   }
 
+  private inScratch(sessionId: string, target: string): boolean {
+    try {
+      const host = this.deps.host;
+      return resolveToolPath(host.workspaceRoot(), scratchDirFor(host.storageDir(), sessionId), target).scratch;
+    } catch {
+      return false;
+    }
+  }
+
   async check(tool: Tool<never>, args: Record<string, unknown>, sessionId: string, signal: AbortSignal): Promise<PermissionCheck> {
     const cfg = this.deps.config().permissions;
     const kind = tool.ruleKind ?? 'none';
@@ -117,6 +128,11 @@ export class PermissionService {
 
     if (tool.risk === 'none') {
       return { decision: 'allow', reason: 'no side effects', approval: { by: 'mode' } };
+    }
+
+    // the agent's own scratch folder: reading and writing there never touches the project
+    if ((tool.risk === 'read' || tool.risk === 'write') && kind === 'path' && target && this.inScratch(sessionId, target)) {
+      return { decision: 'allow', reason: 'scratch folder', approval: { by: 'mode', detail: 'scratch folder' } };
     }
 
     // 2. sensitive files always need a human, whatever the mode

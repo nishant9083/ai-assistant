@@ -6,6 +6,9 @@ All notable changes to CodePilot are documented here. The format follows [Keep a
 
 ### Added
 
+- A private scratch folder per chat for the agent's temporary files (throwaway scripts, notes, test data, rendered
+  images), outside your project: `$CODEPILOT_SCRATCH/…` in file tools and the `CODEPILOT_SCRATCH` variable in commands.
+  No approval needed for files there; deleted with the chat. **CodePilot: Open Scratch Folder** shows it.
 - The agent can look at images by itself with a vision model: `read_file` opens PNG, JPEG, WebP and GIF files,
   `web_fetch` opens image URLs, and screenshots from MCP tools (for example a browser) reach the model instead of a
   placeholder. Images show as thumbnails in the tool card.

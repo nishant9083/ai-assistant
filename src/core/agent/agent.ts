@@ -10,7 +10,8 @@ import type { QuestionRequest, UserQuestion } from '../protocol/questions';
 import type { QuestionBroker } from './questionBroker';
 import type { PermissionService } from '../permissions/permissionService';
 import type { ApprovalInfo, ApprovalRequest } from '../protocol/permissions';
-import { PathError } from '../tools/fsutil';
+import { isInside, PathError } from '../tools/fsutil';
+import { scratchDirFor } from '../sessions/scratch';
 import type { ToolRegistry } from '../tools/registry';
 import { Tool, ToolContext, ToolError, toSpec, truncate, validateArgs } from '../tools/types';
 import { createWorkspaceFs, WorkspaceFs } from '../tools/workspaceFs';
@@ -59,6 +60,8 @@ interface TurnState {
   answered: Set<string>;
   /** the model can see images returned by tools */
   vision: boolean;
+  /** the agent's scratch folder for this chat */
+  scratchDir?: string;
 }
 
 /** Read-only and web tools whose identical repeats within a turn are pointless. */
@@ -287,6 +290,7 @@ export class Agent {
     const numCtx = capabilities.effectiveContext(opts.model);
     const maxResultChars = Math.max(4000, Math.min(60000, Math.floor(numCtx * CHARS_PER_TOKEN * 0.3)));
     const env = withShell(await host.environment(), cfg.commands.shell, host.log);
+    const scratchDir = tools.length ? scratchDirFor(host.storageDir(), opts.sessionId) : undefined;
     const projectRules = cfg.context.projectRules ? loadProjectRules(host.workspaceRoot()).text : '';
     const system = buildSystemPrompt({
       env,
@@ -298,6 +302,7 @@ export class Agent {
       compatTools: resolved.toolCalling === 'compat' ? tools.map(toSpec) : undefined,
       editorBudgetChars: Math.floor(numCtx * CHARS_PER_TOKEN * (tools.length ? 0.1 : 0.25)),
       vision: !!caps?.vision,
+      scratchDir,
     });
     const maxSteps = cfg.agent.maxSteps > 0 ? cfg.agent.maxSteps : capabilities.runtimeOf(opts.model).processor === 'cpu' ? 12 : 25;
 
@@ -315,10 +320,11 @@ export class Agent {
       sessionId: opts.sessionId,
       signal: opts.signal,
       maxResultChars,
-      fs: createWorkspaceFs(host),
+      fs: createWorkspaceFs(host, scratchDir),
       originals: new Map(),
       answered: new Set(),
       vision: !!caps?.vision,
+      scratchDir,
     };
 
     for (let step = 0; step <= maxSteps; step++) {
@@ -773,7 +779,12 @@ export class Agent {
       shell: currentShell(cfg.commands.shell),
       commandTimeoutMs: Math.max(1, cfg.commands.timeoutSeconds) * 1000,
       vision: turn.vision,
+      scratchDir: turn.scratchDir,
       beforeWrite: async abs => {
+        // scratch files are the agent's own: no checkpoint, nothing to undo in the project
+        if (turn.scratchDir && isInside(turn.scratchDir, abs)) {
+          return;
+        }
         if (!turn.originals.has(abs)) {
           turn.originals.set(abs, (await turn.fs.read(abs)) ?? null);
         }

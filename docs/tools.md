@@ -26,6 +26,27 @@ without asking depends on your [permissions](permissions.md).
 
 File tools only work inside the open workspace folder and respect `.gitignore` and `files.exclude`.
 
+## Scratch folder
+
+In Agent mode, each chat has a private **scratch folder** outside your project. The agent uses it for anything
+temporary: a throwaway script to check an idea, notes on a long task, downloaded or generated test data, or a chart or
+screenshot it renders to look at. Your project stays clean, and you don't have to approve or undo files you never
+wanted.
+
+- File tools reach it as `$CODEPILOT_SCRATCH/…` (for example `$CODEPILOT_SCRATCH/check.py`). In `run_command` it is the
+  environment variable `CODEPILOT_SCRATCH`, and commands can run with the folder as their working directory; scripts there
+  find the project through `CODEPILOT_WORKSPACE` (the workspace root).
+- Reading and writing files there never asks for approval, even in Manual mode, and isn't recorded for undo, because
+  nothing in your project changes. Running commands follows your normal permission rules, and deny rules still apply.
+- Tool cards show these paths as `$CODEPILOT_SCRATCH/…`; **Open file** works on them.
+- **CodePilot: Open Scratch Folder** (also in the chat view's **…** menu) opens the current chat's folder in your file
+  manager.
+- The folder is deleted together with its chat, including when old chats are removed automatically. There is no size
+  limit, so delete a chat if the agent downloaded something large there.
+
+The folder lives in VS Code's storage for CodePilot (`globalStorage/…/scratch/<chat id>`). The agent is told never to
+put the work you asked for there: deliverables always go into the workspace.
+
 ## Images
 
 With a **vision model** (marked with an eye in the model picker), the agent can look at images by itself, not only the

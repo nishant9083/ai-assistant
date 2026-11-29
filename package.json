@@ -98,6 +98,12 @@
         "icon": "$(export)"
       },
       {
+        "command": "ai-assistant.openScratchFolder",
+        "title": "Open Scratch Folder",
+        "category": "CodePilot",
+        "icon": "$(folder-opened)"
+      },
+      {
         "command": "ai-assistant.selectModel",
         "title": "Select Model",
         "category": "CodePilot",
@@ -304,6 +310,11 @@
           "command": "ai-assistant.exportChat",
           "when": "view == codepilot.chatView",
           "group": "1_chat@1"
+        },
+        {
+          "command": "ai-assistant.openScratchFolder",
+          "when": "view == codepilot.chatView",
+          "group": "1_chat@2"
         },
         {
           "command": "ai-assistant.compactChat",

@@ -25,6 +25,8 @@ export interface ToolContext {
   /** shell for run_command (undefined = auto-detected) */
   shell?: ResolvedShell;
   commandTimeoutMs: number;
+  /** the agent's private scratch folder for this chat (absolute), if any */
+  scratchDir?: string;
   /** the current model can see images, so tools may return them */
   vision: boolean;
   /** ask the user questions and wait for the answers; undefined when no UI can answer */

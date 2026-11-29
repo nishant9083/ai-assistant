@@ -14,6 +14,8 @@ import { OpenAICompatibleProvider } from '../../core/providers/openaiCompatible'
 import type { LLMProvider, ModelInfo } from '../../core/providers/types';
 import type { ChatMode } from '../../core/protocol/models';
 import { Session, SessionMeta, SessionStore } from '../../core/sessions/sessionStore';
+import { pruneScratch, removeScratch, scratchDirFor } from '../../core/sessions/scratch';
+import { resolveToolPath } from '../../core/tools/fsutil';
 import { CheckpointStore } from '../../core/checkpoints/checkpointStore';
 import { ApprovalBroker } from '../../core/permissions/approvalBroker';
 import { QuestionBroker } from '../../core/agent/questionBroker';
@@ -145,7 +147,9 @@ export class ChatController implements vscode.Disposable {
     this.store = new SessionStore(
       host.storageDir(),
       () => this.config.get().history.maxSessions,
-      id => this.checkpoints.deleteSession(id)
+      async id => {
+        await Promise.all([this.checkpoints.deleteSession(id), removeScratch(host.storageDir(), id)]);
+      }
     );
     this.session = this.store.create({ workspaceId: host.workspaceId() });
     this.connection = { status: 'connecting', provider: this.provider.displayName, baseUrl: this.providerUrl(config.get()) };
@@ -235,6 +239,11 @@ export class ChatController implements vscode.Disposable {
       }
     }
     await this.refreshSessions();
+    void pruneScratch(this.host.storageDir(), [...this.sessions.map(s => s.id), this.session.id]).then(n => {
+      if (n) {
+        this.host.log.info(`Removed ${n} scratch folder(s) of deleted chats`);
+      }
+    });
     void this.mcp.reload();
     await this.refreshModels();
   }
@@ -1147,19 +1156,42 @@ export class ChatController implements vscode.Disposable {
     await vscode.commands.executeCommand('vscode.diff', left, right, `${path.basename(rel)} (proposed by CodePilot)`, { preview: true });
   }
 
-  private async openFile(rel: string, line?: number): Promise<void> {
-    const root = this.host.workspaceRoot();
-    if (!root) {
+  /** A path from a tool result: workspace-relative, or in this chat's scratch folder ($CODEPILOT_SCRATCH/…). */
+  private resolveShownPath(p: string): string | undefined {
+    try {
+      return resolveToolPath(this.host.workspaceRoot(), this.scratchDir(), p).abs;
+    } catch {
+      return undefined;
+    }
+  }
+
+  /** Scratch folder of the current chat. */
+  scratchDir(): string {
+    return scratchDirFor(this.host.storageDir(), this.session.id);
+  }
+
+  async openScratchFolder(): Promise<void> {
+    const dir = this.scratchDir();
+    if (!fs.existsSync(dir)) {
+      void vscode.window.showInformationMessage("CodePilot hasn't used its scratch folder in this chat yet.");
       return;
     }
-    const doc = await vscode.workspace.openTextDocument(vscode.Uri.file(path.resolve(root, rel)));
+    await vscode.env.openExternal(vscode.Uri.file(dir));
+  }
+
+  private async openFile(rel: string, line?: number): Promise<void> {
+    const abs = this.resolveShownPath(rel);
+    if (!abs) {
+      return;
+    }
+    const doc = await vscode.workspace.openTextDocument(vscode.Uri.file(abs));
     const pos = new vscode.Position(Math.max(0, (line ?? 1) - 1), 0);
     await vscode.window.showTextDocument(doc, { selection: new vscode.Range(pos, pos), preview: true });
   }
 
   private openTerminal(command: string, cwd?: string): void {
     const root = this.host.workspaceRoot();
-    const term = vscode.window.createTerminal({ name: 'CodePilot', cwd: root && cwd ? path.resolve(root, cwd) : root });
+    const term = vscode.window.createTerminal({ name: 'CodePilot', cwd: (cwd && this.resolveShownPath(cwd)) || root });
     term.show();
     term.sendText(command, false);
   }

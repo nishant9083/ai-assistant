@@ -173,6 +173,74 @@ export function resolveInWorkspace(root: string | undefined, p: string | undefin
   return abs;
 }
 
+/** `abs` is `dir` itself or inside it. */
+export function isInside(dir: string, abs: string): boolean {
+  const rel = path.relative(dir, abs);
+  return rel === '' || (!rel.startsWith('..') && !path.isAbsolute(rel));
+}
+
+/** "$CODEPILOT_SCRATCH/x", "${CODEPILOT_SCRATCH}/x", "%CODEPILOT_SCRATCH%\x", "$env:CODEPILOT_SCRATCH/x" */
+const SCRATCH_PREFIX = /^(?:\$\{?CODEPILOT_SCRATCH\}?|%CODEPILOT_SCRATCH%|\$env:CODEPILOT_SCRATCH)(?=[\\/]|$)/i;
+/** the same spellings of $CODEPILOT_WORKSPACE (the workspace root, as commands see it) */
+const WORKSPACE_PREFIX = /^(?:\$\{?CODEPILOT_WORKSPACE\}?|%CODEPILOT_WORKSPACE%|\$env:CODEPILOT_WORKSPACE)(?=[\\/]|$)/i;
+
+export interface ToolPath {
+  abs: string;
+  /** the path is in the agent's scratch folder, not the workspace */
+  scratch: boolean;
+}
+
+/**
+ * Resolve a path a model passed to a tool: relative paths are in the workspace; the scratch folder is reached with
+ * the `$CODEPILOT_SCRATCH/` prefix or its absolute path. Anything else outside the workspace is refused.
+ */
+export function resolveToolPath(root: string | undefined, scratchDir: string | undefined, p: string | undefined): ToolPath {
+  let input = (p ?? '.').trim() || '.';
+  if (WORKSPACE_PREFIX.test(input)) {
+    // a model that saw the variable in a command may use it in a path too: it is the workspace root
+    input = '.' + input.replace(WORKSPACE_PREFIX, '');
+  }
+  if (SCRATCH_PREFIX.test(input)) {
+    if (!scratchDir) {
+      throw new PathError('There is no scratch folder here. Use a path relative to the workspace root.');
+    }
+    const abs = path.resolve(scratchDir, '.' + input.replace(SCRATCH_PREFIX, ''));
+    if (!isInside(scratchDir, abs)) {
+      throw new PathError(`Path "${input}" leaves the scratch folder.`);
+    }
+    return { abs, scratch: true };
+  }
+  if (scratchDir) {
+    const native = fromPosixDrivePath(input);
+    if (path.isAbsolute(native) && isInside(scratchDir, path.resolve(native))) {
+      return { abs: path.resolve(native), scratch: true };
+    }
+  }
+  if (!root) {
+    throw new PathError(
+      scratchDir
+        ? 'No workspace folder is open; only the scratch folder ($CODEPILOT_SCRATCH/…) is available.'
+        : 'No workspace folder is open.'
+    );
+  }
+  const abs = path.resolve(root, fromPosixDrivePath(input));
+  if (!isInside(root, abs)) {
+    throw new PathError(
+      `Path "${input}" is outside the workspace. Use a path relative to the workspace root${scratchDir ? ', or $CODEPILOT_SCRATCH/… for your scratch folder' : ''}.`
+    );
+  }
+  return { abs, scratch: false };
+}
+
+/** How a path is shown to the model: relative to the workspace, or "$CODEPILOT_SCRATCH/…". */
+export function displayPath(root: string | undefined, scratchDir: string | undefined, abs: string): string {
+  if (scratchDir && isInside(scratchDir, abs)) {
+    const rel = toPosix(path.relative(scratchDir, abs));
+    return rel ? `$CODEPILOT_SCRATCH/${rel}` : '$CODEPILOT_SCRATCH';
+  }
+  return root ? toPosix(path.relative(root, abs)) || '.' : toPosix(abs);
+}
+
 export interface WalkEntry {
   abs: string;
   rel: string; // posix, relative to root

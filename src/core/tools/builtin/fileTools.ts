@@ -1,18 +1,25 @@
 import * as fs from 'fs/promises';
 import * as path from 'path';
-import { globToRegExp, loadIgnore, looksBinary, resolveInWorkspace, toPosix, walk } from '../fsutil';
+import { globToRegExp, loadIgnore, looksBinary, toPosix, walk } from '../fsutil';
+import { baseDir, shownPath, toolPath } from '../paths';
 import { Tool, ToolContext, ToolError, ToolResult, truncate } from '../types';
 import { formatBytes, IMAGE_FORMATS, MAX_IMAGE_BYTES, sniffImage, UNSUPPORTED_IMAGE_EXT } from '../../util/images';
 
 const MAX_FILE_BYTES = 2 * 1024 * 1024;
 const DEFAULT_LINES = 400;
 
-async function ignoreFor(ctx: ToolContext) {
-  return loadIgnore(ctx.workspaceRoot!, ctx.host.extraIgnores?.() ?? []);
+/** .gitignore and editor excludes in the workspace; only the built-in ignores in the scratch folder */
+async function ignoreFor(ctx: ToolContext, root: string) {
+  return loadIgnore(root, root === ctx.workspaceRoot ? (ctx.host.extraIgnores?.() ?? []) : []);
 }
 
 function rel(ctx: ToolContext, abs: string): string {
-  return toPosix(path.relative(ctx.workspaceRoot!, abs)) || '.';
+  return shownPath(ctx, abs);
+}
+
+/** path of `abs` relative to the listing root, "." for the root itself */
+function relTo(root: string, abs: string): string {
+  return toPosix(path.relative(root, abs)) || '.';
 }
 
 // ------------------------------------------------------------------ read_file
@@ -60,7 +67,7 @@ export const readFileTool: Tool<ReadArgs> = {
   parameters: {
     type: 'object',
     properties: {
-      path: { type: 'string', description: 'File path relative to the workspace root' },
+      path: { type: 'string', description: 'File path relative to the workspace root, or $CODEPILOT_SCRATCH/… for your scratch folder' },
       start_line: { type: 'integer', description: 'First line to read (1-based). Optional.' },
       end_line: { type: 'integer', description: 'Last line to read (inclusive). Optional.' },
     },
@@ -72,7 +79,7 @@ export const readFileTool: Tool<ReadArgs> = {
   ruleTarget: a => a.path,
   summarize: a => `Read ${a.path}${a.start_line ? ` (lines ${a.start_line}-${a.end_line ?? 'end'})` : ''}`,
   async execute(a, ctx) {
-    const abs = resolveInWorkspace(ctx.workspaceRoot, a.path);
+    const { abs } = toolPath(ctx, a.path);
     let stat;
     try {
       stat = await fs.stat(abs);
@@ -136,7 +143,10 @@ export const listDirTool: Tool<ListArgs> = {
   parameters: {
     type: 'object',
     properties: {
-      path: { type: 'string', description: 'Directory relative to the workspace root. Default: root.' },
+      path: {
+        type: 'string',
+        description: 'Directory relative to the workspace root, or $CODEPILOT_SCRATCH for your scratch folder. Default: root.',
+      },
       depth: { type: 'integer', description: 'How many levels to descend (1-4). Default 2.' },
     },
   },
@@ -146,23 +156,25 @@ export const listDirTool: Tool<ListArgs> = {
   ruleTarget: a => a.path || '.',
   summarize: a => `Listed ${a.path || '.'}`,
   async execute(a, ctx) {
-    const abs = resolveInWorkspace(ctx.workspaceRoot, a.path);
+    const target = toolPath(ctx, a.path);
+    const abs = target.abs;
+    const root = baseDir(ctx, target);
     const st = await fs.stat(abs).catch(() => undefined);
     if (!st?.isDirectory()) {
-      throw new ToolError(`Not a directory: ${a.path ?? '.'}`);
+      throw new ToolError(target.scratch && abs === root ? 'The scratch folder is empty.' : `Not a directory: ${a.path ?? '.'}`);
     }
     const depth = Math.min(4, Math.max(1, a.depth ?? 2));
-    const { entries, truncated } = await walk(ctx.workspaceRoot!, abs, {
-      ignore: await ignoreFor(ctx),
+    const { entries, truncated } = await walk(root, abs, {
+      ignore: await ignoreFor(ctx, root),
       limit: 500,
       maxDepth: depth,
       signal: ctx.signal,
     });
-    const base = rel(ctx, abs);
+    const base = relTo(root, abs);
     const lines = entries
       .map(e => (base === '.' ? e.rel : e.rel.slice(base.length + 1)) + (e.isDir ? '/' : ''))
       .sort((x, y) => x.localeCompare(y));
-    let out = `${base}/\n` + lines.map(l => '  ' + l).join('\n');
+    let out = `${rel(ctx, abs)}/\n` + lines.map(l => '  ' + l).join('\n');
     if (lines.length === 0) {
       out += '  (empty)';
     }
@@ -198,17 +210,21 @@ export const globTool: Tool<GlobArgs> = {
   ruleTarget: a => a.path || '.',
   summarize: a => `Find files ${a.pattern}${a.path ? ` in ${a.path}` : ''}`,
   async execute(a, ctx) {
-    const abs = resolveInWorkspace(ctx.workspaceRoot, a.path);
-    const base = rel(ctx, abs);
+    const target = toolPath(ctx, a.path);
+    const abs = target.abs;
+    const root = baseDir(ctx, target);
+    const base = relTo(root, abs);
     const pattern = a.pattern.replace(/^\.\//, '');
     const re = globToRegExp(pattern.includes('/') ? pattern : `**/${pattern}`);
-    const { entries } = await walk(ctx.workspaceRoot!, abs, {
-      ignore: await ignoreFor(ctx),
+    const { entries } = await walk(root, abs, {
+      ignore: await ignoreFor(ctx, root),
       limit: 20000,
       filesOnly: true,
       signal: ctx.signal,
     });
-    const matches = entries.map(e => e.rel).filter(r => re.test(base === '.' ? r : r.slice(base.length + 1)));
+    const matches = entries
+      .filter(e => re.test(base === '.' ? e.rel : e.rel.slice(base.length + 1)))
+      .map(e => (target.scratch ? rel(ctx, e.abs) : e.rel));
     const LIMIT = 200;
     let out = matches.slice(0, LIMIT).join('\n') || 'No files matched.';
     if (matches.length > LIMIT) {

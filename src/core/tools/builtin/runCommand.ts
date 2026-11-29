@@ -1,8 +1,9 @@
 import { spawn } from 'child_process';
-import * as path from 'path';
+import { stat } from 'fs/promises';
 import { commandRulePrefix } from '../../permissions/commandRisk';
 import { currentShell, fixWindowsPathsForPosixShell, needsWindowsPathFix, shellInvocation } from '../../util/shell';
-import { resolveInWorkspace, toPosix } from '../fsutil';
+import { ensureScratch, SCRATCH_VAR, WORKSPACE_VAR } from '../../sessions/scratch';
+import { shownPath, toolPath } from '../paths';
 import { Tool, ToolError, truncate } from '../types';
 
 interface RunArgs {
@@ -39,12 +40,15 @@ function killTree(pid: number | undefined): void {
 export const runCommandTool: Tool<RunArgs> = {
   name: 'run_command',
   description:
-    "Run a shell command in the workspace (non-interactive, no stdin) and return its output and exit code. Use it for builds, tests, linters, git inspection and project scripts. Do NOT start long-running servers or watch modes — they will be killed at the timeout. Use the shell syntax of the environment's shell.",
+    "Run a shell command in the workspace (non-interactive, no stdin) and return its output and exit code. Use it for builds, tests, linters, git inspection and project scripts. Do NOT start long-running servers or watch modes — they will be killed at the timeout. Use the shell syntax of the environment's shell. To try something out, write a throwaway script to $CODEPILOT_SCRATCH/ and run it with cwd $CODEPILOT_SCRATCH, so nothing is left in the workspace; such a script reaches project files through $CODEPILOT_WORKSPACE (the workspace root).",
   parameters: {
     type: 'object',
     properties: {
       command: { type: 'string', description: 'The command line to run' },
-      cwd: { type: 'string', description: 'Working directory relative to the workspace root (default: root)' },
+      cwd: {
+        type: 'string',
+        description: 'Working directory relative to the workspace root (default: root), or $CODEPILOT_SCRATCH for your scratch folder',
+      },
       timeout_seconds: { type: 'integer', description: 'Kill the command after this many seconds (default from settings, max 1800)' },
     },
     required: ['command'],
@@ -59,14 +63,24 @@ export const runCommandTool: Tool<RunArgs> = {
   },
   summarize: a => `Run ${a.command}`,
   async preview(a, ctx) {
-    const cwd = resolveInWorkspace(ctx.workspaceRoot, a.cwd);
-    return { kind: 'command', command: a.command, cwd: toPosix(path.relative(ctx.workspaceRoot!, cwd)) || '.' };
+    return { kind: 'command', command: a.command, cwd: shownPath(ctx, toolPath(ctx, a.cwd).abs) };
   },
   async execute(a, ctx) {
     if (!a.command?.trim()) {
       throw new ToolError('command is empty.');
     }
-    const cwd = resolveInWorkspace(ctx.workspaceRoot, a.cwd);
+    const target = toolPath(ctx, a.cwd);
+    const cwd = target.abs;
+    if (ctx.scratchDir) {
+      // created on demand, so scripts can write into it straight away
+      await ensureScratch(ctx.scratchDir);
+    }
+    // a missing cwd makes spawn fail with "<shell> ENOENT", which reads as if the shell were missing
+    if (!(await stat(cwd).catch(() => undefined))?.isDirectory()) {
+      throw new ToolError(
+        `Working directory "${a.cwd}" does not exist. Use a folder relative to the workspace root, or $CODEPILOT_SCRATCH.`
+      );
+    }
     const timeoutMs = Math.min(1800, Math.max(1, a.timeout_seconds ?? ctx.commandTimeoutMs / 1000)) * 1000;
     const started = Date.now();
     const shell = ctx.shell ?? currentShell('');
@@ -101,6 +115,9 @@ export const runCommandTool: Tool<RunArgs> = {
           GIT_PAGER: 'cat',
           PAGER: 'cat',
           GIT_TERMINAL_PROMPT: '0',
+          // forward slashes work in every shell, including Git Bash
+          ...(ctx.scratchDir ? { [SCRATCH_VAR]: ctx.scratchDir.replace(/\\/g, '/') } : {}),
+          ...(ctx.workspaceRoot ? { [WORKSPACE_VAR]: ctx.workspaceRoot.replace(/\\/g, '/') } : {}),
         },
       });
 
@@ -144,7 +161,7 @@ export const runCommandTool: Tool<RunArgs> = {
         } else {
           status = `exit code ${code}`;
         }
-        const rel = toPosix(path.relative(ctx.workspaceRoot!, cwd)) || '.';
+        const rel = shownPath(ctx, cwd);
         resolve({
           content: truncate(
             `$ ${command}\n${rewritten ? `[Windows paths rewritten with forward slashes for ${shell.label}; write them that way yourself]\n` : ''}[${status}, ${secs}s, cwd ${rel}]\n${output.trim() || '(no output)'}`,

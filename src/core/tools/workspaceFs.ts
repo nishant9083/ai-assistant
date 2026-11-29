@@ -1,6 +1,7 @@
 import * as fs from 'fs/promises';
 import * as path from 'path';
 import type { Host } from '../host';
+import { isInside } from './fsutil';
 
 export interface WorkspaceFs {
   /** undefined when the file does not exist */
@@ -9,11 +10,15 @@ export interface WorkspaceFs {
   remove(abs: string): Promise<void>;
 }
 
-/** Uses host editor integration when available, plain fs otherwise. */
-export function createWorkspaceFs(host: Host): WorkspaceFs {
+/**
+ * Uses host editor integration when available, plain fs otherwise.
+ * Files under `plainDir` (the agent's scratch folder) always use plain fs, so they never open in the editor.
+ */
+export function createWorkspaceFs(host: Host, plainDir?: string): WorkspaceFs {
+  const plain = (abs: string) => !!plainDir && isInside(plainDir, abs);
   return {
     async read(abs) {
-      if (host.readText) {
+      if (host.readText && !plain(abs)) {
         return host.readText(abs);
       }
       try {
@@ -26,14 +31,14 @@ export function createWorkspaceFs(host: Host): WorkspaceFs {
       }
     },
     async write(abs, content) {
-      if (host.writeText) {
+      if (host.writeText && !plain(abs)) {
         return host.writeText(abs, content);
       }
       await fs.mkdir(path.dirname(abs), { recursive: true });
       await fs.writeFile(abs, content, 'utf8');
     },
     async remove(abs) {
-      if (host.deleteFile) {
+      if (host.deleteFile && !plain(abs)) {
         return host.deleteFile(abs);
       }
       await fs.rm(abs, { force: true });

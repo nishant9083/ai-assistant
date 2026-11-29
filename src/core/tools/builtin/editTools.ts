@@ -1,14 +1,13 @@
 import * as fs from 'fs/promises';
-import * as path from 'path';
 import type { ApprovalPreview } from '../../protocol/permissions';
 import { unifiedDiff } from '../../util/diff';
-import { resolveInWorkspace, toPosix } from '../fsutil';
+import { shownPath, toolPath } from '../paths';
 import { Tool, ToolContext, ToolError, truncate } from '../types';
 
 const EDIT_RULES = { rules: ['edit_file', 'write_file'], label: 'all file edits' };
 
 function relOf(ctx: ToolContext, abs: string): string {
-  return toPosix(path.relative(ctx.workspaceRoot!, abs));
+  return shownPath(ctx, abs);
 }
 
 function detectEol(text: string): string {
@@ -55,7 +54,7 @@ interface EditArgs {
 }
 
 async function planEdit(a: EditArgs, ctx: ToolContext): Promise<PlannedChange> {
-  const abs = resolveInWorkspace(ctx.workspaceRoot, a.path);
+  const { abs } = toolPath(ctx, a.path);
   const before = await ctx.fs.read(abs);
   if (before === undefined) {
     throw new ToolError(`File not found: ${a.path}. Use write_file to create a new file.`);
@@ -95,7 +94,7 @@ export const editFileTool: Tool<EditArgs> = {
   parameters: {
     type: 'object',
     properties: {
-      path: { type: 'string', description: 'File path relative to the workspace root' },
+      path: { type: 'string', description: 'File path relative to the workspace root, or $CODEPILOT_SCRATCH/… for your scratch folder' },
       old_string: { type: 'string', description: 'Exact text to replace (include a few lines of context to make it unique)' },
       new_string: { type: 'string', description: 'Replacement text' },
       replace_all: { type: 'boolean', description: 'Replace every occurrence (default false)' },
@@ -124,7 +123,7 @@ interface WriteArgs {
 }
 
 async function planWrite(a: WriteArgs, ctx: ToolContext): Promise<PlannedChange> {
-  const abs = resolveInWorkspace(ctx.workspaceRoot, a.path);
+  const { abs } = toolPath(ctx, a.path);
   const st = await fs.stat(abs).catch(() => undefined);
   if (st?.isDirectory()) {
     throw new ToolError(`${a.path} is a directory.`);
@@ -141,11 +140,11 @@ async function planWrite(a: WriteArgs, ctx: ToolContext): Promise<PlannedChange>
 export const writeFileTool: Tool<WriteArgs> = {
   name: 'write_file',
   description:
-    'Create a new file, or completely replace an existing file, with the given content. Prefer edit_file for changing part of an existing file. Parent folders are created automatically.',
+    'Create a new file, or completely replace an existing file, with the given content. Prefer edit_file for changing part of an existing file. Parent folders are created automatically. Temporary files (throwaway scripts, notes, test data) go in your scratch folder: $CODEPILOT_SCRATCH/name — never in the workspace.',
   parameters: {
     type: 'object',
     properties: {
-      path: { type: 'string', description: 'File path relative to the workspace root' },
+      path: { type: 'string', description: 'File path relative to the workspace root, or $CODEPILOT_SCRATCH/… for your scratch folder' },
       content: { type: 'string', description: 'The full file content' },
     },
     required: ['path', 'content'],
