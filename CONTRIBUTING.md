@@ -127,4 +127,14 @@ Small PRs are reviewed fastest. For larger changes, open an issue or discussion 
 
 1. Update the version in `package.json` and move _Unreleased_ in `CHANGELOG.md` to the new version.
 2. `npm run check && npm test`, then `npm run vsix` and try the `.vsix` in a clean VS Code profile.
-3. Tag `vX.Y.Z`, push, and publish with `npx vsce publish` (needs a Marketplace token).
+3. Tag `vX.Y.Z` and push the tag (`git tag v2.0.0 && git push origin v2.0.0`). CI builds one `.vsix` per platform and,
+   when all checks pass, publishes them to the Marketplace (the `publish` job in `.github/workflows/ci.yml`).
+
+The extension is published as **platform-specific packages** (`win32-x64`, `darwin-arm64`, `linux-x64`, …) because PDF
+page rendering uses a native module, `@napi-rs/canvas`. Each package carries only its platform's binary, and VS Code
+installs the one for the user's machine. A `.vsix` from `npm run vsix` only works fully on the platform it was built on
+(elsewhere, PDF pages fall back to their embedded pictures).
+
+One-time setup for publishing from CI: create an Azure DevOps personal access token with the **Marketplace > Manage**
+scope for the `nishant-vscode-ext` publisher, and save it as the `VSCE_PAT` secret of the `marketplace` environment
+(repository **Settings > Environments**), where you can also require an approval before each release.

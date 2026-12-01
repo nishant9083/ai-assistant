@@ -3,6 +3,7 @@ name: CI
 on:
   push:
     branches: [main]
+    tags: ['v*']
   pull_request:
   workflow_dispatch:
 
@@ -25,7 +26,8 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: lts/*
+          check-latest: true
           cache: npm
       - run: npm ci
       - run: npm run typecheck
@@ -41,24 +43,87 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: lts/*
+          check-latest: true
           cache: npm
       - run: npm ci
       - run: xvfb-run -a npm test
 
-  vsix:
-    name: Package
+  # One .vsix per VS Code platform. They differ only in the native @napi-rs/canvas binary
+  # (PDF page rendering, see src/core/documents/pdf.ts); the Marketplace serves each user the
+  # package for their platform. All are built on Linux: the binary for the target is swapped in.
+  package:
+    name: Package (${{ matrix.target }})
     needs: check
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { target: win32-x64, canvas: win32-x64-msvc }
+          - { target: win32-arm64, canvas: win32-arm64-msvc }
+          - { target: linux-x64, canvas: linux-x64-gnu }
+          - { target: linux-arm64, canvas: linux-arm64-gnu }
+          - { target: linux-armhf, canvas: linux-arm-gnueabihf }
+          - { target: alpine-x64, canvas: linux-x64-musl }
+          - { target: alpine-arm64, canvas: linux-arm64-musl }
+          - { target: darwin-x64, canvas: darwin-x64 }
+          - { target: darwin-arm64, canvas: darwin-arm64 }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: lts/*
+          check-latest: true
           cache: npm
       - run: npm ci
-      - run: npx vsce package --out codepilot.vsix
+      - name: Use the @napi-rs/canvas binary for ${{ matrix.target }}
+        run: |
+          set -euo pipefail
+          version=$(node -p "require('@napi-rs/canvas/package.json').version")
+          pkg="@napi-rs/canvas-${{ matrix.canvas }}"
+          # drop the build machine's binary, add the target's (same version as @napi-rs/canvas)
+          rm -rf node_modules/@napi-rs/canvas-*/
+          mkdir -p "node_modules/$pkg"
+          npm pack "$pkg@$version" --pack-destination "$RUNNER_TEMP" --silent
+          tar -xzf "$RUNNER_TEMP/napi-rs-canvas-${{ matrix.canvas }}-$version.tgz" -C "node_modules/$pkg" --strip-components=1
+          ls -l node_modules/$pkg/*.node
+      - run: npx vsce package --target ${{ matrix.target }} --out codepilot-${{ matrix.target }}.vsix
+      - name: Check the package contains exactly one canvas binary, the target's
+        run: |
+          set -euo pipefail
+          binaries=$(unzip -Z1 codepilot-${{ matrix.target }}.vsix | grep -E 'canvas-[^/]+/.*\.node$')
+          echo "$binaries"
+          test "$(echo "$binaries" | wc -l)" -eq 1
+          echo "$binaries" | grep -q "canvas-${{ matrix.canvas }}/"
       - uses: actions/upload-artifact@v4
         with:
-          name: codepilot-vsix
-          path: codepilot.vsix
+          name: codepilot-${{ matrix.target }}
+          path: codepilot-${{ matrix.target }}.vsix
+
+  # Runs for a version tag (git tag v2.0.0 && git push origin v2.0.0) once everything above passed.
+  # Needs the VSCE_PAT secret (an Azure DevOps token with Marketplace > Manage scope).
+  publish:
+    name: Publish to the Marketplace
+    needs: [check, integration, package]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    environment: marketplace
+    steps:
+      - uses: actions/checkout@v4
+      - name: The tag must match the version in package.json
+        run: |
+          version=$(node -p "require('./package.json').version")
+          test "${GITHUB_REF_NAME}" = "v${version}" || { echo "Tag ${GITHUB_REF_NAME} does not match package.json version ${version}"; exit 1; }
+      - uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+          check-latest: true
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: codepilot-*
+          merge-multiple: true
+          path: vsix
+      - run: npx --yes @vscode/vsce@3 publish --packagePath vsix/*.vsix
+        env:
+          VSCE_PAT: ${{ secrets.VSCE_PAT }}
