@@ -1,5 +1,5 @@
 import type { Message, ToolResultPart, Usage } from '../../src/core/protocol/messages';
-import type { MentionItem, ToWebview, WebviewState } from '../../src/core/protocol/webview';
+import type { MentionItem, PickedFile, ToWebview, WebviewState } from '../../src/core/protocol/webview';
 
 export interface ToolRun {
   callId: string;
@@ -32,6 +32,8 @@ export interface UiState extends WebviewState {
   prefill?: { text: string; send?: boolean; nonce: number };
   focusNonce: number;
   mentionResults?: { requestId: number; items: MentionItem[] };
+  /** files picked with "Upload from computer…", to add as chips */
+  picked?: { files: PickedFile[]; nonce: number };
   /** user message being edited in the composer */
   editing?: { messageId: string; text: string; nonce: number };
 }
@@ -186,6 +188,8 @@ export function reducer(s: UiState, a: Action): UiState {
       return { ...s, mcpOpen: a.open ?? !s.mcpOpen };
     case 'mention_results':
       return { ...s, mentionResults: { requestId: a.requestId, items: a.items } };
+    case 'picked_files':
+      return { ...s, picked: { files: a.files, nonce: Date.now() } };
     case 'start_edit':
       return { ...s, editing: { messageId: a.messageId, text: a.text, nonce: Date.now() } };
     case 'cancel_edit':

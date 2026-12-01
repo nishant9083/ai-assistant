@@ -1,4 +1,5 @@
-import { ClipboardEvent, DragEvent, KeyboardEvent, useEffect, useRef, useState } from 'react';
+import { ClipboardEvent, DragEvent, KeyboardEvent, ReactNode, useEffect, useRef, useState } from 'react';
+import { findMentions, mentionToken, SPECIAL_MENTIONS } from '../../../src/core/context/mentions';
 import type { AttachmentRef, MentionItem } from '../../../src/core/protocol/webview';
 import type { UiState } from '../state';
 import { post } from '../vscode';
@@ -55,6 +56,123 @@ function ContextMeter({ usage, busy }: { usage: UiState['lastUsage']; busy: bool
 
 let requestCounter = 0;
 
+/** The inline token a mention picked from the @ popup becomes. */
+function tokenFor(m: MentionItem): string {
+  if (m.kind === 'problems') {
+    return '@problems';
+  }
+  if (m.kind === 'selection') {
+    // "Current file" is a concrete file; "Selection" stays live (whatever is selected when sending)
+    return m.label === 'Selection' || !m.detail ? '@selection' : mentionToken(m.detail);
+  }
+  return mentionToken(m.kind === 'folder' ? `${m.path!.replace(/\/$/, '')}/` : m.path!);
+}
+
+const isSpecial = (target: string) => (SPECIAL_MENTIONS as readonly string[]).includes(target);
+
+/** The text with known @tokens wrapped in <mark>, for the highlight layer behind the textarea. */
+function highlight(text: string, known: Set<string>): ReactNode[] {
+  const out: ReactNode[] = [];
+  let at = 0;
+  for (const m of findMentions(text)) {
+    if (!known.has(m.raw) && !isSpecial(m.target)) {
+      continue;
+    }
+    out.push(text.slice(at, m.start), <mark key={m.start}>{m.raw}</mark>);
+    at = m.end;
+  }
+  // a trailing newline needs a character after it, or the layer is one line shorter than the textarea
+  out.push(text.slice(at) + '​');
+  return out;
+}
+
+interface MenuItem {
+  key: string;
+  label: string;
+  detail?: string;
+  icon: string;
+  pick: () => void;
+}
+
+/** The + menu: upload from the computer, or search workspace files / folders / selection / problems. */
+function AttachMenu({
+  results,
+  onSearch,
+  onPick,
+  onUpload,
+  onClose,
+}: {
+  results: MentionItem[];
+  onSearch: (q: string) => void;
+  onPick: (m: MentionItem) => void;
+  onUpload: () => void;
+  onClose: () => void;
+}) {
+  const [q, setQ] = useState('');
+  const [sel, setSel] = useState(0);
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => onSearch(''), []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    const away = (e: MouseEvent) => !box.current?.contains(e.target as Node) && onClose();
+    document.addEventListener('mousedown', away);
+    return () => document.removeEventListener('mousedown', away);
+  }, [onClose]);
+  const items: MenuItem[] = [
+    { key: 'upload', label: 'Upload from computer…', detail: 'any file: PDF, image, text…', icon: 'cloud-upload', pick: onUpload },
+    ...results.map((m, i) => ({
+      key: `${m.kind}:${m.path ?? m.label}:${i}`,
+      label: m.label,
+      detail: m.detail,
+      icon: m.kind === 'file' ? 'file' : m.kind === 'folder' ? 'folder' : m.kind === 'problems' ? 'warning' : 'selection',
+      pick: () => onPick(m),
+    })),
+  ];
+  useEffect(() => setSel(0), [results]);
+  return (
+    <div className="popup attach-menu" ref={box}>
+      <input
+        autoFocus
+        className="attach-search"
+        placeholder="Search files and folders to attach"
+        value={q}
+        onChange={e => {
+          setQ(e.target.value);
+          onSearch(e.target.value);
+        }}
+        onKeyDown={e => {
+          if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+            e.preventDefault();
+            setSel(s => (s + (e.key === 'ArrowDown' ? 1 : items.length - 1)) % items.length);
+          } else if (e.key === 'Enter') {
+            e.preventDefault();
+            items[sel]?.pick();
+          } else if (e.key === 'Escape') {
+            e.preventDefault();
+            onClose();
+          }
+        }}
+      />
+      <div className="attach-items">
+        {items.map((it, i) => (
+          <button
+            key={it.key}
+            className={`mention-item ${i === sel ? 'active' : ''} ${it.key === 'upload' ? 'upload' : ''}`}
+            onMouseDown={e => {
+              e.preventDefault();
+              it.pick();
+            }}
+            onMouseEnter={() => setSel(i)}
+          >
+            <span className={`codicon codicon-${it.icon}`} />
+            <span className="mention-label">{it.label}</span>
+            {it.detail && <span className="mention-detail">{it.detail}</span>}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 function fileUriToPath(uri: string): string | undefined {
   if (!uri.startsWith('file:')) {
     return undefined;
@@ -72,8 +190,12 @@ export function Composer({ state, onCancelEdit }: { state: UiState; onCancelEdit
   const [popup, setPopup] = useState<{ kind: 'mention' | 'slash'; query: string; start: number } | null>(null);
   const [selected, setSelected] = useState(0);
   const [dragOver, setDragOver] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+  /** tokens inserted from the @ popup (highlighted, deleted as a whole) */
+  const [known, setKnown] = useState<Set<string>>(new Set());
   const lastRequest = useRef(0);
   const ref = useRef<HTMLTextAreaElement>(null);
+  const layer = useRef<HTMLDivElement>(null);
   const connected = state.connection.status === 'connected';
   const model = state.models.find(m => m.id === state.currentModel);
 
@@ -102,38 +224,66 @@ export function Composer({ state, onCancelEdit }: { state: UiState; onCancelEdit
   useEffect(() => {
     if (state.editing) {
       setText(state.editing.text);
+      // references in the edited message were real ones: keep them highlighted
+      setKnown(new Set(findMentions(state.editing.text).map(m => m.raw)));
       setChips([]);
       ref.current?.focus();
     }
     // runs once per edit request (identified by its nonce)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state.editing?.nonce]);
+  useEffect(() => {
+    for (const f of state.picked?.files ?? []) {
+      addChip({ ref: f.ref, label: f.label, title: f.title });
+    }
+    // runs once per pick (identified by its nonce)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [state.picked?.nonce]);
 
   // ------------------------------------------------------------ popups
 
-  const removeToken = () => {
-    if (!popup) {
-      return;
-    }
-    const caret = ref.current?.selectionStart ?? text.length;
-    setText(text.slice(0, popup.start) + text.slice(caret));
-    setPopup(null);
-  };
-
-  const addChip = (chip: Omit<Chip, 'key'>) =>
+  function addChip(chip: Omit<Chip, 'key'>) {
     setChips(cs => {
       const id = 'path' in chip.ref ? `${chip.ref.kind}:${chip.ref.path}` : `${chip.ref.kind}:${chip.label}:${cs.length}`;
       return cs.some(c => c.key === id) ? cs : [...cs, { ...chip, key: id }];
     });
+  }
 
-  const pickMention = (m: MentionItem) => {
-    removeToken();
+  /** From the + menu: an attachment chip. */
+  const chipFor = (m: MentionItem) => {
     if (m.kind === 'file' || m.kind === 'folder') {
       addChip({ ref: { kind: m.kind, path: m.path! }, label: m.label, title: m.path });
     } else {
       addChip({ ref: { kind: m.kind }, label: m.kind === 'problems' ? 'Problems' : m.label, title: m.detail });
     }
+    setMenuOpen(false);
     ref.current?.focus();
+  };
+
+  /** From the @ popup: an inline token replacing the typed "@query". */
+  const pickMention = (m: MentionItem) => {
+    if (!popup) {
+      return;
+    }
+    const token = tokenFor(m);
+    const caret = ref.current?.selectionStart ?? text.length;
+    const after = text.slice(caret);
+    const insert = token + (after.startsWith(' ') ? '' : ' ');
+    const next = text.slice(0, popup.start) + insert + after;
+    setText(next);
+    setKnown(k => new Set(k).add(token));
+    setPopup(null);
+    const pos = popup.start + insert.length;
+    requestAnimationFrame(() => {
+      ref.current?.focus();
+      ref.current?.setSelectionRange(pos, pos);
+    });
+  };
+
+  const searchMentions = (query: string) => {
+    const id = ++requestCounter;
+    lastRequest.current = id;
+    post({ type: 'search_mentions', query, requestId: id });
   };
 
   const runSlash = (name: string) => {
@@ -206,13 +356,11 @@ export function Composer({ state, onCancelEdit }: { state: UiState; onCancelEdit
       setPopup({ kind: 'slash', query: slash[1], start: 0 });
       return;
     }
-    const m = /(^|\s)@([^\s@]*)$/.exec(before);
-    if (m) {
+    const m = /(^|[\s([{'])@([^\s@"]*)$/.exec(before);
+    if (m && !known.has(`@${m[2]}`)) {
       const start = caret - m[2].length - 1;
       setPopup({ kind: 'mention', query: m[2], start });
-      const id = ++requestCounter;
-      lastRequest.current = id;
-      post({ type: 'search_mentions', query: m[2], requestId: id });
+      searchMentions(m[2]);
       return;
     }
     setPopup(null);
@@ -238,6 +386,7 @@ export function Composer({ state, onCancelEdit }: { state: UiState; onCancelEdit
     }
     setText('');
     setChips([]);
+    setKnown(new Set());
     setPopup(null);
   };
 
@@ -270,6 +419,18 @@ export function Composer({ state, onCancelEdit }: { state: UiState; onCancelEdit
     if (e.key === 'Backspace' && !text && chips.length) {
       setChips(cs => cs.slice(0, -1));
       return;
+    }
+    // a reference is deleted as a whole
+    const el = ref.current;
+    if (e.key === 'Backspace' && el && el.selectionStart === el.selectionEnd) {
+      const caret = el.selectionStart;
+      const token = findMentions(text.slice(0, caret)).find(m => m.end === caret && (known.has(m.raw) || isSpecial(m.target)));
+      if (token) {
+        e.preventDefault();
+        setText(text.slice(0, token.start) + text.slice(caret));
+        requestAnimationFrame(() => el.setSelectionRange(token.start, token.start));
+        return;
+      }
     }
     if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
       e.preventDefault();
@@ -384,31 +545,51 @@ export function Composer({ state, onCancelEdit }: { state: UiState; onCancelEdit
           </div>
         )}
         {visionWarning && <div className="composer-warning">{model!.id} can't see images — choose a model with the vision badge.</div>}
-        <textarea
-          ref={ref}
-          value={text}
-          rows={1}
-          placeholder={connected ? `${PLACEHOLDER[state.mode]}  (@ to attach, / for commands)` : 'Waiting for model server…'}
-          onChange={e => {
-            setText(e.target.value);
-            updatePopup(e.target.value, e.target.selectionStart);
-          }}
-          onKeyDown={onKeyDown}
-          onPaste={onPaste}
-          onBlur={() => setTimeout(() => setPopup(null), 150)}
-        />
+        <div className="composer-input">
+          <div className="composer-highlight" ref={layer} aria-hidden="true">
+            {highlight(text, known)}
+          </div>
+          <textarea
+            ref={ref}
+            value={text}
+            rows={1}
+            placeholder={
+              connected ? `${PLACEHOLDER[state.mode]}  (@ to reference, + to attach, / for commands)` : 'Waiting for model server…'
+            }
+            onChange={e => {
+              setText(e.target.value);
+              updatePopup(e.target.value, e.target.selectionStart);
+            }}
+            onScroll={e => {
+              if (layer.current) {
+                layer.current.scrollTop = e.currentTarget.scrollTop;
+              }
+            }}
+            onKeyDown={onKeyDown}
+            onPaste={onPaste}
+            onBlur={() => setTimeout(() => setPopup(null), 150)}
+          />
+        </div>
+        {menuOpen && (
+          <AttachMenu
+            results={state.mentionResults?.requestId === lastRequest.current ? state.mentionResults.items : []}
+            onSearch={searchMentions}
+            onPick={chipFor}
+            onUpload={() => {
+              setMenuOpen(false);
+              post({ type: 'pick_files' });
+            }}
+            onClose={() => setMenuOpen(false)}
+          />
+        )}
         <div className="composer-bar">
           <button
-            className="icon-btn"
-            title="Attach context (@)"
-            onClick={() => {
-              const t = text && !text.endsWith(' ') ? text + ' @' : text + '@';
-              setText(t);
-              ref.current?.focus();
-              updatePopup(t, t.length);
-            }}
+            className={`icon-btn ${menuOpen ? 'active' : ''}`}
+            title="Attach files, folders, selection or problems — or upload from your computer"
+            onMouseDown={e => e.preventDefault()}
+            onClick={() => setMenuOpen(o => !o)}
           >
-            <span className="codicon codicon-mention" />
+            <span className="codicon codicon-add" />
           </button>
           <ModeSelector mode={state.mode} model={model} models={state.models} disabled={state.busy} />
           {state.mode === 'agent' && <PermissionSelector mode={state.permissionMode} />}

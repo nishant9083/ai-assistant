@@ -11,7 +11,7 @@ without asking depends on your [permissions](permissions.md).
 
 | Tool              | What it does                                     | Modes            | Needs approval                                   |
 | ----------------- | ------------------------------------------------ | ---------------- | ------------------------------------------------ |
-| `read_file`       | Read a file or a line range, or look at an image | all              | No (unless the file is sensitive)                |
+| `read_file`       | Read a file, an image, or pages of a PDF         | all              | No (unless the file is sensitive)                |
 | `list_dir`        | List a folder                                    | all              | No                                               |
 | `glob`            | Find files by name pattern                       | all              | No                                               |
 | `grep`            | Search file contents (ripgrep)                   | all              | No                                               |
@@ -64,6 +64,21 @@ must be converted to PNG first; the agent is told how.
 With a model that can't see images, `read_file` explains that a vision model is needed, and images from MCP tools are
 replaced by a short note. If your model can see images but isn't detected as such (common with OpenAI-compatible
 servers), set `"vision": true` for it in [`ai-assistant.models.overrides`](models.md).
+
+## PDFs and other binary files
+
+`read_file` on a **PDF** returns the document's details (pages, title, author, dates) and the text of the first pages
+that fit, or of the pages asked for with `pages` (`"3"`, `"6-10"`, `"1,4-6"`; at most 20 at a time). The result tells
+the agent which pages are left and how to read them. With a vision model, pages with visual content (scanned pages,
+pictures, charts, diagrams, tables) are rendered and sent as images of the page, up to 4 per read. PDFs up to 100 MB can
+be read; password-protected ones can't.
+
+Pages are rendered with [`@napi-rs/canvas`](https://github.com/Brooooooklyn/canvas), a native module. On a platform
+without its binary, the pictures embedded in those pages are sent instead (scans and photos, but not charts or tables
+drawn as vector graphics).
+
+Other **binary files** (archives, databases, executables, Office documents, media) aren't read as text: the agent is
+told what kind of file it is and its size, with a hint for inspecting it (e.g. `unzip -l` for an archive).
 
 ## Commands (`run_command`)
 

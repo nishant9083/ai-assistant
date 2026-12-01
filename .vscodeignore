@@ -4,6 +4,8 @@ webview-ui/**
 out/**
 scripts/**
 node_modules/**
+# except the native PDF page renderer, which can't be bundled (the binary for the build platform is included)
+!node_modules/@napi-rs/**
 webpack.config.js
 eslint.config.mjs
 **/tsconfig.json

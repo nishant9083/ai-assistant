@@ -550,6 +550,85 @@ kbd {
 .composer textarea::placeholder {
   color: var(--vscode-input-placeholderForeground);
 }
+/* inline @references: a layer behind the (transparent) textarea paints a background under each token */
+.composer-input {
+  position: relative;
+}
+.composer-input textarea {
+  position: relative;
+  z-index: 1;
+  scrollbar-gutter: stable;
+}
+.composer-highlight {
+  position: absolute;
+  inset: 0;
+  padding: 8px 10px 4px;
+  overflow: hidden;
+  scrollbar-gutter: stable;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  word-break: normal;
+  font: inherit;
+  color: transparent;
+  pointer-events: none;
+}
+.composer-highlight mark {
+  color: transparent;
+  background: var(--vscode-editor-wordHighlightStrongBackground, rgba(64, 128, 255, 0.25));
+  border-radius: 3px;
+  box-shadow: 0 0 0 1px var(--vscode-editor-wordHighlightStrongBorder, transparent);
+}
+.attach-menu {
+  bottom: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  display: flex;
+  flex-direction: column;
+  max-height: 320px;
+  padding: 4px;
+}
+.attach-search {
+  margin: 2px 2px 4px;
+  padding: 4px 6px;
+  border: 1px solid var(--vscode-input-border, var(--border));
+  border-radius: var(--radius);
+  background: var(--vscode-input-background);
+  color: var(--vscode-input-foreground);
+  font: inherit;
+  outline: none;
+}
+.attach-search:focus {
+  border-color: var(--accent);
+}
+.attach-items {
+  overflow-y: auto;
+}
+.attach-items .mention-item.upload {
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 2px;
+}
+.icon-btn.active {
+  background: var(--vscode-toolbar-activeBackground, var(--vscode-toolbar-hoverBackground));
+}
+/* inline references in sent messages */
+.mention-pill {
+  padding: 0 3px;
+  border-radius: 3px;
+  background: var(--vscode-editor-wordHighlightStrongBackground, rgba(64, 128, 255, 0.25));
+  font-family: var(--vscode-editor-font-family);
+  font-size: 0.95em;
+  white-space: nowrap;
+}
+.mention-pill.clickable {
+  cursor: pointer;
+}
+.mention-pill.clickable:hover {
+  text-decoration: underline;
+}
+.chip-detail {
+  opacity: 0.75;
+  font-size: 0.9em;
+}
 .composer-bar {
   display: flex;
   align-items: center;

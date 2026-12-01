@@ -1,4 +1,5 @@
 import { memo, useState } from 'react';
+import { findMentions } from '../../../src/core/context/mentions';
 import type { Message, Part, ToolResultPart } from '../../../src/core/protocol/messages';
 import type { ApprovalRequest } from '../../../src/core/protocol/permissions';
 import type { QuestionRequest } from '../../../src/core/protocol/questions';
@@ -22,6 +23,30 @@ export interface ToolContext {
 }
 
 /** Hide prompt-based tool call markup (compat mode) from the rendered text. */
+/** HTML-escape, and escape what Markdown would treat as formatting (e.g. `_` in file names). */
+const escapeInline = (s: string) => s.replace(/[&<>"'_*`~[\]\\]/g, c => `&#${c.charCodeAt(0)};`);
+
+/** Replace the inline @references that attached something with pills (clickable for files). */
+function withMentionPills(text: string, inline: Map<string, { path?: string }>): string {
+  if (!inline.size) {
+    return text;
+  }
+  let out = '';
+  let at = 0;
+  for (const m of findMentions(text)) {
+    const hit = inline.get(m.raw);
+    if (!hit) {
+      continue;
+    }
+    const attrs = hit.path
+      ? ` class="mention-pill clickable" data-path="${escapeInline(hit.path)}" title="Open ${escapeInline(hit.path)}"`
+      : ' class="mention-pill"';
+    out += text.slice(at, m.start) + `<span${attrs}>${escapeInline(m.raw)}</span>`;
+    at = m.end;
+  }
+  return out + text.slice(at);
+}
+
 function stripToolMarkup(text: string): string {
   return text.replace(/<tool_call>[\s\S]*?(<\/tool_call>|$)/g, '').trim();
 }
@@ -123,7 +148,14 @@ export const MessageView = memo(function MessageView({
       .filter(p => p.type === 'text')
       .map(p => (p as { text: string }).text)
       .join('');
-    const attachments = message.parts.filter(p => p.type === 'attachment' || p.type === 'image');
+    // inline @references are shown as pills in the text; chips are for the other attachments
+    const inline = new Map<string, { path?: string }>();
+    for (const p of message.parts) {
+      if ((p.type === 'attachment' || p.type === 'image') && p.mention) {
+        inline.set(p.mention, { path: p.type === 'attachment' && (p.kind === 'file' || p.kind === 'folder') ? p.path : undefined });
+      }
+    }
+    const attachments = message.parts.filter(p => (p.type === 'attachment' && !p.mention) || (p.type === 'image' && !p.mention && !p.from));
     return (
       <div className="msg msg-user">
         {attachments.length > 0 && (
@@ -142,13 +174,17 @@ export const MessageView = memo(function MessageView({
                     className={`codicon codicon-${p.kind === 'file' ? 'file' : p.kind === 'folder' ? 'folder' : p.kind === 'problems' ? 'warning' : 'selection'}`}
                   />
                   <span className="chip-label">{p.label}</span>
-                  {p.truncated && <span className="muted"> (truncated)</span>}
+                  {p.detail ? (
+                    <span className="chip-detail"> · {p.detail}</span>
+                  ) : (
+                    p.truncated && <span className="muted"> (truncated)</span>
+                  )}
                 </span>
               ) : null
             )}
           </div>
         )}
-        {text.trim() && <Markdown text={text} />}
+        {text.trim() && <Markdown text={withMentionPills(text, inline)} />}
         {tools.onEdit && !tools.active && (
           <button className="icon-btn msg-edit" title="Edit and resend" onClick={() => tools.onEdit!(message.id, text)}>
             <span className="codicon codicon-edit" />

@@ -24,6 +24,8 @@ const extensionConfig = {
     vscode: 'commonjs vscode',
     // optional native dependency of linkedom; it falls back to a built-in shim when missing
     canvas: 'commonjs canvas',
+    // native module that renders PDF pages (see src/core/documents/pdf.ts): shipped in node_modules, loaded at runtime
+    '@napi-rs/canvas': 'commonjs @napi-rs/canvas',
     // modules added here also need to be added in the .vscodeignore file
   },
   resolve: {

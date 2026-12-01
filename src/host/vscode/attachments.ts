@@ -1,7 +1,11 @@
+import * as fs from 'fs/promises';
 import * as path from 'path';
 import * as vscode from 'vscode';
+import { attachFile } from '../../core/context/fileAttachment';
+import { findMentions } from '../../core/context/mentions';
+import { fileTypeOf } from '../../core/documents/fileType';
 import type { AttachmentPart, ImagePart } from '../../core/protocol/messages';
-import type { AttachmentRef, MentionItem } from '../../core/protocol/webview';
+import type { AttachmentRef, MentionItem, PickedFile } from '../../core/protocol/webview';
 import { loadIgnore, toPosix, walk } from '../../core/tools/fsutil';
 import type { VsCodeHost } from './vscodeHost';
 
@@ -12,11 +16,19 @@ function clip(text: string, max: number): { content: string; truncated: boolean 
   return { content: `${text.slice(0, max)}\n… [truncated, ${text.length - max} more characters]`, truncated: true };
 }
 
+export interface ResolveOptions {
+  /** the chat's scratch folder: files from outside the workspace are copied there */
+  scratchDir?: string;
+  /** the model can see images (images and PDF page images are only attached then) */
+  vision: boolean;
+}
+
 /** Turn composer attachments into message parts. `budgetChars` limits the total text size. */
 export async function resolveAttachments(
   refs: AttachmentRef[],
   host: VsCodeHost,
-  budgetChars: number
+  budgetChars: number,
+  opts: ResolveOptions = { vision: false }
 ): Promise<{ parts: (AttachmentPart | ImagePart)[]; errors: string[] }> {
   const parts: (AttachmentPart | ImagePart)[] = [];
   const errors: string[] = [];
@@ -25,25 +37,26 @@ export async function resolveAttachments(
   const perItem = Math.max(2000, Math.floor(budgetChars / textRefs));
 
   for (const ref of refs) {
+    const mention = ref.mention;
+    const start = parts.length;
     try {
       switch (ref.kind) {
         case 'image':
-          parts.push({ type: 'image', mimeType: ref.mimeType, data: ref.data });
+          parts.push({ type: 'image', mimeType: ref.mimeType, data: ref.data, label: ref.name });
           break;
         case 'file': {
-          const abs = path.isAbsolute(ref.path) ? ref.path : path.resolve(root ?? '', ref.path);
-          const text = await host.readText(abs);
-          if (text === undefined) {
-            errors.push(`File not found: ${ref.path}`);
-            break;
+          const r = await attachFile(ref.path, {
+            workspaceRoot: root,
+            scratchDir: opts.scratchDir,
+            vision: opts.vision,
+            budgetChars: perItem,
+            mention,
+            readText: abs => host.readText(abs),
+          });
+          if (r.error) {
+            errors.push(r.error);
           }
-          if (text.slice(0, 8000).includes('\u0000')) {
-            errors.push(`${ref.path} looks like a binary file and was not attached.`);
-            break;
-          }
-          const rel = vscode.workspace.asRelativePath(abs);
-          const { content, truncated } = clip(text, perItem);
-          parts.push({ type: 'attachment', kind: 'file', label: path.basename(abs), path: rel, content, truncated });
+          parts.push(...r.parts);
           break;
         }
         case 'folder': {
@@ -103,8 +116,97 @@ export async function resolveAttachments(
     } catch (err) {
       errors.push(`Could not attach ${'path' in ref ? ref.path : ref.kind}: ${(err as Error).message}`);
     }
+    if (mention) {
+      for (const p of parts.slice(start)) {
+        if (p.type === 'attachment' || (p.type === 'image' && !p.from)) {
+          p.mention = mention;
+        }
+      }
+    }
   }
   return { parts, errors };
+}
+
+/**
+ * The inline @references in a message that point at something real: an existing file or folder
+ * (workspace-relative or absolute), @selection or @problems. Anything else stays plain text.
+ */
+export async function mentionRefs(text: string, host: VsCodeHost): Promise<AttachmentRef[]> {
+  const root = host.workspaceRoot();
+  const refs: AttachmentRef[] = [];
+  const seen = new Set<string>();
+  for (const m of findMentions(text)) {
+    if (seen.has(m.target)) {
+      continue;
+    }
+    seen.add(m.target);
+    if (m.target === 'selection') {
+      if (vscode.window.activeTextEditor) {
+        refs.push({ kind: 'selection', mention: m.raw });
+      }
+      continue;
+    }
+    if (m.target === 'problems') {
+      refs.push({ kind: 'problems', mention: m.raw });
+      continue;
+    }
+    if (!root && !path.isAbsolute(m.target)) {
+      continue;
+    }
+    const abs = path.resolve(root ?? '', m.target);
+    const stat = await fs.stat(abs).catch(() => undefined);
+    if (stat?.isFile()) {
+      refs.push({ kind: 'file', path: abs, mention: m.raw });
+    } else if (stat?.isDirectory()) {
+      refs.push({ kind: 'folder', path: abs, mention: m.raw });
+    }
+  }
+  return refs;
+}
+
+/** Attachments with inline references first; a chip for the same file as an inline reference is dropped. */
+export function mergeRefs(chips: AttachmentRef[], inline: AttachmentRef[], root: string | undefined): AttachmentRef[] {
+  const key = (r: AttachmentRef) => ('path' in r && r.path ? `${r.kind}:${path.resolve(root ?? '', r.path).toLowerCase()}` : undefined);
+  const inlineKeys = new Set(inline.map(key).filter(Boolean));
+  return [
+    ...inline,
+    ...chips.filter(c => !inlineKeys.has(key(c)) && !(c.kind === 'selection' && inline.some(i => i.kind === 'selection'))),
+  ];
+}
+
+const MAX_PICKED_IMAGE = 8 * 1024 * 1024;
+
+/** "Upload from computer…": the native file dialog; images come back with their data (for the preview). */
+export async function pickFiles(): Promise<{ files: PickedFile[]; errors: string[] }> {
+  const uris = await vscode.window.showOpenDialog({
+    canSelectMany: true,
+    canSelectFiles: true,
+    canSelectFolders: false,
+    openLabel: 'Attach',
+  });
+  const files: PickedFile[] = [];
+  const errors: string[] = [];
+  for (const uri of uris ?? []) {
+    const abs = uri.fsPath;
+    const label = path.basename(abs);
+    try {
+      const type = await fileTypeOf(abs);
+      if (type.kind === 'image') {
+        const size = (await fs.stat(abs)).size;
+        if (size > MAX_PICKED_IMAGE) {
+          errors.push(`${label} is too large to attach as an image.`);
+          continue;
+        }
+        const data = (await fs.readFile(abs)).toString('base64');
+        files.push({ ref: { kind: 'image', mimeType: type.mimeType!, data, name: label }, label, title: abs });
+      } else {
+        files.push({ ref: { kind: 'file', path: abs }, label, title: abs });
+      }
+    } catch (err) {
+      errors.push(`Could not attach ${label}: ${(err as Error).message}`);
+    }
+  }
+  return { files, errors };
 }
 
 function escapeGlob(s: string): string {

@@ -4,6 +4,8 @@ import { globToRegExp, loadIgnore, looksBinary, toPosix, walk } from '../fsutil'
 import { baseDir, shownPath, toolPath } from '../paths';
 import { Tool, ToolContext, ToolError, ToolResult, truncate } from '../types';
 import { formatBytes, IMAGE_FORMATS, MAX_IMAGE_BYTES, sniffImage, UNSUPPORTED_IMAGE_EXT } from '../../util/images';
+import { describeBinary, fileTypeOf } from '../../documents/fileType';
+import { DocumentError, MAX_PAGES_PER_READ, MAX_PDF_BYTES, readPdf } from '../../documents/pdf';
 
 const MAX_FILE_BYTES = 2 * 1024 * 1024;
 const DEFAULT_LINES = 400;
@@ -54,22 +56,50 @@ async function readImageIfAny(abs: string, shown: string, size: number, ctx: Too
   };
 }
 
+/** A PDF: metadata, page text and (for vision models) page images. */
+async function readPdfFile(abs: string, size: number, pages: string | undefined, ctx: ToolContext): Promise<ToolResult> {
+  const shown = rel(ctx, abs);
+  if (size > MAX_PDF_BYTES) {
+    throw new ToolError(`${shown} is ${formatBytes(size)}; PDFs up to ${formatBytes(MAX_PDF_BYTES)} can be read.`);
+  }
+  try {
+    const r = await readPdf(await fs.readFile(abs), {
+      pages,
+      maxChars: Math.max(2000, ctx.maxResultChars - 1500),
+      vision: ctx.vision,
+      shownPath: shown,
+      size,
+    });
+    return { content: r.text, images: r.images.length ? r.images : undefined };
+  } catch (err) {
+    if (err instanceof DocumentError) {
+      throw new ToolError(err.message);
+    }
+    throw err;
+  }
+}
+
 interface ReadArgs {
   path: string;
   start_line?: number;
   end_line?: number;
+  pages?: string;
 }
 
 export const readFileTool: Tool<ReadArgs> = {
   name: 'read_file',
   description:
-    'Read a text file from the workspace. Returns numbered lines. For large files, read a range with start_line/end_line (1-based, inclusive). Also opens images (PNG, JPEG, WebP, GIF) such as screenshots, diagrams and UI mockups so you can look at them, if the current model can see images.',
+    'Read a text file from the workspace. Returns numbered lines. For large files, read a range with start_line/end_line (1-based, inclusive). Also opens images (PNG, JPEG, WebP, GIF) such as screenshots, diagrams and UI mockups so you can look at them, if the current model can see images. PDFs: returns the metadata and the text of the first pages, or of the pages you ask for with `pages` (e.g. "6-10"); with a model that can see images, scanned pages and figures come as images. Other binary files: returns what kind of file it is.',
   parameters: {
     type: 'object',
     properties: {
       path: { type: 'string', description: 'File path relative to the workspace root, or $CODEPILOT_SCRATCH/… for your scratch folder' },
       start_line: { type: 'integer', description: 'First line to read (1-based). Optional.' },
       end_line: { type: 'integer', description: 'Last line to read (inclusive). Optional.' },
+      pages: {
+        type: 'string',
+        description: `PDF only: pages to read, e.g. "3", "6-10" or "1,4-6" (at most ${MAX_PAGES_PER_READ}). Default: the first pages that fit.`,
+      },
     },
     required: ['path'],
   },
@@ -77,7 +107,8 @@ export const readFileTool: Tool<ReadArgs> = {
   modes: ['ask', 'plan', 'agent'],
   ruleKind: 'path',
   ruleTarget: a => a.path,
-  summarize: a => `Read ${a.path}${a.start_line ? ` (lines ${a.start_line}-${a.end_line ?? 'end'})` : ''}`,
+  summarize: a =>
+    `Read ${a.path}${a.pages ? ` (pages ${a.pages})` : a.start_line ? ` (lines ${a.start_line}-${a.end_line ?? 'end'})` : ''}`,
   async execute(a, ctx) {
     const { abs } = toolPath(ctx, a.path);
     let stat;
@@ -89,6 +120,13 @@ export const readFileTool: Tool<ReadArgs> = {
     if (stat.isDirectory()) {
       throw new ToolError(`${a.path} is a directory. Use list_dir instead.`);
     }
+    const type = await fileTypeOf(abs);
+    if (type.kind === 'pdf') {
+      return readPdfFile(abs, stat.size, a.pages, ctx);
+    }
+    if (a.pages) {
+      throw new ToolError(`pages only applies to PDFs; ${a.path} is a ${type.description}. Use start_line/end_line for text files.`);
+    }
     const image = await readImageIfAny(abs, a.path, stat.size, ctx);
     if (image) {
       return image;
@@ -98,12 +136,15 @@ export const readFileTool: Tool<ReadArgs> = {
         `${a.path} is an image in a format models can't read (they take ${IMAGE_FORMATS}). Convert it to PNG first (for example with ImageMagick: magick "${a.path}" out.png), then read the PNG.`
       );
     }
+    if (type.kind === 'binary') {
+      return { content: describeBinary(rel(ctx, abs), stat.size, type) };
+    }
     if (stat.size > MAX_FILE_BYTES && !a.start_line) {
       throw new ToolError(`${a.path} is ${Math.round(stat.size / 1024)} KB; read it in ranges using start_line/end_line.`);
     }
     const buf = await fs.readFile(abs);
     if (looksBinary(buf)) {
-      throw new ToolError(`${a.path} looks like a binary file.`);
+      return { content: describeBinary(rel(ctx, abs), stat.size, { kind: 'binary', description: 'binary file' }) };
     }
     // prefer the editor's (possibly unsaved) content
     const text = (await ctx.fs.read(abs)) ?? buf.toString('utf8');

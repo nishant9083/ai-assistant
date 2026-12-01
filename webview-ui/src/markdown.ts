@@ -41,7 +41,7 @@ export function renderMarkdown(src: string): string {
     return hit;
   }
   const html = DOMPurify.sanitize(marked.parse(src, { async: false }) as string, {
-    ADD_ATTR: ['data-action', 'data-lang'],
+    ADD_ATTR: ['data-action', 'data-lang', 'data-path'],
     FORBID_TAGS: ['style', 'form', 'input', 'iframe'],
   });
   if (cache.size > 300) {

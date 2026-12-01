@@ -3,6 +3,12 @@ import { renderMarkdown } from '../markdown';
 import { post } from '../vscode';
 
 function onClick(e: MouseEvent<HTMLDivElement>) {
+  // an inline @reference in a sent message
+  const pill = (e.target as HTMLElement).closest<HTMLElement>('.mention-pill[data-path]');
+  if (pill?.dataset.path) {
+    post({ type: 'open_file', path: pill.dataset.path });
+    return;
+  }
   const btn = (e.target as HTMLElement).closest<HTMLButtonElement>('button[data-action]');
   if (!btn) {
     return;

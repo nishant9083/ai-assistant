@@ -20,6 +20,12 @@ export interface ImagePart {
   mimeType: string;
   /** base64 without data: prefix */
   data: string;
+  /** file name or caption, e.g. "shot.png" or "page 3 (scanned page)" */
+  label?: string;
+  /** the document this image was taken from (e.g. a PDF page); shown with that attachment, not on its own */
+  from?: string;
+  /** the inline @reference that attached it, e.g. "@docs/shot.png" */
+  mention?: string;
 }
 
 /** Content the user attached to a message (file, folder listing, selection, problems). */
@@ -31,6 +37,10 @@ export interface AttachmentPart {
   path?: string;
   content: string;
   truncated?: boolean;
+  /** short extra info for the chip, e.g. "PDF, pages 1-5 of 40" */
+  detail?: string;
+  /** the inline @reference in the message text that attached it, e.g. "@src/app.ts" (no chip is shown for it) */
+  mention?: string;
 }
 
 export interface ToolCallPart {
@@ -80,7 +90,7 @@ export type Part = TextPart | ThinkingPart | ImagePart | AttachmentPart | ToolCa
 
 /** How an attachment is presented to the model. */
 export function renderAttachment(p: AttachmentPart): string {
-  const attrs = `kind="${p.kind}"${p.path ? ` path="${p.path}"` : ''}${p.truncated ? ' truncated="true"' : ''}`;
+  const attrs = `kind="${p.kind}"${p.path ? ` path="${p.path}"` : ''}${p.mention ? ` mention="${p.mention}"` : ''}${p.truncated ? ' truncated="true"' : ''}`;
   return `<attachment ${attrs}>\n${p.content}\n</attachment>`;
 }
 

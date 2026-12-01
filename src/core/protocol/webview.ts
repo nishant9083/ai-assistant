@@ -44,12 +44,23 @@ export interface SlashCommandInfo {
 }
 
 /** Something the user attached in the composer (resolved by the host when sending). */
-export type AttachmentRef =
+export type AttachmentRef = (
   | { kind: 'file'; path: string }
   | { kind: 'folder'; path: string }
   | { kind: 'selection' }
   | { kind: 'problems'; path?: string }
-  | { kind: 'image'; mimeType: string; data: string; name: string };
+  | { kind: 'image'; mimeType: string; data: string; name: string }
+) & {
+  /** set for inline @references found in the message text (no chip is shown for them) */
+  mention?: string;
+};
+
+/** A file the user picked with "Upload from computer…", ready to show as a chip. */
+export interface PickedFile {
+  ref: AttachmentRef;
+  label: string;
+  title?: string;
+}
 
 export interface MentionItem {
   kind: 'file' | 'folder' | 'selection' | 'problems';
@@ -96,7 +107,8 @@ export type ToWebview =
   | { type: 'show_history'; visible?: boolean }
   | { type: 'show_mcp'; visible?: boolean }
   | { type: 'focus_input' }
-  | { type: 'mention_results'; requestId: number; items: MentionItem[] };
+  | { type: 'mention_results'; requestId: number; items: MentionItem[] }
+  | { type: 'picked_files'; files: PickedFile[] };
 
 export type FromWebview =
   | { type: 'ready' }
@@ -106,6 +118,7 @@ export type FromWebview =
   | { type: 'compact' }
   | { type: 'export_session'; id?: string }
   | { type: 'search_mentions'; query: string; requestId: number }
+  | { type: 'pick_files' }
   | { type: 'mcp_action'; server: string; action: 'start' | 'stop' | 'restart' | 'enable' | 'disable' | 'trust' | 'log' }
   | { type: 'mcp_toggle_tool'; server: string; tool: string; enabled: boolean }
   | { type: 'mcp_open_config' }

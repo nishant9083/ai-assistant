@@ -7,6 +7,7 @@ import type { ChatMode } from '../../core/protocol/models';
 import type { ApprovalAction } from '../../core/protocol/permissions';
 import type { QuestionAnswer, QuestionRequest, QuestionResponse } from '../../core/protocol/questions';
 import type { AttachmentRef } from '../../core/protocol/webview';
+import { scratchDirFor } from '../../core/sessions/scratch';
 import { resolveAttachments } from './attachments';
 import type { ChatController } from './chatController';
 
@@ -59,7 +60,10 @@ async function referencesToParts(request: vscode.ChatRequest, controller: ChatCo
       });
     }
   }
-  const { parts } = await resolveAttachments(refs, controller.vscodeHost, budget);
+  const { parts } = await resolveAttachments(refs, controller.vscodeHost, budget, {
+    vision: !!controller.capabilities.peek(controller.currentModel)?.vision,
+    scratchDir: scratchDirFor(controller.vscodeHost.storageDir(), NATIVE_SESSION),
+  });
   return [...parts, ...extra];
 }
 

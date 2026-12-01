@@ -33,7 +33,7 @@ import { loadProjectRules } from '../../core/context/projectRules';
 import { generateTitle, sessionToMarkdown } from '../../core/context/sessionUtils';
 import { messageTokens } from '../../core/agent/agent';
 import type { AttachmentRef } from '../../core/protocol/webview';
-import { resolveAttachments, searchMentions } from './attachments';
+import { mentionRefs, mergeRefs, pickFiles, resolveAttachments, searchMentions } from './attachments';
 import { McpManager } from '../../core/mcp/manager';
 import type { SlashCommandInfo } from '../../core/protocol/webview';
 import { expandPromptCommand, loadPromptCommands } from '../../core/context/promptCommands';
@@ -698,6 +698,16 @@ export class ChatController implements vscode.Disposable {
       case 'run_mcp_prompt':
         await this.runMcpPrompt(msg.server, msg.prompt);
         break;
+      case 'pick_files': {
+        const { files, errors } = await pickFiles();
+        if (errors.length) {
+          void vscode.window.showWarningMessage(`CodePilot: ${errors.join(' ')}`);
+        }
+        if (files.length) {
+          view.post({ type: 'picked_files', files });
+        }
+        break;
+      }
       case 'search_mentions':
         view.post({ type: 'mention_results', requestId: msg.requestId, items: await searchMentions(msg.query, this.host) });
         break;
@@ -820,7 +830,12 @@ export class ChatController implements vscode.Disposable {
 
     const session = this.session;
     const numCtx = this.capabilities.effectiveContext(model);
-    const { parts: attached, errors } = await resolveAttachments(attachments, this.host, Math.floor(numCtx * 3.5 * 0.35));
+    // inline @references in the text, then the chips (a chip for the same file is dropped)
+    const refs = mergeRefs(attachments, await mentionRefs(text, this.host), this.host.workspaceRoot());
+    const { parts: attached, errors } = await resolveAttachments(refs, this.host, Math.floor(numCtx * 3.5 * 0.35), {
+      vision: !!this.capabilities.peek(model)?.vision,
+      scratchDir: scratchDirFor(this.host.storageDir(), session.id),
+    });
     if (errors.length) {
       void vscode.window.showWarningMessage(`CodePilot: ${errors.join(' ')}`);
     }

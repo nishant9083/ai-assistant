@@ -907,6 +907,7 @@
     "eslint-plugin-react-hooks": "^5.2.0",
     "highlight.js": "^11.12.0",
     "marked": "^15.0.12",
+    "pdf-lib": "^1.17.1",
     "prettier": "^3.10.1",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
@@ -919,8 +920,10 @@
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.2",
     "@mozilla/readability": "^0.6.0",
+    "@napi-rs/canvas": "^1.2.1",
     "linkedom": "^0.18.15",
-    "node-html-markdown": "^2.0.0"
+    "node-html-markdown": "^2.0.0",
+    "unpdf": "^2.2.3"
   },
   "homepage": "https://github.com/nishant9083/ai-assistant#readme",
   "bugs": {

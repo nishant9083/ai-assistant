@@ -29,19 +29,48 @@ badge in the model picker. You can also enable experimental prompt-based tool ca
 | Send                     | **Enter**                                                                                               |
 | New line                 | **Shift+Enter**                                                                                         |
 | Stop the answer          | Stop button, or **CodePilot: Stop Generation**                                                          |
-| Attach context           | Type **@**                                                                                              |
+| Refer to a file inline   | Type **@** and pick it: `@src/app.ts` stays in your sentence                                            |
+| Attach files             | The **+** button: search the workspace, or **Upload from computer…** (any file, e.g. a PDF)             |
 | Run a command            | Type **/**                                                                                              |
-| Add an image             | Paste or drop it into the input (vision models only)                                                    |
+| Add an image             | Paste or drop it into the input, or upload it with **+** (vision models only)                           |
 | Add the editor selection | Select code, then **Ctrl+Alt+L** (**Cmd+Alt+L**) or right-click → **CodePilot → Add Selection to Chat** |
 
-### Attachments (@)
+### References (@) and attachments (+)
 
-| Item      | What is attached                                                     |
-| --------- | -------------------------------------------------------------------- |
-| A file    | Its content (large files are truncated; the agent can read the rest) |
-| A folder  | Its file listing                                                     |
-| Selection | The selected code in the active editor                               |
-| Problems  | Errors and warnings from the Problems panel                          |
+There are two ways to give the model context:
+
+- **Inline references.** Type **@**, pick a file, folder, the selection or the problems, and a highlighted token is put
+  where you are typing: "compare `@src/a.ts` with `@src/b.ts`". The token stays in your message, so the model knows
+  which file you mean where; **Backspace** removes a token as a whole. You can also type a path yourself
+  (`@docs/spec.pdf`, or `@"my notes.md"` for names with spaces): if the file or folder exists, it is attached.
+  `@selection` and `@problems` work too. In the sent message, references show as pills — click one to open the file.
+- **Attachments.** The **+** button attaches files and folders from the workspace, the selection or the problems, or
+  **Upload from computer…** any file. They show as chips above the input. Dropped and pasted files and images are
+  attachments too.
+
+| Item                | What the model gets                                                                        |
+| ------------------- | ------------------------------------------------------------------------------------------ |
+| A text file         | Its content (large files are truncated; the agent can read the rest)                       |
+| A PDF               | Its details (pages, title, author, …) and the text of the first pages that fit — see below |
+| An image            | The image (vision models only)                                                             |
+| Another binary file | What kind of file it is and its size (e.g. "SQLite database, 2.1 MB"), not its content     |
+| A folder            | Its file listing                                                                           |
+| Selection           | The selected code in the active editor                                                     |
+| Problems            | Errors and warnings from the Problems panel                                                |
+
+Files from outside the workspace are copied into the chat's [scratch folder](tools.md#scratch-folder), so the agent can
+read more of them later, and are deleted with the chat.
+
+### PDFs
+
+A PDF is not sent whole. The model gets the document's details and the text of the first pages that fit its context,
+with a note on how to read more; the agent then reads further pages itself with `read_file` (for example pages
+`6-10`). The chip shows what was included, e.g. _PDF, pages 1-5 of 40_.
+
+With a model that can see images, the included pages that have something to see — **scanned pages**, pages with
+pictures, and pages with drawn **charts, diagrams or tables** — are also sent as an image of the page as it looks, up
+to 4 per read. Pages with only text are sent as text. Without a vision model, the model is told which pages are scanned
+so it can ask you to switch models. Password-protected PDFs can't be read.
 
 The active editor's file and selection are included automatically as context, within a budget based on the model's
 context size.
