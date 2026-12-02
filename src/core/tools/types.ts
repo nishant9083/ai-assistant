@@ -33,6 +33,10 @@ export interface ToolContext {
   vision: boolean;
   /** ask the user questions and wait for the answers; undefined when no UI can answer */
   askUser?(questions: UserQuestion[]): Promise<QuestionResponse>;
+  /** tools that are not sent until loaded (tool_search) */
+  deferredTools?(): Tool<never>[];
+  /** load deferred tools: they are offered from the next model call on */
+  loadTools?(names: string[]): void;
 }
 
 export interface ToolResult {
@@ -54,6 +58,11 @@ export interface Tool<A = Record<string, unknown>> {
   autoApprove?: boolean;
   /** waits for the user (never run in parallel with other tools) */
   interactive?: boolean;
+  /**
+   * Not sent with every request: only its one-line signature is in the system prompt, and the model
+   * loads it with tool_search when needed (saves context; see tools/builtin/toolSearch.ts).
+   */
+  deferrable?: boolean;
   /** what permission rule patterns are matched against */
   ruleKind?: RuleTargetKind;
   ruleTarget?(args: A): string | undefined;

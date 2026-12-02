@@ -31,6 +31,8 @@ export interface CoreConfig {
     maxSteps: number;
     /** experimental: prompt-based tool calling for models without native tool support */
     compatToolCalling: boolean;
+    /** send rarely needed tools (code navigation, MCP) only when the model loads them with tool_search */
+    toolSearch: boolean;
   };
   permissions: {
     mode: PermissionMode;
@@ -90,7 +92,7 @@ export const DEFAULT_CONFIG: CoreConfig = {
   },
   models: { chat: '', completion: '', utility: '', overrides: {} },
   chat: { temperature: 0.4, showThinking: true },
-  agent: { defaultMode: 'agent', maxSteps: 0, compatToolCalling: false },
+  agent: { defaultMode: 'agent', maxSteps: 0, compatToolCalling: false, toolSearch: true },
   permissions: { mode: 'manual', allow: [], ask: [], deny: [], autoAllowReads: true, modelClassifier: true },
   commands: { timeoutSeconds: 120, shell: 'auto', activateEnvironments: true },
   context: { maxContextTokens: 0, perModel: {}, autoCompact: true, projectRules: true },

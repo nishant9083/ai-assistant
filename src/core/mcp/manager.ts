@@ -421,6 +421,8 @@ export class McpManager {
       parameters: schema,
       risk: readOnly ? 'read' : ann.openWorldHint ? 'network' : 'execute',
       modes: readOnly ? ['ask', 'plan', 'agent'] : ['agent'],
+      // MCP servers often bring many tools: loaded on demand with tool_search
+      deferrable: true,
       ruleKind: 'none',
       suggestRules: () => ({ rules: [name], label: `"${rt.name}" from ${server}` }),
       summarize: args => {

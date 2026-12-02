@@ -46,6 +46,7 @@ Every setting can be set for the user or per workspace.
 | `ai-assistant.agent.defaultMode`       | `"agent"` | Mode used for new chats. Plan and Agent need a model with tool support (or compat tool calling). `ask`: Questions about code; read-only tools when the model supports them; `plan`: Investigate the codebase and produce a step-by-step plan; `agent`: Work through tasks autonomously with tools. |
 | `ai-assistant.agent.maxSteps`          | `0`       | Maximum model calls (tool steps) per turn before the agent pauses. `0` = automatic (12 on CPU, 25 otherwise).                                                                                                                                                                                      |
 | `ai-assistant.agent.compatToolCalling` | `false`   | **Experimental.** Allow Plan and Agent modes on models without native tool support by describing tools in the prompt and parsing `<tool_call>` blocks from the reply. Reliability depends heavily on the model.                                                                                    |
+| `ai-assistant.agent.toolSearch`        | `true`    | Send code-navigation and MCP tools to the model only when it loads them with `tool_search` (each is listed in one line instead). Saves context with every request, which matters most for small local models and many MCP tools. When off, all tools are sent every time.                          |
 
 ## Permissions
 

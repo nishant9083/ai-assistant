@@ -22,6 +22,21 @@ export interface SystemPromptInput {
   vision?: boolean;
   /** the agent's private scratch folder for this chat (absolute path) */
   scratchDir?: string;
+  /** tools not sent yet: loaded with tool_search (signature + one-line description) */
+  deferredTools?: { signature: string; description: string }[];
+}
+
+/** Code navigation through the language servers (find_symbol & co.). */
+function codeNavigationSection(): string {
+  return `## Navigating code
+For code structure, prefer the language-server tools over text search — they are exact: find_symbol to locate a class or function by name, file_outline to see a file's structure before reading it, go_to_definition for where something is defined, find_references before renaming or changing a signature, call_hierarchy for callers. Use grep for text, comments, strings and configuration.`;
+}
+
+/** Deferred tools: one line each; their schemas come with tool_search. */
+function moreToolsSection(tools: { signature: string; description: string }[]): string {
+  return `## More tools
+These tools are not loaded yet, to save space. Load the ones you need with tool_search (keywords or names, e.g. "find_symbol, find_references"); they can be called from your next step.
+${tools.map(t => `- ${t.signature} — ${t.description}`).join('\n')}`;
 }
 
 interface PromptContext {
@@ -234,6 +249,14 @@ export function buildSystemPrompt(input: SystemPromptInput): string {
 
   if (input.vision && (ctx.has('read_file') || ctx.hasMcp)) {
     lines.push('', imagesSection(ctx));
+  }
+
+  if (ctx.has('find_symbol')) {
+    lines.push('', codeNavigationSection());
+  }
+
+  if (input.deferredTools?.length) {
+    lines.push('', moreToolsSection(input.deferredTools));
   }
 
   if (input.compatTools?.length) {

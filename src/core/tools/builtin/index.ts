@@ -2,6 +2,7 @@ import type { Host } from '../../host';
 import { ToolRegistry } from '../registry';
 import type { Tool } from '../types';
 import { askUserTool } from './askUser';
+import { codeTools } from './codeTools';
 import { editFileTool, writeFileTool } from './editTools';
 import { globTool, listDirTool, readFileTool } from './fileTools';
 import { grepTool } from './grep';
@@ -28,6 +29,9 @@ export function registerBuiltinTools(registry: ToolRegistry, host: Host, opts: B
   ];
   if (host.diagnostics) {
     tools.push(diagnosticsTool as Tool<never>);
+  }
+  if (host.codeIntel) {
+    tools.push(...(codeTools as Tool<never>[]));
   }
   if (opts.web) {
     const web = opts.web;

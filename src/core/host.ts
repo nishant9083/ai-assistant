@@ -43,11 +43,63 @@ export interface DiagnosticInfo {
   source?: string;
 }
 
+/** A code symbol (class, function, …) as reported by a language server. Lines are 1-based. */
+export interface SymbolInfo {
+  name: string;
+  /** lower-case kind: class, function, method, interface, variable, … */
+  kind: string;
+  /** absolute path */
+  path: string;
+  line: number;
+  endLine?: number;
+  /** enclosing symbol, e.g. the class of a method */
+  container?: string;
+  /** e.g. a function signature or type */
+  detail?: string;
+  /** nested symbols (file outline only) */
+  children?: SymbolInfo[];
+}
+
+/** A position in a file. Lines and columns are 1-based. */
+export interface CodeLocation {
+  /** absolute path */
+  path: string;
+  line: number;
+  column: number;
+  endLine?: number;
+}
+
+export interface CallInfo {
+  symbol: SymbolInfo;
+  /** lines in the caller (incoming) or in the current function (outgoing) where the calls are */
+  lines: number[];
+}
+
+/**
+ * Code navigation backed by language servers (in VS Code: the installed language extensions).
+ * Positions are 1-based. Every method resolves to empty results when no language support is available.
+ */
+export interface CodeIntel {
+  workspaceSymbols(query: string, signal?: AbortSignal): Promise<SymbolInfo[]>;
+  documentSymbols(path: string): Promise<SymbolInfo[]>;
+  definitions(path: string, line: number, column: number): Promise<CodeLocation[]>;
+  references(path: string, line: number, column: number, includeDeclaration: boolean): Promise<CodeLocation[]>;
+  /** undefined when there is no callable at that position */
+  calls(
+    path: string,
+    line: number,
+    column: number,
+    direction: 'incoming' | 'outgoing'
+  ): Promise<{ item: SymbolInfo; calls: CallInfo[] } | undefined>;
+}
+
 export interface Host {
   readonly name: 'vscode' | 'cli';
   log: Logger;
   /** compiler / linter problems; optional (a CLI may not have them) */
   diagnostics?(path?: string): Promise<DiagnosticInfo[]>;
+  /** code navigation through language servers; optional */
+  codeIntel?: CodeIntel;
   /** path to a ripgrep binary if available */
   ripgrepPath?(): string | undefined;
   /** extra ignore globs from host settings (e.g. files.exclude) */

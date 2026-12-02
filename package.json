@@ -566,6 +566,11 @@
             "type": "boolean",
             "default": false,
             "markdownDescription": "**Experimental.** Allow Plan and Agent modes on models without native tool support by describing tools in the prompt and parsing `<tool_call>` blocks from the reply. Reliability depends heavily on the model."
+          },
+          "ai-assistant.agent.toolSearch": {
+            "type": "boolean",
+            "default": true,
+            "markdownDescription": "Send code-navigation and MCP tools to the model only when it loads them with `tool_search` (each is listed in one line instead). Saves context with every request, which matters most for small local models and many MCP tools. When off, all tools are sent every time."
           }
         }
       },

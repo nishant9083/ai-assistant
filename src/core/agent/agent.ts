@@ -13,6 +13,7 @@ import type { ApprovalInfo, ApprovalRequest } from '../protocol/permissions';
 import { isInside, PathError } from '../tools/fsutil';
 import { scratchDirFor } from '../sessions/scratch';
 import type { ToolRegistry } from '../tools/registry';
+import { shortDescription, toolSearchTool, toolSignature } from '../tools/builtin/toolSearch';
 import { Tool, ToolContext, ToolError, toSpec, truncate, validateArgs } from '../tools/types';
 import { createWorkspaceFs, WorkspaceFs } from '../tools/workspaceFs';
 import { parseCompatCalls, toCompatHistory } from './compat';
@@ -63,6 +64,10 @@ interface TurnState {
   vision: boolean;
   /** the agent's scratch folder for this chat */
   scratchDir?: string;
+  /** tools sent only once loaded with tool_search */
+  deferred: Tool<never>[];
+  /** deferred tools loaded so far */
+  loaded: Set<string>;
 }
 
 /** Read-only and web tools whose identical repeats within a turn are pointless. */
@@ -288,6 +293,18 @@ export class Agent {
     }
 
     const tools = resolved.toolCalling === 'none' ? [] : registry.forMode(resolved.mode).filter(t => !t.interactive || this.deps.questions);
+    // deferred tools: listed in the prompt, sent once the model loads them with tool_search
+    // (prompt-based tool calling describes every tool in the prompt anyway, so nothing is deferred there)
+    const deferred = cfg.agent.toolSearch && resolved.toolCalling === 'native' ? tools.filter(t => t.deferrable) : [];
+    if (deferred.length) {
+      tools.push(toolSearchTool as Tool<never>);
+    }
+    // tools loaded earlier in this chat stay loaded
+    const loaded = new Set(
+      history
+        .flatMap(m => m.parts.filter(p => p.type === 'tool_call').map(p => (p as ToolCallPart).name))
+        .filter(n => deferred.some(t => t.name === n))
+    );
     const numCtx = capabilities.effectiveContext(opts.model);
     const maxResultChars = Math.max(4000, Math.min(60000, Math.floor(numCtx * CHARS_PER_TOKEN * 0.3)));
     const env = withShell(await host.environment(), cfg.commands.shell, host.log);
@@ -303,6 +320,7 @@ export class Agent {
       mode: resolved.mode,
       hasTools: tools.length > 0,
       toolNames: tools.map(t => t.name),
+      deferredTools: deferred.map(t => ({ signature: toolSignature(t), description: shortDescription(t.description) })),
       compatTools: resolved.toolCalling === 'compat' ? tools.map(toSpec) : undefined,
       editorBudgetChars: Math.floor(numCtx * CHARS_PER_TOKEN * (tools.length ? 0.1 : 0.25)),
       vision: !!caps?.vision,
@@ -329,9 +347,12 @@ export class Agent {
       answered: new Set(),
       vision: !!caps?.vision,
       scratchDir,
+      deferred,
+      loaded,
     };
 
     for (let step = 0; step <= maxSteps; step++) {
+      const offered = deferred.length ? tools.filter(t => !t.deferrable || !deferred.includes(t) || loaded.has(t.name)) : tools;
       // After the last allowed tool step, make one final call without tools so the user
       // always gets an answer summarizing what was found.
       const wrapUp = step === maxSteps;
@@ -341,7 +362,7 @@ export class Agent {
         system,
         numCtx,
         caps,
-        tools: resolved.toolCalling === 'native' && !wrapUp ? tools : [],
+        tools: resolved.toolCalling === 'native' && !wrapUp ? offered : [],
         compat: resolved.toolCalling === 'compat',
         parseCalls: !wrapUp,
       });
@@ -774,6 +795,8 @@ export class Agent {
               return res;
             }
           : undefined,
+      deferredTools: () => turn.deferred,
+      loadTools: names => names.forEach(n => turn.loaded.add(n)),
       workspaceRoot: this.deps.host.workspaceRoot(),
       signal: turn.signal,
       host: this.deps.host,

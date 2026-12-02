@@ -29,6 +29,7 @@ function read(): CoreConfig {
       defaultMode: (['ask', 'plan', 'agent'] as const).find(m => m === c.get<string>('agent.defaultMode')) ?? d.agent.defaultMode,
       maxSteps: c.get<number>('agent.maxSteps') ?? d.agent.maxSteps,
       compatToolCalling: c.get<boolean>('agent.compatToolCalling') ?? d.agent.compatToolCalling,
+      toolSearch: c.get<boolean>('agent.toolSearch') ?? d.agent.toolSearch,
     },
     permissions: {
       mode: (['manual', 'auto', 'custom'] as const).find(m => m === c.get<string>('permissions.mode')) ?? d.permissions.mode,

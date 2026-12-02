@@ -9,22 +9,45 @@ without asking depends on your [permissions](permissions.md).
 
 ## Built-in tools
 
-| Tool              | What it does                                     | Modes            | Needs approval                                   |
-| ----------------- | ------------------------------------------------ | ---------------- | ------------------------------------------------ |
-| `read_file`       | Read a file, an image, or pages of a PDF         | all              | No (unless the file is sensitive)                |
-| `list_dir`        | List a folder                                    | all              | No                                               |
-| `glob`            | Find files by name pattern                       | all              | No                                               |
-| `grep`            | Search file contents (ripgrep)                   | all              | No                                               |
-| `get_diagnostics` | Errors and warnings from the Problems panel      | all              | No                                               |
-| `todo_write`      | Keep a task list for the current job             | Plan, Agent      | No                                               |
-| `ask_user`        | Ask you up to 4 questions with suggested answers | all              | No                                               |
-| `web_search`      | Search the web                                   | all (if enabled) | In Auto mode: no                                 |
-| `web_fetch`       | Read a public web page as Markdown               | all (if enabled) | Yes, unless allowed by a rule                    |
-| `edit_file`       | Replace an exact piece of text in a file         | Agent            | Manual / Custom: yes; Auto: no                   |
-| `write_file`      | Create a file or replace its content             | Agent            | Manual / Custom: yes; Auto: no                   |
-| `run_command`     | Run a shell command                              | Agent            | Manual / Custom: yes; Auto: only if judged risky |
+| Tool               | What it does                                     | Modes            | Needs approval                                   |
+| ------------------ | ------------------------------------------------ | ---------------- | ------------------------------------------------ |
+| `read_file`        | Read a file, an image, or pages of a PDF         | all              | No (unless the file is sensitive)                |
+| `list_dir`         | List a folder                                    | all              | No                                               |
+| `glob`             | Find files by name pattern                       | all              | No                                               |
+| `grep`             | Search file contents (ripgrep)                   | all              | No                                               |
+| `get_diagnostics`  | Errors and warnings from the Problems panel      | all              | No                                               |
+| `find_symbol`      | Find classes, functions, … by name               | all              | No                                               |
+| `file_outline`     | A file's structure with line ranges              | all              | No                                               |
+| `go_to_definition` | Where a symbol is defined                        | all              | No                                               |
+| `find_references`  | Every place a symbol is used                     | all              | No                                               |
+| `call_hierarchy`   | Who calls a function, or what it calls           | all              | No                                               |
+| `tool_search`      | Load tools that aren't loaded yet                | all              | No                                               |
+| `todo_write`       | Keep a task list for the current job             | Plan, Agent      | No                                               |
+| `ask_user`         | Ask you up to 4 questions with suggested answers | all              | No                                               |
+| `web_search`       | Search the web                                   | all (if enabled) | In Auto mode: no                                 |
+| `web_fetch`        | Read a public web page as Markdown               | all (if enabled) | Yes, unless allowed by a rule                    |
+| `edit_file`        | Replace an exact piece of text in a file         | Agent            | Manual / Custom: yes; Auto: no                   |
+| `write_file`       | Create a file or replace its content             | Agent            | Manual / Custom: yes; Auto: no                   |
+| `run_command`      | Run a shell command                              | Agent            | Manual / Custom: yes; Auto: only if judged risky |
 
 File tools only work inside the open workspace folder and respect `.gitignore` and `files.exclude`.
+
+## Code navigation
+
+`find_symbol`, `file_outline`, `go_to_definition`, `find_references` and `call_hierarchy` ask the **language
+extensions you have installed** (TypeScript and JavaScript are built into VS Code; Python, Go, Rust, C#, Java and others
+need their extension). Unlike `grep` they are exact: `find_references` lists real uses of a function, not every line
+that contains its name. The agent gives a line and the symbol's name, and CodePilot finds the position.
+
+For a language without a language extension, the tools say so and the agent falls back to `grep`. Right after VS Code
+starts, a language server may need a moment before it answers.
+
+## Tool search
+
+Not every tool is sent with every request: each tool's description and parameters take up context, which matters for
+small local models and when MCP servers add many tools. The code-navigation tools and **MCP tools** are listed in the
+system prompt in one line each, and the agent loads the ones it needs with `tool_search`; they are sent from then on
+for the rest of the chat. Turn this off with `ai-assistant.agent.toolSearch` to send every tool every time.
 
 ## Scratch folder
 

@@ -21,6 +21,12 @@ const ICONS: Record<string, string> = {
   run_command: 'terminal',
   web_search: 'globe',
   web_fetch: 'link-external',
+  tool_search: 'tools',
+  find_symbol: 'symbol-class',
+  file_outline: 'list-tree',
+  go_to_definition: 'go-to-file',
+  find_references: 'references',
+  call_hierarchy: 'call-incoming',
 };
 
 export interface TodoItem {
