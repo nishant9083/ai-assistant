@@ -1,6 +1,9 @@
 import * as vscode from 'vscode';
 import type { ModelSummary } from '../../core/capabilities/capabilityService';
+import { RECOMMENDED_EMBEDDING_MODELS } from '../../core/index/embeddingModels';
+import type { ModelPurpose } from '../../core/protocol/webview';
 import type { ChatController } from './chatController';
+import type { IndexController, IndexView } from './indexController';
 
 export function describeModel(m: ModelSummary): string {
   const c = m.capabilities;
@@ -36,14 +39,73 @@ export function formatTokens(n: number): string {
   return n >= 1024 ? `${Math.round(n / 1024)}K` : String(n);
 }
 
+/** "just now", "5 min ago", "3 h ago", or a date. */
+function ago(time: number): string {
+  const s = (Date.now() - time) / 1000;
+  if (s < 60) {
+    return 'just now';
+  }
+  if (s < 3600) {
+    return `${Math.round(s / 60)} min ago`;
+  }
+  if (s < 86400) {
+    return `${Math.round(s / 3600)} h ago`;
+  }
+  return new Date(time).toLocaleDateString();
+}
+
+const pct = (done: number, total: number) => (total ? Math.floor((done / total) * 100) : 0);
+
+/** One line about the index, for the menu and the tooltip; undefined when it is off. */
+export function describeIndex(view: IndexView): { icon: string; text: string; detail?: string } | undefined {
+  switch (view.kind) {
+    case 'off':
+      return undefined;
+    case 'no-folder':
+      return { icon: 'info', text: 'No folder open' };
+    case 'no-model':
+      return { icon: 'warning', text: 'No embedding model installed', detail: 'The index needs one to turn code into vectors.' };
+  }
+  const s = view.status;
+  switch (s.state) {
+    case 'scanning':
+      return { icon: 'sync~spin', text: 'Looking for files to index…', detail: view.model };
+    case 'confirm':
+      return { icon: 'question', text: `${s.files.toLocaleString()} files to index — waiting for your OK`, detail: view.model };
+    case 'indexing':
+      return s.paused
+        ? {
+            icon: 'debug-pause',
+            text: `Paused while the model answers · ${pct(s.done, s.total)}%`,
+            detail: `${s.done.toLocaleString()} / ${s.total.toLocaleString()} files · ${view.model}`,
+          }
+        : {
+            icon: 'sync~spin',
+            text: `Indexing ${pct(s.done, s.total)}%`,
+            detail: `${s.done.toLocaleString()} / ${s.total.toLocaleString()} files · ${view.model}`,
+          };
+    case 'ready':
+      return {
+        icon: 'pass-filled',
+        text: `Ready · ${s.chunks.toLocaleString()} chunks in ${s.files.toLocaleString()} files`,
+        detail: `${view.model} · updated ${ago(s.updatedAt)}`,
+      };
+    case 'error':
+      return { icon: 'error', text: s.retrying ? 'Embedding server unreachable — retrying' : 'Indexing failed', detail: s.message };
+  }
+}
+
 export class ModelStatusBar implements vscode.Disposable {
   private readonly item = vscode.window.createStatusBarItem('codepilot.model', vscode.StatusBarAlignment.Right, 100);
-  private readonly sub: vscode.Disposable;
+  private readonly subs: vscode.Disposable[];
 
-  constructor(private readonly controller: ChatController) {
-    this.item.name = 'CodePilot Model';
-    this.item.command = 'ai-assistant.selectModel';
-    this.sub = controller.onDidChangeState(() => this.update());
+  constructor(
+    private readonly controller: ChatController,
+    private readonly index: IndexController
+  ) {
+    this.item.name = 'CodePilot';
+    this.item.command = 'ai-assistant.statusMenu';
+    this.subs = [controller.onDidChangeState(() => this.update()), index.onDidChange(() => this.update())];
     this.update();
     this.item.show();
   }
@@ -64,18 +126,129 @@ export class ModelStatusBar implements vscode.Disposable {
     }
     const model = this.controller.currentModel;
     const busy = this.controller.busy ? '$(loading~spin) ' : '$(codepilot-bot) ';
-    this.item.text = busy + (model || 'No model');
+    // a small index indicator while it works or needs attention
+    const view = this.index.view;
+    const s = view.kind === 'on' ? view.status : undefined;
+    const indicator =
+      s?.state === 'indexing'
+        ? ` · $(${s.paused ? 'debug-pause' : 'sync~spin'}) index ${pct(s.done, s.total)}%`
+        : s?.state === 'scanning'
+          ? ' · $(sync~spin) index'
+          : s?.state === 'error' || s?.state === 'confirm' || view.kind === 'no-model'
+            ? ' · $(warning) index'
+            : '';
+    this.item.text = busy + (model || 'No model') + indicator;
     const summary = this.controller.modelSummaries.find(m => m.id === model);
+    const idx = describeIndex(view);
     this.item.tooltip = new vscode.MarkdownString(
-      `**CodePilot** — ${model || 'no model selected'}\n\n${summary ? describeModel(summary) : ''}\n\nClick to change model`,
+      `**CodePilot** — ${model || 'no model selected'}\n\n${summary ? describeModel(summary) : ''}${
+        idx ? `\n\n**Workspace index:** $(${idx.icon.replace('~spin', '')}) ${idx.text}` : ''
+      }\n\nClick for the CodePilot menu`,
       true
     );
   }
 
   dispose(): void {
-    this.sub.dispose();
+    this.subs.forEach(s => s.dispose());
     this.item.dispose();
   }
+}
+
+type MenuItem = vscode.QuickPickItem & { run?: () => unknown };
+
+/** The CodePilot status bar menu: the model, and the workspace index with what can be done next. */
+export async function showStatusMenu(controller: ChatController, index: IndexController): Promise<void> {
+  const model = controller.currentModel;
+  const items: MenuItem[] = [
+    { label: 'Model', kind: vscode.QuickPickItemKind.Separator },
+    {
+      label: `$(codepilot-bot) ${model || 'No model selected'}`,
+      description: 'change…',
+      run: () => pickModel(controller),
+    },
+    { label: 'Workspace index (semantic code search)', kind: vscode.QuickPickItemKind.Separator },
+  ];
+  const view = index.view;
+  const info = describeIndex(view);
+  if (view.kind === 'off') {
+    items.push({
+      label: '$(circle-large-outline) Disabled',
+      detail: 'Lets the agent find code by meaning ("where do we validate tokens?"), using a local embedding model.',
+    });
+    items.push({ label: '$(play) Enable for this workspace', run: () => enableIndex(controller, index) });
+  } else {
+    if (info) {
+      items.push({ label: `$(${info.icon}) ${info.text}`, detail: info.detail });
+    }
+    if (view.kind === 'no-model') {
+      items.push({ label: '$(cloud-download) Download an embedding model…', run: () => pickEmbeddingModelToPull(controller) });
+      items.push({
+        label: '$(gear) Choose the embedding model in settings',
+        run: () => vscode.commands.executeCommand('workbench.action.openSettings', 'ai-assistant.models.embedding'),
+      });
+    }
+    if (view.kind === 'on' && view.status.state === 'confirm') {
+      const indexer = index.current;
+      items.push({ label: '$(check) Index them', run: () => indexer?.confirmLarge() });
+    }
+    if (view.kind === 'on' && view.status.state === 'error') {
+      items.push({ label: '$(debug-restart) Try again', run: () => index.restart() });
+    }
+    if (view.kind === 'on' && view.status.state !== 'confirm') {
+      items.push({ label: '$(refresh) Rebuild index', description: 'delete and index again', run: () => index.rebuild() });
+    }
+    items.push({ label: '$(circle-slash) Disable for this workspace', run: () => index.setEnabled(false) });
+  }
+  const picked = await vscode.window.showQuickPick(items, { title: 'CodePilot', placeHolder: model ? `Chat model: ${model}` : undefined });
+  await picked?.run?.();
+}
+
+/** Turn the index on; without an embedding model, offer to download one right away. */
+export async function enableIndex(controller: ChatController, index: IndexController): Promise<void> {
+  await index.setEnabled(true);
+  if (index.view.kind === 'no-model') {
+    await pickEmbeddingModelToPull(controller);
+  }
+}
+
+/** Recommended embedding models to download, with progress. */
+export async function pickEmbeddingModelToPull(controller: ChatController): Promise<void> {
+  if (!controller.fullState().canPullModels) {
+    void vscode.window.showWarningMessage(
+      "CodePilot: downloading models works with Ollama. Add an embedding model with your server's own tools, then set it in ai-assistant.models.embedding."
+    );
+    return;
+  }
+  const picked = await vscode.window.showQuickPick(
+    RECOMMENDED_EMBEDDING_MODELS.map((m, i) => ({
+      label: `${i === 0 ? '$(star-full) ' : ''}${m.id}`,
+      description: m.size,
+      detail: m.note,
+      id: m.id,
+    })),
+    { title: 'Download an embedding model with Ollama', placeHolder: 'Runs locally; used only for the workspace index' }
+  );
+  if (picked) {
+    await downloadWithProgress(controller, picked.id, 'embedding');
+  }
+}
+
+async function downloadWithProgress(controller: ChatController, model: string, purpose: ModelPurpose): Promise<void> {
+  await vscode.window.withProgress(
+    { location: vscode.ProgressLocation.Notification, title: `Downloading ${model}`, cancellable: true },
+    async (progress, token) => {
+      token.onCancellationRequested(() => controller.cancelPull());
+      let done = 0;
+      await controller.pullModel(model, purpose, s => {
+        const p = s.fraction !== undefined ? Math.round(s.fraction * 100) : undefined;
+        const increment = p !== undefined && p > done ? p - done : 0;
+        if (p !== undefined) {
+          done = Math.max(done, p);
+        }
+        progress.report({ message: `${s.status}${p !== undefined ? ` ${p}%` : ''}`, increment });
+      });
+    }
+  );
 }
 
 export async function pickModel(controller: ChatController): Promise<void> {
@@ -150,19 +323,5 @@ export async function pickModelToPull(controller: ChatController): Promise<void>
   if (!model) {
     return;
   }
-  await vscode.window.withProgress(
-    { location: vscode.ProgressLocation.Notification, title: `Downloading ${model}`, cancellable: true },
-    async (progress, token) => {
-      token.onCancellationRequested(() => controller.cancelPull());
-      let done = 0;
-      await controller.pullModel(model!, picked.purpose ?? 'chat', s => {
-        const pct = s.fraction !== undefined ? Math.round(s.fraction * 100) : undefined;
-        const increment = pct !== undefined && pct > done ? pct - done : 0;
-        if (pct !== undefined) {
-          done = Math.max(done, pct);
-        }
-        progress.report({ message: `${s.status}${pct !== undefined ? ` ${pct}%` : ''}`, increment });
-      });
-    }
-  );
+  await downloadWithProgress(controller, model, picked.purpose ?? 'chat');
 }

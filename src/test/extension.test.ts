@@ -34,6 +34,10 @@ suite('Extension Test Suite', () => {
       'ai-assistant.fixCode',
       'ai-assistant.setApiKey',
       'ai-assistant.resolveApproval',
+      'ai-assistant.statusMenu',
+      'ai-assistant.index.enable',
+      'ai-assistant.index.disable',
+      'ai-assistant.index.rebuild',
       // v1 aliases
       'ai-assistant.askOllama',
       'ai-assistant.configureOllama',

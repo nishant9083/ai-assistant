@@ -107,6 +107,7 @@ Run them from the Command Palette (**Ctrl+Shift+P** / **Cmd+Shift+P**).
 | CodePilot: Compact Chat (summarize older messages)  |                               |
 | CodePilot: Export Chat as Markdown                  |                               |
 | CodePilot: Open Scratch Folder                      |                               |
+| CodePilot: Show Menu                                |                               |
 | CodePilot: Enable Workspace Index (semantic search) |                               |
 | CodePilot: Disable Workspace Index                  |                               |
 | CodePilot: Rebuild Workspace Index                  |                               |

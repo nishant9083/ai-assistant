@@ -104,6 +104,11 @@
         "icon": "$(folder-opened)"
       },
       {
+        "command": "ai-assistant.statusMenu",
+        "title": "Show Menu",
+        "category": "CodePilot"
+      },
+      {
         "command": "ai-assistant.index.enable",
         "title": "Enable Workspace Index (semantic search)",
         "category": "CodePilot"
