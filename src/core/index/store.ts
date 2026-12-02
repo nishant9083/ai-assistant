@@ -82,6 +82,8 @@ export class IndexStore {
   dimensions = 0;
   updatedAt = 0;
   private dirty = false;
+  /** increases with every change (so derived data, like the keyword index, knows when to rebuild) */
+  revision = 0;
 
   private constructor(
     readonly dir: string,
@@ -159,6 +161,7 @@ export class IndexStore {
     });
     this.files.set(rel, { ...info, chunks: ids });
     this.dirty = true;
+    this.revision++;
   }
 
   /** A file that is unchanged (same hash) but was touched: keep its chunks, update size and time. */
@@ -167,6 +170,7 @@ export class IndexStore {
     if (entry) {
       this.files.set(rel, { ...info, chunks: entry.chunks });
       this.dirty = true;
+      this.revision++;
     }
   }
 
@@ -181,6 +185,7 @@ export class IndexStore {
     }
     this.files.delete(rel);
     this.dirty = true;
+    this.revision++;
   }
 
   clear(): void {
@@ -190,6 +195,7 @@ export class IndexStore {
     this.nextId = 1;
     this.dimensions = 0;
     this.dirty = true;
+    this.revision++;
   }
 
   /** The best-matching chunks for a normalized query vector. */

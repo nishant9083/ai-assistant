@@ -31,7 +31,7 @@ export interface ImagePart {
 /** Content the user attached to a message (file, folder listing, selection, problems). */
 export interface AttachmentPart {
   type: 'attachment';
-  kind: 'file' | 'folder' | 'selection' | 'problems';
+  kind: 'file' | 'folder' | 'selection' | 'problems' | 'codebase';
   /** short label for the chip, e.g. "app.ts" or "Selection (app.ts:10-20)" */
   label: string;
   path?: string;

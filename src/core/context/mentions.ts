@@ -14,7 +14,7 @@ export interface InlineMention {
   end: number;
 }
 
-export const SPECIAL_MENTIONS = ['selection', 'problems'] as const;
+export const SPECIAL_MENTIONS = ['selection', 'problems', 'codebase'] as const;
 
 /** Ranges of fenced code blocks and inline code, where @ is not a reference. */
 function codeRanges(text: string): [number, number][] {

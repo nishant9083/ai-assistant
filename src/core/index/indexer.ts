@@ -15,6 +15,7 @@ import type { Logger } from '../host';
 import { chunkFile } from './chunker';
 import type { Embedder } from './embedder';
 import { FileSelection, indexableName, indexableText, indexIgnore, LARGE_WORKSPACE_FILES, listIndexFiles } from './files';
+import { SearchHit, searchIndex, SearchOptions } from './search';
 import { IndexStore } from './store';
 
 export type IndexStatus =
@@ -89,6 +90,19 @@ export class WorkspaceIndexer {
 
   get model(): string {
     return this.deps.embedder.model;
+  }
+
+  /** Whether there is anything to search yet (also while the first pass is still running). */
+  get searchable(): boolean {
+    return !!this.store && this.store.chunkCount > 0;
+  }
+
+  /** Semantic + keyword search; see search.ts. */
+  search(query: string, opts: SearchOptions, signal: AbortSignal): Promise<SearchHit[]> {
+    if (!this.store) {
+      return Promise.resolve([]);
+    }
+    return searchIndex(this.store, this.deps.embedder, query, opts, signal);
   }
 
   /** Start (or restart after an error): load the index, then bring it up to date. */

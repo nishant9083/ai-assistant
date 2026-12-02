@@ -171,7 +171,7 @@ export const MessageView = memo(function MessageView({
                   onClick={() => p.kind === 'file' && p.path && post({ type: 'open_file', path: p.path })}
                 >
                   <span
-                    className={`codicon codicon-${p.kind === 'file' ? 'file' : p.kind === 'folder' ? 'folder' : p.kind === 'problems' ? 'warning' : 'selection'}`}
+                    className={`codicon codicon-${p.kind === 'file' ? 'file' : p.kind === 'folder' ? 'folder' : p.kind === 'problems' ? 'warning' : p.kind === 'codebase' ? 'database' : 'selection'}`}
                   />
                   <span className="chip-label">{p.label}</span>
                   {p.detail ? (

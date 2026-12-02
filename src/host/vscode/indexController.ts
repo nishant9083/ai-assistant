@@ -8,7 +8,9 @@ import * as vscode from 'vscode';
 import { Embedder } from '../../core/index/embedder';
 import { DEFAULT_MAX_FILE_BYTES, FileSelection } from '../../core/index/files';
 import { IndexStatus, WorkspaceIndexer } from '../../core/index/indexer';
+import type { SearchHit, SearchOptions } from '../../core/index/search';
 import { IndexStore } from '../../core/index/store';
+import type { CodebaseSearch } from '../../core/host';
 import type { ChatController } from './chatController';
 import type { VsCodeHost } from './vscodeHost';
 
@@ -21,7 +23,7 @@ export type IndexView =
   | { kind: 'no-model' }
   | { kind: 'on'; model: string; status: IndexStatus };
 
-export class IndexController implements vscode.Disposable {
+export class IndexController implements vscode.Disposable, CodebaseSearch {
   private indexer: WorkspaceIndexer | undefined;
   private readonly emitter = new vscode.EventEmitter<void>();
   readonly onDidChange = this.emitter.event;
@@ -33,6 +35,8 @@ export class IndexController implements vscode.Disposable {
     private readonly host: VsCodeHost,
     private readonly chat: ChatController
   ) {
+    // the agent searches through the host (semantic_search, @codebase)
+    host.codebase = this;
     const watcher = vscode.workspace.createFileSystemWatcher('**/*');
     this.disposables.push(
       watcher,
@@ -69,6 +73,24 @@ export class IndexController implements vscode.Disposable {
       return { kind: 'no-model' };
     }
     return { kind: 'on', model: this.indexer.model, status: this.indexer.status };
+  }
+
+  /** CodebaseSearch: searchable while the index has content, also during the first pass. */
+  state(): { available: boolean; note?: string } {
+    const ix = this.indexer;
+    if (!ix?.searchable) {
+      return { available: false, note: this.enabled ? 'the index is not built yet' : 'the workspace index is off' };
+    }
+    const s = ix.status;
+    if (s.state === 'indexing' || s.state === 'scanning') {
+      const progress = s.state === 'indexing' && s.total ? ` (${Math.floor((s.done / s.total) * 100)}%)` : '';
+      return { available: true, note: `the index is still being built${progress}: recently added files may be missing` };
+    }
+    return { available: true };
+  }
+
+  search(query: string, opts: SearchOptions, signal: AbortSignal): Promise<SearchHit[]> {
+    return this.indexer?.search(query, opts, signal) ?? Promise.resolve([]);
   }
 
   /** The running indexer (for search), if any. */

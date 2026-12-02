@@ -53,6 +53,8 @@ export type AttachmentRef = (
   | { kind: 'selection' }
   | { kind: 'problems'; path?: string }
   | { kind: 'image'; mimeType: string; data: string; name: string }
+  /** search the workspace index with the message text (@codebase) */
+  | { kind: 'codebase'; query: string }
 ) & {
   /** set for inline @references found in the message text (no chip is shown for them) */
   mention?: string;
@@ -66,7 +68,7 @@ export interface PickedFile {
 }
 
 export interface MentionItem {
-  kind: 'file' | 'folder' | 'selection' | 'problems';
+  kind: 'file' | 'folder' | 'selection' | 'problems' | 'codebase';
   label: string;
   path?: string;
   detail?: string;

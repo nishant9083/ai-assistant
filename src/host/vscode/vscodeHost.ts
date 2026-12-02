@@ -3,7 +3,7 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import * as vscode from 'vscode';
-import type { DiagnosticInfo, EnvironmentInfo, Host, Logger } from '../../core/host';
+import type { CodebaseSearch, DiagnosticInfo, EnvironmentInfo, Host, Logger } from '../../core/host';
 import { VsCodeCodeIntel } from './codeIntel';
 
 const MAX_EDITOR_CHARS = 200_000;
@@ -28,6 +28,8 @@ export class VsCodeHost implements Host {
   readonly name = 'vscode' as const;
   /** language-server navigation (find_symbol, file_outline, go_to_definition, …) */
   readonly codeIntel = new VsCodeCodeIntel(() => this.extraIgnores());
+  /** the workspace index (set by the IndexController) */
+  codebase?: CodebaseSearch;
 
   constructor(
     private readonly context: vscode.ExtensionContext,

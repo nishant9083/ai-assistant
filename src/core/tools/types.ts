@@ -63,6 +63,8 @@ export interface Tool<A = Record<string, unknown>> {
    * loads it with tool_search when needed (saves context; see tools/builtin/toolSearch.ts).
    */
   deferrable?: boolean;
+  /** offered only when this returns true (e.g. semantic_search needs the workspace index) */
+  available?(host: Host): boolean;
   /** what permission rule patterns are matched against */
   ruleKind?: RuleTargetKind;
   ruleTarget?(args: A): string | undefined;

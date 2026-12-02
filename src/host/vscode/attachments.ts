@@ -3,6 +3,7 @@ import * as path from 'path';
 import * as vscode from 'vscode';
 import { attachFile } from '../../core/context/fileAttachment';
 import { findMentions } from '../../core/context/mentions';
+import { formatHits } from '../../core/index/search';
 import { fileTypeOf } from '../../core/documents/fileType';
 import type { AttachmentPart, ImagePart } from '../../core/protocol/messages';
 import type { AttachmentRef, MentionItem, PickedFile } from '../../core/protocol/webview';
@@ -112,6 +113,29 @@ export async function resolveAttachments(
           });
           break;
         }
+        case 'codebase': {
+          const index = host.codebase;
+          const state = index?.state();
+          if (!index || !state?.available) {
+            errors.push(
+              `@codebase needs the workspace index (${state?.note ?? 'it is off'}). Turn it on from the CodePilot status bar menu.`
+            );
+            break;
+          }
+          const hits = ref.query.trim() ? await index.search(ref.query, { limit: 8 }, new AbortController().signal) : [];
+          const intro = `Search results from the workspace index for the user's message${state.note ? ` (${state.note})` : ''}:`;
+          parts.push({
+            type: 'attachment',
+            kind: 'codebase',
+            label: 'Codebase',
+            detail: `${hits.length} result${hits.length === 1 ? '' : 's'}`,
+            ...clip(
+              hits.length ? `${intro}\n\n${formatHits(hits)}` : 'The workspace index found nothing relevant to this message.',
+              perItem
+            ),
+          });
+          break;
+        }
       }
     } catch (err) {
       errors.push(`Could not attach ${'path' in ref ? ref.path : ref.kind}: ${(err as Error).message}`);
@@ -148,6 +172,19 @@ export async function mentionRefs(text: string, host: VsCodeHost): Promise<Attac
     }
     if (m.target === 'problems') {
       refs.push({ kind: 'problems', mention: m.raw });
+      continue;
+    }
+    if (m.target === 'codebase') {
+      // search with what the user wrote, without the @references
+      const mentions = findMentions(text);
+      let query = '';
+      let at = 0;
+      for (const x of mentions) {
+        query += text.slice(at, x.start);
+        at = x.end;
+      }
+      query += text.slice(at);
+      refs.push({ kind: 'codebase', query: query.replace(/\s+/g, ' ').trim(), mention: m.raw });
       continue;
     }
     if (!root && !path.isAbsolute(m.target)) {
@@ -228,6 +265,9 @@ export async function searchMentions(query: string, host: VsCodeHost): Promise<M
     });
   }
   specials.push({ kind: 'problems', label: 'Problems', detail: 'errors and warnings in the workspace' });
+  if (host.codebase?.state().available) {
+    specials.push({ kind: 'codebase', label: 'Codebase', detail: 'search the workspace index for what your message is about' });
+  }
   items.push(...specials.filter(s => !q || s.label.toLowerCase().includes(q) || s.kind.includes(q)));
 
   if (!host.workspaceRoot()) {

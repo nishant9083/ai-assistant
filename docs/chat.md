@@ -43,7 +43,8 @@ There are two ways to give the model context:
   where you are typing: "compare `@src/a.ts` with `@src/b.ts`". The token stays in your message, so the model knows
   which file you mean where; **Backspace** removes a token as a whole. You can also type a path yourself
   (`@docs/spec.pdf`, or `@"my notes.md"` for names with spaces): if the file or folder exists, it is attached.
-  `@selection` and `@problems` work too. In the sent message, references show as pills — click one to open the file.
+  `@selection` and `@problems` work too, and `@codebase` attaches what the [workspace index](tools.md#workspace-index)
+  finds for your message. In the sent message, references show as pills — click one to open the file.
 - **Attachments.** The **+** button attaches files and folders from the workspace, the selection or the problems, or
   **Upload from computer…** any file. They show as chips above the input. Dropped and pasted files and images are
   attachments too.

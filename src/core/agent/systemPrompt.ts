@@ -32,6 +32,12 @@ function codeNavigationSection(): string {
 For code structure, prefer the language-server tools over text search — they are exact: find_symbol to locate a class or function by name, file_outline to see a file's structure before reading it, go_to_definition for where something is defined, find_references before renaming or changing a signature, call_hierarchy for callers. Use grep for text, comments, strings and configuration.`;
 }
 
+/** The workspace index (semantic_search). */
+function codebaseSection(): string {
+  return `## Searching the codebase
+This workspace has a search index. To find code by what it does — when you don't know the names, or the request describes behaviour ("where are expired sessions handled?") — start with semantic_search, then read_file the best matches. Use grep for exact text or names you know, and find_symbol for definitions. Results are leads: check them before relying on them.`;
+}
+
 /** Deferred tools: one line each; their schemas come with tool_search. */
 function moreToolsSection(tools: { signature: string; description: string }[]): string {
   return `## More tools
@@ -249,6 +255,10 @@ export function buildSystemPrompt(input: SystemPromptInput): string {
 
   if (input.vision && (ctx.has('read_file') || ctx.hasMcp)) {
     lines.push('', imagesSection(ctx));
+  }
+
+  if (ctx.has('semantic_search')) {
+    lines.push('', codebaseSection());
   }
 
   if (ctx.has('find_symbol')) {

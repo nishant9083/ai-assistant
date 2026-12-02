@@ -292,7 +292,10 @@ export class Agent {
       yield { type: 'notice', level: 'info', code: 'compat', message: 'Using experimental prompt-based tool calling for this model.' };
     }
 
-    const tools = resolved.toolCalling === 'none' ? [] : registry.forMode(resolved.mode).filter(t => !t.interactive || this.deps.questions);
+    const tools =
+      resolved.toolCalling === 'none'
+        ? []
+        : registry.forMode(resolved.mode).filter(t => (!t.interactive || this.deps.questions) && (!t.available || t.available(host)));
     // deferred tools: listed in the prompt, sent once the model loads them with tool_search
     // (prompt-based tool calling describes every tool in the prompt anyway, so nothing is deferred there)
     const deferred = cfg.agent.toolSearch && resolved.toolCalling === 'native' ? tools.filter(t => t.deferrable) : [];

@@ -22,6 +22,7 @@ without asking depends on your [permissions](permissions.md).
 | `find_references`  | Every place a symbol is used                     | all              | No                                               |
 | `call_hierarchy`   | Who calls a function, or what it calls           | all              | No                                               |
 | `tool_search`      | Load tools that aren't loaded yet                | all              | No                                               |
+| `semantic_search`  | Find code by meaning in the workspace index      | all (index on)   | No                                               |
 | `todo_write`       | Keep a task list for the current job             | Plan, Agent      | No                                               |
 | `ask_user`         | Ask you up to 4 questions with suggested answers | all              | No                                               |
 | `web_search`       | Search the web                                   | all (if enabled) | In Auto mode: no                                 |
@@ -41,6 +42,34 @@ that contains its name. The agent gives a line and the symbol's name, and CodePi
 
 For a language without a language extension, the tools say so and the agent falls back to `grep`. Right after VS Code
 starts, a language server may need a moment before it answers.
+
+## Workspace index
+
+The workspace index lets the agent **find code by meaning** — "where are expired sessions handled?" — even when it
+doesn't know the names to grep for. It is **off by default** and switched on per workspace:
+
+1. Click **CodePilot** in the status bar and choose **Enable for this workspace** (or run **CodePilot: Enable
+   Workspace Index**).
+2. It needs an **embedding model**. If none is installed, CodePilot offers to download one (`embeddinggemma`,
+   ~620 MB; `nomic-embed-text` and `qwen3-embedding:0.6b` are alternatives). To use a specific one, set
+   `ai-assistant.models.embedding`.
+3. Indexing runs in the background; the status bar shows the progress. It **pauses while the chat model is answering**,
+   since both share your model server, and asks first when a workspace has more than 20,000 files.
+
+Then the agent gets a `semantic_search` tool, and you can write **`@codebase`** in a message to attach the best matches
+for it.
+
+How it works: files are split at functions, classes and methods (tree-sitter, for TypeScript, JavaScript, Python, Go,
+Rust, Java, C#, C/C++, Ruby and PHP; Markdown by section; other text in line windows), each piece is turned into a
+vector by the embedding model, and a search combines similarity of meaning with keyword and symbol-name matches. After
+the first run, only changed files are embedded again.
+
+- **What is indexed**: text files that aren't ignored by `.gitignore`, `files.exclude` or `ai-assistant.index.exclude`;
+  dependency and build folders, lockfiles, minified and binary files are skipped, as are files over
+  `ai-assistant.index.maxFileSizeKb` (512 KB).
+- **Where it is stored**: in CodePilot's storage for the workspace, never in your project. **Rebuild index** in the
+  status bar menu deletes it and starts over; changing the embedding model rebuilds it too.
+- **Privacy**: your code goes only to the configured model server, to be embedded.
 
 ## Tool search
 

@@ -28,6 +28,7 @@ const CHIP_ICON: Record<AttachmentRef['kind'], string> = {
   selection: 'selection',
   problems: 'warning',
   image: 'file-media',
+  codebase: 'database',
 };
 
 function ContextMeter({ usage, busy }: { usage: UiState['lastUsage']; busy: boolean }) {
@@ -56,10 +57,18 @@ function ContextMeter({ usage, busy }: { usage: UiState['lastUsage']; busy: bool
 
 let requestCounter = 0;
 
+const MENTION_ICON: Record<MentionItem['kind'], string> = {
+  file: 'file',
+  folder: 'folder',
+  selection: 'selection',
+  problems: 'warning',
+  codebase: 'database',
+};
+
 /** The inline token a mention picked from the @ popup becomes. */
 function tokenFor(m: MentionItem): string {
-  if (m.kind === 'problems') {
-    return '@problems';
+  if (m.kind === 'problems' || m.kind === 'codebase') {
+    return `@${m.kind}`;
   }
   if (m.kind === 'selection') {
     // "Current file" is a concrete file; "Selection" stays live (whatever is selected when sending)
@@ -123,7 +132,7 @@ function AttachMenu({
       key: `${m.kind}:${m.path ?? m.label}:${i}`,
       label: m.label,
       detail: m.detail,
-      icon: m.kind === 'file' ? 'file' : m.kind === 'folder' ? 'folder' : m.kind === 'problems' ? 'warning' : 'selection',
+      icon: MENTION_ICON[m.kind],
       pick: () => onPick(m),
     })),
   ];
@@ -251,7 +260,12 @@ export function Composer({ state, onCancelEdit }: { state: UiState; onCancelEdit
 
   /** From the + menu: an attachment chip. */
   const chipFor = (m: MentionItem) => {
-    if (m.kind === 'file' || m.kind === 'folder') {
+    if (m.kind === 'codebase') {
+      // searches with the message text, so it lives in the text: put the token in front
+      const next = text.includes('@codebase') ? text : `@codebase ${text}`;
+      setText(next);
+      setKnown(k => new Set(k).add('@codebase'));
+    } else if (m.kind === 'file' || m.kind === 'folder') {
       addChip({ ref: { kind: m.kind, path: m.path! }, label: m.label, title: m.path });
     } else {
       addChip({ ref: { kind: m.kind }, label: m.kind === 'problems' ? 'Problems' : m.label, title: m.detail });
@@ -342,7 +356,7 @@ export function Composer({ state, onCancelEdit }: { state: UiState; onCancelEdit
       key: `${m.kind}:${m.path ?? m.label}:${i}`,
       label: m.label,
       detail: m.detail,
-      icon: m.kind === 'file' ? 'file' : m.kind === 'folder' ? 'folder' : m.kind === 'problems' ? 'warning' : 'selection',
+      icon: MENTION_ICON[m.kind],
       pick: () => pickMention(m),
     }));
   })();

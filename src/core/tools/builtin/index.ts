@@ -8,6 +8,7 @@ import { globTool, listDirTool, readFileTool } from './fileTools';
 import { grepTool } from './grep';
 import { diagnosticsTool, todoTool } from './misc';
 import { runCommandTool } from './runCommand';
+import { semanticSearchTool } from './semanticSearch';
 import { createWebSearchTool, webFetchTool, WebSearchConfig } from './webTools';
 
 export interface BuiltinToolOptions {
@@ -33,6 +34,8 @@ export function registerBuiltinTools(registry: ToolRegistry, host: Host, opts: B
   if (host.codeIntel) {
     tools.push(...(codeTools as Tool<never>[]));
   }
+  // offered only while the workspace index is on and has content (see its available())
+  tools.push(semanticSearchTool as Tool<never>);
   if (opts.web) {
     const web = opts.web;
     const gate = <T>(t: Tool<T>): Tool<T> => ({

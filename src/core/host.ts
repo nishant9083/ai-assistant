@@ -2,6 +2,7 @@
  * Everything core needs from the environment it runs in (VS Code extension today, CLI later).
  * Core code must only talk to the outside world through this interface.
  */
+import type { SearchHit, SearchOptions } from './index/search';
 
 export interface Logger {
   info(msg: string, ...args: unknown[]): void;
@@ -93,6 +94,13 @@ export interface CodeIntel {
   ): Promise<{ item: SymbolInfo; calls: CallInfo[] } | undefined>;
 }
 
+/** Search in the workspace index (semantic + keyword); see core/index. */
+export interface CodebaseSearch {
+  /** whether a search can run now; note says e.g. that the index is still being built */
+  state(): { available: boolean; note?: string };
+  search(query: string, opts: SearchOptions, signal: AbortSignal): Promise<SearchHit[]>;
+}
+
 export interface Host {
   readonly name: 'vscode' | 'cli';
   log: Logger;
@@ -100,6 +108,8 @@ export interface Host {
   diagnostics?(path?: string): Promise<DiagnosticInfo[]>;
   /** code navigation through language servers; optional */
   codeIntel?: CodeIntel;
+  /** the workspace index, when the host has one switched on */
+  codebase?: CodebaseSearch;
   /** path to a ripgrep binary if available */
   ripgrepPath?(): string | undefined;
   /** extra ignore globs from host settings (e.g. files.exclude) */
