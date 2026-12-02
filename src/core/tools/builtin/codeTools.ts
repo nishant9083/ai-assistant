@@ -7,6 +7,8 @@
  */
 import * as fs from 'fs/promises';
 import type { CallInfo, CodeIntel, CodeLocation, SymbolInfo } from '../../host';
+import { chunkFile } from '../../index/chunker';
+import type { Definition } from '../../index/treeSitter';
 import { shownPath, toolPath } from '../paths';
 import { Tool, ToolContext, ToolError, truncate } from '../types';
 
@@ -98,6 +100,21 @@ async function withPreviews(ctx: ToolContext, locs: CodeLocation[]): Promise<str
   return out.join('\n');
 }
 
+/** A file outline from the tree-sitter parse, for when no language server answers. */
+async function syntaxOutline(abs: string, text: string): Promise<SymbolInfo[]> {
+  const parsed = await chunkFile(abs, text).catch(() => undefined);
+  const convert = (d: Definition): SymbolInfo => ({
+    name: d.name,
+    kind: d.kind,
+    path: abs,
+    line: d.startLine,
+    endLine: d.endLine,
+    container: d.container[d.container.length - 1],
+    children: d.children.map(convert),
+  });
+  return parsed?.definitions?.map(convert) ?? [];
+}
+
 const NO_LANGUAGE_SUPPORT =
   'No results. The language may have no language extension installed, or its language server is still starting — try again in a moment, or use grep.';
 
@@ -185,7 +202,13 @@ export const fileOutlineTool: Tool<{ path: string }> = {
     if (!lines) {
       throw new ToolError(`File not found: ${a.path}. Use glob or find_symbol to find it.`);
     }
-    const symbols = await intel(ctx).documentSymbols(abs);
+    let symbols = ctx.host.codeIntel ? await ctx.host.codeIntel.documentSymbols(abs).catch(() => []) : [];
+    let source = '';
+    if (!symbols.length) {
+      // no language server answered: the definitions the parser finds (functions, classes, methods)
+      symbols = await syntaxOutline(abs, lines.join('\n'));
+      source = symbols.length ? ' — from the parser (no language server answered)' : '';
+    }
     if (!symbols.length) {
       return { content: `${a.path}: no symbols found. ${NO_LANGUAGE_SUPPORT}` };
     }
@@ -207,7 +230,7 @@ export const fileOutlineTool: Tool<{ path: string }> = {
     walk(symbols, 0);
     return {
       content: truncate(
-        `${shownPath(ctx, abs)} (${lines.length} lines)\n${out.join('\n')}${count >= MAX_OUTLINE ? '\n… (outline cut)' : ''}`,
+        `${shownPath(ctx, abs)} (${lines.length} lines)${source}\n${out.join('\n')}${count >= MAX_OUTLINE ? '\n… (outline cut)' : ''}`,
         ctx.maxResultChars
       ),
     };

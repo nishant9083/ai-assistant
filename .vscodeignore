@@ -6,6 +6,12 @@ scripts/**
 node_modules/**
 # except the native PDF page renderer, which can't be bundled (the binary for the build platform is included)
 !node_modules/@napi-rs/**
+# and the tree-sitter runtime with the grammars the index uses (loaded from disk, see src/core/index/treeSitter.ts)
+!node_modules/@vscode/tree-sitter-wasm/package.json
+!node_modules/@vscode/tree-sitter-wasm/LICENSE
+!node_modules/@vscode/tree-sitter-wasm/wasm/tree-sitter.js
+!node_modules/@vscode/tree-sitter-wasm/wasm/tree-sitter.wasm
+!node_modules/@vscode/tree-sitter-wasm/wasm/tree-sitter-{typescript,tsx,javascript,python,go,rust,java,c-sharp,cpp,ruby,php}.wasm
 webpack.config.js
 eslint.config.mjs
 **/tsconfig.json

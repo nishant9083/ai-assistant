@@ -936,6 +936,7 @@
     "@modelcontextprotocol/sdk": "^1.32.2",
     "@mozilla/readability": "^0.6.0",
     "@napi-rs/canvas": "^1.2.1",
+    "@vscode/tree-sitter-wasm": "^0.3.1",
     "linkedom": "^0.18.15",
     "node-html-markdown": "^2.0.0",
     "unpdf": "^2.2.3"
