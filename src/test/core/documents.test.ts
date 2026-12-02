@@ -152,7 +152,8 @@ suite('core: PDF reading', () => {
         ['page 2 (scanned page)', 'image/jpeg'],
         ['page 3', 'image/png'],
         ['page 4', 'image/png'],
-      ]
+      ],
+      seen.text
     );
     // real renderings of the whole page at the model's image size (600x800 pt → 1176x1568 px)
     const png = Buffer.from(seen.images[2].data, 'base64');

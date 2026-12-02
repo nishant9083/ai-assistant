@@ -131,9 +131,77 @@ interface Unpdf {
   ): Promise<Uint8Array>;
   getResolvedPDFJS(): Promise<{ OPS: Record<string, number> }>;
 }
-let unpdfModule: Promise<Unpdf> | undefined;
+/** Put a property back as it was (or remove it if it didn't exist). */
+function restore(target: object, key: string, original: PropertyDescriptor | undefined): void {
+  if (original) {
+    Object.defineProperty(target, key, original);
+  } else {
+    delete (target as Record<string, unknown>)[key];
+  }
+}
+
+/**
+ * Load PDF.js as in plain Node, also inside VS Code's extension host, which differs in two ways
+ * that PDF.js and unpdf check once, when they load:
+ * - `navigator` is a getter without a setter that reads undefined (so libraries don't take Node
+ *   for a browser); PDF.js's `globalThis.navigator ??= {}` then throws.
+ * - it is an Electron utility process (`process.type` is not "browser"), which they take for a
+ *   browser: pages would then be drawn on a DOM canvas, which doesn't exist here.
+ * Both are changed only while the modules load and put back right after, so other extensions see
+ * the host unchanged. `node` is false when `process.type` couldn't be hidden: no page rendering then.
+ */
+async function asNode<T>(load: () => Promise<T>): Promise<{ value: T; node: boolean }> {
+  const g = globalThis as { navigator?: unknown };
+  const navDesc = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
+  let nav: unknown;
+  try {
+    nav = g.navigator;
+  } catch {
+    nav = undefined;
+  }
+  const fixNavigator = nav === undefined && !!navDesc && !navDesc.set && !navDesc.writable && !!navDesc.configurable;
+
+  const proc = process as NodeJS.Process & { type?: string };
+  const electronChild = !!process.versions.electron && !!proc.type && proc.type !== 'browser';
+  const typeDesc = electronChild ? (Object.getOwnPropertyDescriptor(process, 'type') ?? undefined) : undefined;
+  const hideType = electronChild && (!typeDesc || !!typeDesc.configurable || !!typeDesc.writable);
+
+  try {
+    if (fixNavigator) {
+      Object.defineProperty(globalThis, 'navigator', { value: { platform: '', userAgent: '' }, configurable: true, writable: true });
+    }
+    if (hideType) {
+      if (typeDesc?.configurable) {
+        Object.defineProperty(process, 'type', { value: undefined, configurable: true, writable: true });
+      } else {
+        proc.type = undefined;
+      }
+    }
+    return { value: await load(), node: !electronChild || (hideType && !proc.type) };
+  } finally {
+    if (fixNavigator) {
+      restore(globalThis, 'navigator', navDesc);
+    }
+    if (hideType) {
+      if (typeDesc?.configurable) {
+        restore(process, 'type', typeDesc);
+      } else {
+        proc.type = typeDesc?.value as string | undefined;
+      }
+    }
+  }
+}
+
+let unpdfModule: Promise<{ value: Unpdf; node: boolean }> | undefined;
 // loaded on first use, so PDF.js costs nothing until a PDF is read
-const loadUnpdf = () => (unpdfModule ??= import('unpdf') as unknown as Promise<Unpdf>);
+const loadPdfJs = () =>
+  (unpdfModule ??= asNode(async () => {
+    const m = (await import('unpdf')) as unknown as Unpdf;
+    // unpdf loads PDF.js itself lazily: load it now, while the environment looks like Node
+    await m.getResolvedPDFJS();
+    return m;
+  }));
+const loadUnpdf = async () => (await loadPdfJs()).value;
 
 let canvasModule: Promise<unknown> | undefined;
 /** @napi-rs/canvas, or undefined where its native binary isn't available. */
@@ -284,7 +352,8 @@ async function readOpened(unpdf: Unpdf, pdf: PdfProxy, opts: PdfReadOptions): Pr
     wanted = Array.from({ length: Math.min(total, AUTO_PAGES) }, (_, i) => i + 1);
   }
 
-  const canRender = opts.vision && opts.render !== false && !!(await loadCanvas());
+  // pages are rendered when the canvas module loads and PDF.js runs in its Node mode (see asNode)
+  const canRender = opts.vision && opts.render !== false && (await loadPdfJs()).node && !!(await loadCanvas());
 
   // read pages until the text budget is used up (an explicit range is cut the same way)
   const pages: PageData[] = [];
@@ -331,6 +400,7 @@ async function readOpened(unpdf: Unpdf, pdf: PdfProxy, opts: PdfReadOptions): Pr
   const captions: string[] = [];
   const skippedImagePages = new Set<number>();
   const failed: number[] = [];
+  let renderError = '';
   for (const p of pages) {
     for (const v of p.visuals) {
       if (images.length >= maxImages) {
@@ -349,8 +419,9 @@ async function readOpened(unpdf: Unpdf, pdf: PdfProxy, opts: PdfReadOptions): Pr
             format: v.render.jpeg ? 'jpeg' : 'png',
             quality: v.render.jpeg ? 0.85 : undefined,
           });
-        } catch {
+        } catch (err) {
           failed.push(p.n);
+          renderError ||= (err as Error).message ?? String(err);
           continue;
         }
         mimeType = v.render.jpeg ? 'image/jpeg' : 'image/png';
@@ -405,7 +476,7 @@ async function readOpened(unpdf: Unpdf, pdf: PdfProxy, opts: PdfReadOptions): Pr
   }
   if (failed.length) {
     lines.push(
-      `Page${failed.length === 1 ? '' : 's'} ${formatPages(failed)} could not be rendered as an image; only the text is included.`
+      `Page${failed.length === 1 ? '' : 's'} ${formatPages(failed)} could not be rendered as an image (${renderError}); only the text is included.`
     );
   }
   const sent = new Set(pages.filter(p => p.visuals.length && !skippedImagePages.has(p.n) && !failed.includes(p.n)).map(p => p.n));
