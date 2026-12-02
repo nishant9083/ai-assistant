@@ -104,6 +104,21 @@
         "icon": "$(folder-opened)"
       },
       {
+        "command": "ai-assistant.index.enable",
+        "title": "Enable Workspace Index (semantic search)",
+        "category": "CodePilot"
+      },
+      {
+        "command": "ai-assistant.index.disable",
+        "title": "Disable Workspace Index",
+        "category": "CodePilot"
+      },
+      {
+        "command": "ai-assistant.index.rebuild",
+        "title": "Rebuild Workspace Index",
+        "category": "CodePilot"
+      },
+      {
         "command": "ai-assistant.selectModel",
         "title": "Select Model",
         "category": "CodePilot",
@@ -666,6 +681,32 @@
               "/bin/zsh"
             ],
             "markdownDescription": "Default shell for the agent's `run_command` tool. The model is told every shell installed on this machine and may pick another one per command; this one is used when it doesn't choose.\n\n- `auto` (default): **Windows** — Git Bash → PowerShell 7 (`pwsh`) → Windows PowerShell → `cmd`; **macOS / Linux** — `bash` → `zsh` → `pwsh` → `sh`.\n- A name: `gitbash`, `bash`, `zsh`, `sh`, `fish`, `pwsh`, `powershell`, `cmd`.\n- A full path to one of those executables, e.g. `C:\\Program Files\\Git\\bin\\bash.exe` or `/opt/homebrew/bin/bash`.\n\nIf the configured shell isn't found, `auto` is used and a warning is logged. WSL's `bash.exe` is never picked automatically."
+          }
+        }
+      },
+      {
+        "title": "Workspace index",
+        "order": 3.62,
+        "properties": {
+          "ai-assistant.index.exclude": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "default": [],
+            "examples": [
+              [
+                "fixtures/",
+                "**/*.generated.ts"
+              ]
+            ],
+            "markdownDescription": "Files and folders the workspace index skips, as `.gitignore` patterns, in addition to `.gitignore`, `#files.exclude#`, dependency and build folders, lockfiles and minified files. The index is turned on per workspace from the CodePilot status bar menu."
+          },
+          "ai-assistant.index.maxFileSizeKb": {
+            "type": "number",
+            "default": 512,
+            "minimum": 1,
+            "markdownDescription": "Files larger than this (in KB) are not indexed."
           }
         }
       },

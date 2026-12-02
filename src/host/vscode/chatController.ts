@@ -378,6 +378,11 @@ export class ChatController implements vscode.Disposable {
 
   // ------------------------------------------------------------------ state
 
+  /** the model server in use */
+  get llm(): LLMProvider {
+    return this.provider;
+  }
+
   get vscodeHost(): VsCodeHost {
     return this.host;
   }

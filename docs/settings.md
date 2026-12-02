@@ -63,6 +63,13 @@ Every setting can be set for the user or per workspace.
 | `ai-assistant.commands.activateEnvironments` | `true`     | Activate the workspace's language environments in every agent command, whichever shell it uses: a Python virtual environment or conda environment in `.venv`, `venv`, `env`, `.env` or `.conda`, and `node_modules/.bin`. Done with environment variables and `PATH`, like the activate scripts.                                                                                                                                                                                                                                                                                                                                                                           |
 | `ai-assistant.commands.shell`                | `"auto"`   | Default shell for the agent's `run_command` tool. The model is told every shell installed on this machine and may pick another one per command; this one is used when it doesn't choose. - `auto` (default): **Windows** — Git Bash → PowerShell 7 (`pwsh`) → Windows PowerShell → `cmd`; **macOS / Linux** — `bash` → `zsh` → `pwsh` → `sh`. - A name: `gitbash`, `bash`, `zsh`, `sh`, `fish`, `pwsh`, `powershell`, `cmd`. - A full path to one of those executables, e.g. `C:\Program Files\Git\bin\bash.exe` or `/opt/homebrew/bin/bash`. If the configured shell isn't found, `auto` is used and a warning is logged. WSL's `bash.exe` is never picked automatically. |
 
+## Workspace index
+
+| Setting                            | Default | Description                                                                                                                                                                                                                                                 |
+| ---------------------------------- | ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ai-assistant.index.exclude`       | `[]`    | Files and folders the workspace index skips, as `.gitignore` patterns, in addition to `.gitignore`, `#files.exclude#`, dependency and build folders, lockfiles and minified files. The index is turned on per workspace from the CodePilot status bar menu. |
+| `ai-assistant.index.maxFileSizeKb` | `512`   | Files larger than this (in KB) are not indexed.                                                                                                                                                                                                             |
+
 ## Web
 
 | Setting                           | Default        | Description                                                                                                                                                                                                                                             |
@@ -100,6 +107,9 @@ Run them from the Command Palette (**Ctrl+Shift+P** / **Cmd+Shift+P**).
 | CodePilot: Compact Chat (summarize older messages)  |                               |
 | CodePilot: Export Chat as Markdown                  |                               |
 | CodePilot: Open Scratch Folder                      |                               |
+| CodePilot: Enable Workspace Index (semantic search) |                               |
+| CodePilot: Disable Workspace Index                  |                               |
+| CodePilot: Rebuild Workspace Index                  |                               |
 | CodePilot: Select Model                             | ctrl+alt+s (macOS: cmd+alt+s) |
 | CodePilot: Refresh Models                           |                               |
 | CodePilot: Download Model…                          |                               |
