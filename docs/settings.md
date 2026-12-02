@@ -25,6 +25,7 @@ Every setting can be set for the user or per workspace.
 | `ai-assistant.models.chat`       | `""`    | Model used for chat and the agent. Empty = pick automatically (prefers local models with tool support). Change it quickly with **CodePilot: Select Model**. |
 | `ai-assistant.models.completion` | `""`    | Model for inline completions. Empty = use the chat model. Models with fill-in-the-middle support (e.g. `qwen2.5-coder`) work best.                          |
 | `ai-assistant.models.utility`    | `""`    | Small, fast model for chat titles, summaries and risk checks. Empty = use the chat model.                                                                   |
+| `ai-assistant.models.embedding`  | `""`    | Embedding model for the workspace index (semantic code search). Empty = the first embedding model installed on the server. Changing it rebuilds the index.  |
 | `ai-assistant.models.overrides`  | `{}`    | Override detected capabilities per model, e.g. `{"my-model:latest": {"tools": true, "contextLength": 32768}}`.                                              |
 
 ## Chat

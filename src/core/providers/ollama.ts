@@ -11,6 +11,7 @@ import {
   ProviderError,
   RunningModel,
   incompleteReplyError,
+  EmbedRequest,
 } from './types';
 
 interface OllamaMessage {
@@ -297,6 +298,20 @@ export class OllamaProvider implements LLMProvider {
     }
     // the stream ended without Ollama's final "done" message
     throw incompleteReplyError('Ollama');
+  }
+
+  /** /api/embed; inputs longer than the model's context are truncated by Ollama */
+  async embed(req: EmbedRequest, signal: AbortSignal): Promise<number[][]> {
+    const res = await this.request('/api/embed', {
+      method: 'POST',
+      signal,
+      body: JSON.stringify({ model: req.model, input: req.input, truncate: true }),
+    });
+    const data = (await res.json()) as { embeddings?: number[][] };
+    if (!Array.isArray(data.embeddings) || data.embeddings.length !== req.input.length) {
+      throw new ProviderError(`${req.model} returned no embeddings — is it an embedding model?`, 'model');
+    }
+    return data.embeddings;
   }
 
   async generate(req: GenerateRequest, signal: AbortSignal): Promise<string> {

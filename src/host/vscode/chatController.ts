@@ -6,9 +6,10 @@ import { Agent } from '../../core/agent/agent';
 import type { AgentEvent } from '../../core/agent/events';
 import { CapabilityService, ModelSummary } from '../../core/capabilities/capabilityService';
 import { recommendModels } from '../../core/capabilities/recommend';
+import { pickEmbeddingModel } from '../../core/index/embeddingModels';
 import type { CoreConfig } from '../../core/config/types';
 import { Message, newId, Part, textOf } from '../../core/protocol/messages';
-import type { ConnectionState, FromWebview, PullState, ToWebview, WebviewState } from '../../core/protocol/webview';
+import type { ConnectionState, FromWebview, ModelPurpose, PullState, ToWebview, WebviewState } from '../../core/protocol/webview';
 import { OllamaProvider } from '../../core/providers/ollama';
 import { OpenAICompatibleProvider } from '../../core/providers/openaiCompatible';
 import type { LLMProvider, ModelInfo } from '../../core/providers/types';
@@ -407,6 +408,11 @@ export class ChatController implements vscode.Disposable {
     return this.config.get().models.chat;
   }
 
+  /** the embedding model for the workspace index: the configured one if installed, else the first installed; undefined if none */
+  get embeddingModel(): string | undefined {
+    return pickEmbeddingModel(this.modelInfos, this.config.get().models.embedding);
+  }
+
   /** mode for the current session (falls back to the configured default) */
   get currentMode(): ChatMode {
     return this.session.mode ?? this.config.get().agent.defaultMode;
@@ -513,7 +519,7 @@ export class ChatController implements vscode.Disposable {
   }
 
   /** Download a model with Ollama, then select it (chat) or use it for completions. */
-  async pullModel(model: string, purpose: 'chat' | 'completion' = 'chat', report?: (s: PullState) => void): Promise<boolean> {
+  async pullModel(model: string, purpose: ModelPurpose = 'chat', report?: (s: PullState) => void): Promise<boolean> {
     model = model.trim();
     if (!model || !(this.provider instanceof OllamaProvider)) {
       void vscode.window.showWarningMessage("Downloading models is only possible with Ollama. Use your server's own tools to add models.");
@@ -549,16 +555,18 @@ export class ChatController implements vscode.Disposable {
       );
       update(undefined);
       this.host.log.info(`Pulled ${model}`);
-      if (purpose === 'completion') {
-        if (!this.config.get().models.completion) {
-          await this.config.update('models.completion', model);
+      if (purpose === 'completion' || purpose === 'embedding') {
+        const key = purpose === 'completion' ? 'completion' : 'embedding';
+        if (!this.config.get().models[key]) {
+          await this.config.update(`models.${key}`, model);
         }
         await this.refreshModels();
       } else {
         await this.refreshModels();
         await this.selectModel(model);
       }
-      void vscode.window.showInformationMessage(`${model} is ready${purpose === 'completion' ? ' for inline completions' : ''}.`);
+      const forWhat = purpose === 'completion' ? ' for inline completions' : purpose === 'embedding' ? ' for the workspace index' : '';
+      void vscode.window.showInformationMessage(`${model} is ready${forWhat}.`);
       return true;
     } catch (err) {
       const cancelled = abort.signal.aborted;

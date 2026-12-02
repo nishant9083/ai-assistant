@@ -43,6 +43,9 @@ export interface SlashCommandInfo {
   prompt?: string;
 }
 
+/** What a downloaded model is for. */
+export type ModelPurpose = 'chat' | 'completion' | 'embedding';
+
 /** Something the user attached in the composer (resolved by the host when sending). */
 export type AttachmentRef = (
   | { kind: 'file'; path: string }
@@ -141,7 +144,7 @@ export type FromWebview =
   | { type: 'open_file'; path: string; line?: number }
   | { type: 'open_terminal'; command: string; cwd?: string; shellPath?: string }
   | { type: 'refresh_models' }
-  | { type: 'pull_model'; model: string; purpose?: 'chat' | 'completion' }
+  | { type: 'pull_model'; model: string; purpose?: ModelPurpose }
   | { type: 'cancel_pull' }
   | { type: 'open_external'; url: string }
   | { type: 'open_settings' }

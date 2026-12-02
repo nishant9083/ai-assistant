@@ -9,6 +9,8 @@ import {
   ModelInfo,
   ProviderError,
   incompleteReplyError,
+  EmbedRequest,
+  EMBEDDING_NAME,
 } from './types';
 
 export interface OpenAICompatibleOptions {
@@ -150,23 +152,22 @@ export class OpenAICompatibleProvider implements LLMProvider {
     if (!data.data) {
       return undefined;
     }
-    return data.data
-      .filter(m => m.type !== 'embeddings')
-      .map(m => {
-        const caps: ModelCapabilities = {
-          completion: true,
-          tools: (m.capabilities ?? []).includes('tool_use'),
-          vision: m.type === 'vlm',
-          thinking: false,
-          insert: false,
-          embedding: false,
-          contextLength: m.max_context_length,
-          remote: false,
-          source: 'reported',
-        };
-        this.capsCache.set(m.id, caps);
-        return { id: m.id, provider: this.id, capabilities: caps };
-      });
+    return data.data.map(m => {
+      const embeds = m.type === 'embeddings';
+      const caps: ModelCapabilities = {
+        completion: !embeds,
+        tools: (m.capabilities ?? []).includes('tool_use'),
+        vision: m.type === 'vlm',
+        thinking: false,
+        insert: false,
+        embedding: embeds,
+        contextLength: m.max_context_length,
+        remote: false,
+        source: 'reported',
+      };
+      this.capsCache.set(m.id, caps);
+      return { id: m.id, provider: this.id, capabilities: caps };
+    });
   }
 
   /**
@@ -177,6 +178,21 @@ export class OpenAICompatibleProvider implements LLMProvider {
     const hit = this.capsCache.get(model);
     if (hit) {
       return hit;
+    }
+    if (EMBEDDING_NAME.test(model)) {
+      // an embedding model: no chat, so no tool probe
+      const caps: ModelCapabilities = {
+        completion: false,
+        tools: false,
+        vision: false,
+        thinking: false,
+        insert: false,
+        embedding: true,
+        remote: false,
+        source: 'inferred',
+      };
+      this.capsCache.set(model, caps);
+      return caps;
     }
     let tools = true;
     try {
@@ -328,6 +344,20 @@ export class OpenAICompatibleProvider implements LLMProvider {
       yield { type: 'usage', usage: { completionTokens } };
     }
     yield { type: 'done' };
+  }
+
+  /** /v1/embeddings */
+  async embed(req: EmbedRequest, signal: AbortSignal): Promise<number[][]> {
+    const res = await this.request('/embeddings', {
+      method: 'POST',
+      signal,
+      body: JSON.stringify({ model: req.model, input: req.input, encoding_format: 'float' }),
+    });
+    const data = (await res.json()) as { data?: { embedding: number[]; index?: number }[] };
+    if (!Array.isArray(data.data) || data.data.length !== req.input.length) {
+      throw new ProviderError(`${req.model} returned no embeddings — is it an embedding model?`, 'model');
+    }
+    return [...data.data].sort((a, b) => (a.index ?? 0) - (b.index ?? 0)).map(d => d.embedding);
   }
 
   async generate(req: GenerateRequest, signal: AbortSignal): Promise<string> {

@@ -17,6 +17,8 @@ export interface CoreConfig {
     completion: string;
     /** small model for titles, summaries, risk classification; empty = use chat model */
     utility: string;
+    /** embedding model for the workspace index; empty = the first installed embedding model */
+    embedding: string;
     /** manual capability overrides per model id */
     overrides: Record<string, Partial<ModelCapabilities>>;
   };
@@ -90,7 +92,7 @@ export const DEFAULT_CONFIG: CoreConfig = {
     ollama: { baseUrl: 'http://localhost:11434' },
     openaiCompatible: { baseUrl: 'http://localhost:1234/v1', name: 'LM Studio' },
   },
-  models: { chat: '', completion: '', utility: '', overrides: {} },
+  models: { chat: '', completion: '', utility: '', embedding: '', overrides: {} },
   chat: { temperature: 0.4, showThinking: true },
   agent: { defaultMode: 'agent', maxSteps: 0, compatToolCalling: false, toolSearch: true },
   permissions: { mode: 'manual', allow: [], ask: [], deny: [], autoAllowReads: true, modelClassifier: true },

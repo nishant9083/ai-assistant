@@ -19,6 +19,7 @@ function read(): CoreConfig {
       chat: c.get<string>('models.chat') ?? '',
       completion: c.get<string>('models.completion') ?? '',
       utility: c.get<string>('models.utility') ?? '',
+      embedding: c.get<string>('models.embedding') ?? '',
       overrides: c.get('models.overrides') ?? {},
     },
     chat: {

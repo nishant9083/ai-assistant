@@ -460,6 +460,16 @@
             "default": "",
             "markdownDescription": "Small, fast model for chat titles, summaries and risk checks. Empty = use the chat model."
           },
+          "ai-assistant.models.embedding": {
+            "type": "string",
+            "default": "",
+            "examples": [
+              "embeddinggemma",
+              "nomic-embed-text",
+              "qwen3-embedding:0.6b"
+            ],
+            "markdownDescription": "Embedding model for the workspace index (semantic code search). Empty = the first embedding model installed on the server. Changing it rebuilds the index."
+          },
           "ai-assistant.models.overrides": {
             "type": "object",
             "default": {},

@@ -84,6 +84,14 @@ export interface GenerateRequest {
   options?: ChatOptions & { stop?: string[]; topP?: number };
 }
 
+export interface EmbedRequest {
+  model: string;
+  input: string[];
+}
+
+/** Names of common embedding models, for servers that don't say which models embed. */
+export const EMBEDDING_NAME = /embed|(^|[/:_-])(bge|e5|gte|minilm|arctic-embed|jina-embeddings)([/:_.-]|$)/i;
+
 export interface LLMProvider {
   readonly id: string;
   readonly displayName: string;
@@ -91,6 +99,8 @@ export interface LLMProvider {
   getCapabilities(model: string, signal?: AbortSignal): Promise<ModelCapabilities>;
   chat(req: ChatRequest, signal: AbortSignal): AsyncIterable<ChatChunk>;
   generate?(req: GenerateRequest, signal: AbortSignal): Promise<string>;
+  /** one vector per input, in order (embedding models only; see core/index) */
+  embed?(req: EmbedRequest, signal: AbortSignal): Promise<number[][]>;
   runningModels?(signal?: AbortSignal): Promise<RunningModel[]>;
 }
 
