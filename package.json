@@ -104,8 +104,18 @@
         "icon": "$(folder-opened)"
       },
       {
-        "command": "ai-assistant.statusMenu",
-        "title": "Show Menu",
+        "command": "ai-assistant.index.downloadModel",
+        "title": "Download an Embedding Model for the Workspace Index…",
+        "category": "CodePilot"
+      },
+      {
+        "command": "ai-assistant.index.confirm",
+        "title": "Index This Large Workspace",
+        "category": "CodePilot"
+      },
+      {
+        "command": "ai-assistant.index.retry",
+        "title": "Retry Workspace Indexing",
         "category": "CodePilot"
       },
       {

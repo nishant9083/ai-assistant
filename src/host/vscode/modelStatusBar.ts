@@ -104,7 +104,8 @@ export class ModelStatusBar implements vscode.Disposable {
     private readonly index: IndexController
   ) {
     this.item.name = 'CodePilot';
-    this.item.command = 'ai-assistant.statusMenu';
+    // click: pick the model; hover: the dashboard (status and actions)
+    this.item.command = 'ai-assistant.selectModel';
     this.subs = [controller.onDidChangeState(() => this.update()), index.onDidChange(() => this.update())];
     this.update();
     this.item.show();
@@ -139,13 +140,14 @@ export class ModelStatusBar implements vscode.Disposable {
             : '';
     this.item.text = busy + (model || 'No model') + indicator;
     const summary = this.controller.modelSummaries.find(m => m.id === model);
-    const idx = describeIndex(view);
-    this.item.tooltip = new vscode.MarkdownString(
-      `**CodePilot** — ${model || 'no model selected'}\n\n${summary ? describeModel(summary) : ''}${
-        idx ? `\n\n**Workspace index:** $(${idx.icon.replace('~spin', '')}) ${idx.text}` : ''
-      }\n\nClick for the CodePilot menu`,
-      true
-    );
+    const cfg = vscode.workspace.getConfiguration('ai-assistant');
+    this.item.tooltip = dashboard({
+      model,
+      modelDetail: summary ? describeModel(summary) : undefined,
+      inlineEnabled: cfg.get<boolean>('inline.enabled') ?? true,
+      permissionMode: cfg.get<string>('permissions.mode') ?? 'manual',
+      index: view,
+    });
   }
 
   dispose(): void {
@@ -154,53 +156,125 @@ export class ModelStatusBar implements vscode.Disposable {
   }
 }
 
-type MenuItem = vscode.QuickPickItem & { run?: () => unknown };
+/** Commands the dashboard links may run (the hover only runs these). */
+export const DASHBOARD_COMMANDS = [
+  'ai-assistant.selectModel',
+  'ai-assistant.toggleInlineSuggestions',
+  'ai-assistant.index.enable',
+  'ai-assistant.index.disable',
+  'ai-assistant.index.rebuild',
+  'ai-assistant.index.downloadModel',
+  'ai-assistant.index.confirm',
+  'ai-assistant.index.retry',
+  'ai-assistant.openChat',
+  'ai-assistant.showLogs',
+  'workbench.action.openSettings',
+];
 
-/** The CodePilot status bar menu: the model, and the workspace index with what can be done next. */
-export async function showStatusMenu(controller: ChatController, index: IndexController): Promise<void> {
-  const model = controller.currentModel;
-  const items: MenuItem[] = [
-    { label: 'Model', kind: vscode.QuickPickItemKind.Separator },
-    {
-      label: `$(codepilot-bot) ${model || 'No model selected'}`,
-      description: 'change…',
-      run: () => pickModel(controller),
-    },
-    { label: 'Workspace index (semantic code search)', kind: vscode.QuickPickItemKind.Separator },
-  ];
-  const view = index.view;
-  const info = describeIndex(view);
-  if (view.kind === 'off') {
-    items.push({
-      label: '$(circle-large-outline) Disabled',
-      detail: 'Lets the agent find code by meaning ("where do we validate tokens?"), using a local embedding model.',
-    });
-    items.push({ label: '$(play) Enable for this workspace', run: () => enableIndex(controller, index) });
-  } else {
-    if (info) {
-      items.push({ label: `$(${info.icon}) ${info.text}`, detail: info.detail });
-    }
-    if (view.kind === 'no-model') {
-      items.push({ label: '$(cloud-download) Download an embedding model…', run: () => pickEmbeddingModelToPull(controller) });
-      items.push({
-        label: '$(gear) Choose the embedding model in settings',
-        run: () => vscode.commands.executeCommand('workbench.action.openSettings', 'ai-assistant.models.embedding'),
-      });
-    }
-    if (view.kind === 'on' && view.status.state === 'confirm') {
-      const indexer = index.current;
-      items.push({ label: '$(check) Index them', run: () => indexer?.confirmLarge() });
-    }
-    if (view.kind === 'on' && view.status.state === 'error') {
-      items.push({ label: '$(debug-restart) Try again', run: () => index.restart() });
-    }
-    if (view.kind === 'on' && view.status.state !== 'confirm') {
-      items.push({ label: '$(refresh) Rebuild index', description: 'delete and index again', run: () => index.rebuild() });
-    }
-    items.push({ label: '$(circle-slash) Disable for this workspace', run: () => index.setEnabled(false) });
+export interface DashboardInfo {
+  model: string;
+  /** capabilities line, e.g. "8B · tools · ctx 32K · GPU" */
+  modelDetail?: string;
+  inlineEnabled: boolean;
+  permissionMode: string;
+  index: IndexView;
+}
+
+/** A command link; arguments are JSON-encoded as VS Code expects. */
+function link(label: string, command: string, title: string, args?: unknown[]): string {
+  const query = args ? `?${encodeURIComponent(JSON.stringify(args))}` : '';
+  return `[${label}](command:${command}${query} "${title}")`;
+}
+
+/** Text safe inside a table cell. */
+const cell = (s: string) => s.replace(/\|/g, '\\|').replace(/\r?\n/g, ' ');
+
+/** ▰▰▰▱▱▱▱▱▱▱ */
+function bar(done: number, total: number): string {
+  const filled = total ? Math.round((done / total) * 10) : 0;
+  return '▰'.repeat(filled) + '▱'.repeat(10 - filled);
+}
+
+/** The index row: its state and what can be done, plus a detail line. */
+function indexRow(view: IndexView): { state: string; detail?: string } {
+  const disable = link('Disable', 'ai-assistant.index.disable', 'Turn the index off for this workspace');
+  const rebuild = link('Rebuild', 'ai-assistant.index.rebuild', 'Delete the index and build it again');
+  switch (view.kind) {
+    case 'off':
+      return {
+        state: `Not enabled · ${link('Enable', 'ai-assistant.index.enable', 'Index this workspace for semantic code search')}`,
+        detail: 'Lets the agent find code by meaning, with a local embedding model',
+      };
+    case 'no-folder':
+      return { state: 'Open a folder to use it' };
+    case 'no-model':
+      return {
+        state: `$(warning) No embedding model · ${link('Download', 'ai-assistant.index.downloadModel', 'Download an embedding model with Ollama')} · ${disable}`,
+        detail: `or choose one in ${link('settings', 'workbench.action.openSettings', 'ai-assistant.models.embedding', ['ai-assistant.models.embedding'])}`,
+      };
   }
-  const picked = await vscode.window.showQuickPick(items, { title: 'CodePilot', placeHolder: model ? `Chat model: ${model}` : undefined });
-  await picked?.run?.();
+  const s = view.status;
+  switch (s.state) {
+    case 'scanning':
+      return { state: '$(sync~spin) Looking for files…', detail: view.model };
+    case 'confirm':
+      return {
+        state: `$(question) ${s.files.toLocaleString()} files · ${link('Index them', 'ai-assistant.index.confirm', 'Index this large workspace')} · ${disable}`,
+        detail: 'A large workspace: indexing can take a while',
+      };
+    case 'indexing':
+      return {
+        state: `$(${s.paused ? 'debug-pause' : 'sync~spin'}) ${bar(s.done, s.total)} ${pct(s.done, s.total)}%`,
+        detail: `${s.done.toLocaleString()} / ${s.total.toLocaleString()} files${s.paused ? ' · paused while the model answers' : ''} · ${view.model}`,
+      };
+    case 'ready':
+      return {
+        state: `$(check) Ready · ${rebuild} · ${disable}`,
+        detail: `${s.chunks.toLocaleString()} chunks in ${s.files.toLocaleString()} files · ${view.model} · updated ${ago(s.updatedAt)}`,
+      };
+    case 'error':
+      return {
+        state: `$(error) ${s.retrying ? 'Server unreachable' : 'Failed'} · ${link('Retry', 'ai-assistant.index.retry', 'Try again now')} · ${disable}`,
+        detail: cell(s.message),
+      };
+  }
+}
+
+/** The hover over the CodePilot status bar item: model, inline suggestions, index and permissions, with actions. */
+export function dashboard(info: DashboardInfo): vscode.MarkdownString {
+  const idx = indexRow(info.index);
+  const rows: [string, string][] = [
+    ['**Model**', `${cell(info.model || 'none selected')} · ${link('Change', 'ai-assistant.selectModel', 'Pick the chat model')}`],
+  ];
+  if (info.modelDetail) {
+    rows.push(['', `<small>${cell(info.modelDetail)}</small>`]);
+  }
+  rows.push(
+    [
+      '**Inline suggestions**',
+      `${info.inlineEnabled ? 'Enabled' : 'Disabled'} · ${link(info.inlineEnabled ? 'Disable' : 'Enable', 'ai-assistant.toggleInlineSuggestions', 'Turn inline suggestions on or off')}`,
+    ],
+    ['**Codebase semantic index**', idx.state]
+  );
+  if (idx.detail) {
+    rows.push(['', `<small>${idx.detail}</small>`]);
+  }
+  rows.push(['**Permissions**', info.permissionMode.charAt(0).toUpperCase() + info.permissionMode.slice(1)]);
+
+  const settings = link('$(gear)', 'workbench.action.openSettings', 'CodePilot settings', ['@ext:nishant-vscode-ext.code-pilot']);
+  const md = new vscode.MarkdownString(
+    [
+      `| **CodePilot** | ${settings} |`,
+      '|:--|--:|',
+      ...rows.map(([a, b]) => `| ${a} | ${b} |`),
+      '',
+      `${link('$(comment-discussion) Open chat', 'ai-assistant.openChat', 'Open the CodePilot chat')} · ${link('$(output) Logs', 'ai-assistant.showLogs', 'Show the CodePilot log')}`,
+    ].join('\n'),
+    true
+  );
+  md.supportHtml = true;
+  md.isTrusted = { enabledCommands: DASHBOARD_COMMANDS };
+  return md;
 }
 
 /** Turn the index on; without an embedding model, offer to download one right away. */

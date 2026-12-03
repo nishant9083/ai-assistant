@@ -48,7 +48,7 @@ starts, a language server may need a moment before it answers.
 The workspace index lets the agent **find code by meaning** — "where are expired sessions handled?" — even when it
 doesn't know the names to grep for. It is **off by default** and switched on per workspace:
 
-1. Click **CodePilot** in the status bar and choose **Enable for this workspace** (or run **CodePilot: Enable
+1. Hover over **CodePilot** in the status bar and click **Enable** next to _Codebase semantic index_ (or run **CodePilot: Enable
    Workspace Index**).
 2. It needs an **embedding model**. If none is installed, CodePilot offers to download one (`embeddinggemma`,
    ~620 MB; `nomic-embed-text` and `qwen3-embedding:0.6b` are alternatives). To use a specific one, set
@@ -67,8 +67,8 @@ the first run, only changed files are embedded again.
 - **What is indexed**: text files that aren't ignored by `.gitignore`, `files.exclude` or `ai-assistant.index.exclude`;
   dependency and build folders, lockfiles, minified and binary files are skipped, as are files over
   `ai-assistant.index.maxFileSizeKb` (512 KB).
-- **Where it is stored**: in CodePilot's storage for the workspace, never in your project. **Rebuild index** in the
-  status bar menu deletes it and starts over; changing the embedding model rebuilds it too.
+- **Where it is stored**: in CodePilot's storage for the workspace, never in your project. **Rebuild** in the
+  status bar hover deletes it and starts over; changing the embedding model rebuilds it too.
 - **Privacy**: your code goes only to the configured model server, to be embedded.
 
 ## Tool search

@@ -4,7 +4,7 @@ import { CHAT_VIEW_ID, ChatViewProvider } from './host/vscode/chatViewProvider';
 import { CodeActionKind, CodePilotCodeActions, selectForFix } from './host/vscode/codeActions';
 import { migrateLegacySettings, VsCodeConfigSource } from './host/vscode/config';
 import { InlineCompletionProvider } from './host/vscode/inlineCompletions';
-import { enableIndex, ModelStatusBar, pickModel, pickModelToPull, showStatusMenu } from './host/vscode/modelStatusBar';
+import { enableIndex, ModelStatusBar, pickEmbeddingModelToPull, pickModel, pickModelToPull } from './host/vscode/modelStatusBar';
 import { clearStoredInputs, openMcpConfig } from './host/vscode/mcpHost';
 import { OutputLogger, VsCodeHost } from './host/vscode/vscodeHost';
 import { registerChatParticipant } from './host/vscode/chatParticipant';
@@ -82,7 +82,9 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     },
     'ai-assistant.exportChat': () => c.exportSession(),
     'ai-assistant.openScratchFolder': () => c.openScratchFolder(),
-    'ai-assistant.statusMenu': () => showStatusMenu(c, index),
+    'ai-assistant.index.downloadModel': () => pickEmbeddingModelToPull(c),
+    'ai-assistant.index.confirm': () => index.current?.confirmLarge(),
+    'ai-assistant.index.retry': () => index.restart(),
     'ai-assistant.index.enable': () => enableIndex(c, index),
     'ai-assistant.index.disable': () => index.setEnabled(false),
     'ai-assistant.index.rebuild': () => index.rebuild(),

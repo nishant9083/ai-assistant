@@ -2,6 +2,7 @@
  * tree-sitter parsing (WebAssembly, from @vscode/tree-sitter-wasm — the grammars VS Code itself uses),
  * and per-language knowledge of which syntax nodes are definitions.
  */
+import { createRequire } from 'module';
 import * as path from 'path';
 import type { Language as TsLanguage, Node as TsNode, Parser as TsParser } from '@vscode/tree-sitter-wasm';
 
@@ -155,7 +156,7 @@ type TreeSitter = typeof import('@vscode/tree-sitter-wasm');
 
 declare const __non_webpack_require__: NodeJS.Require | undefined;
 /** Node's own require: the package is not bundled (it loads .wasm files from its own folder). */
-const nodeRequire: NodeJS.Require = typeof __non_webpack_require__ === 'function' ? __non_webpack_require__ : require;
+const nodeRequire: NodeJS.Require = typeof __non_webpack_require__ === 'function' ? __non_webpack_require__ : createRequire(__filename);
 
 let runtime: Promise<TreeSitter> | undefined;
 const languages = new Map<string, Promise<TsLanguage>>();

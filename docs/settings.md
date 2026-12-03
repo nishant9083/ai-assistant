@@ -99,37 +99,39 @@ Every setting can be set for the user or per workspace.
 
 Run them from the Command Palette (**Ctrl+Shift+P** / **Cmd+Shift+P**).
 
-| Command                                             | Shortcut                      |
-| --------------------------------------------------- | ----------------------------- |
-| CodePilot: Open Chat                                | ctrl+alt+a (macOS: cmd+alt+a) |
-| CodePilot: New Chat                                 |                               |
-| CodePilot: Chat History                             |                               |
-| CodePilot: Compact Chat (summarize older messages)  |                               |
-| CodePilot: Export Chat as Markdown                  |                               |
-| CodePilot: Open Scratch Folder                      |                               |
-| CodePilot: Show Menu                                |                               |
-| CodePilot: Enable Workspace Index (semantic search) |                               |
-| CodePilot: Disable Workspace Index                  |                               |
-| CodePilot: Rebuild Workspace Index                  |                               |
-| CodePilot: Select Model                             | ctrl+alt+s (macOS: cmd+alt+s) |
-| CodePilot: Refresh Models                           |                               |
-| CodePilot: Download Model…                          |                               |
-| CodePilot: Stop Generation                          |                               |
-| CodePilot: Open Settings                            |                               |
-| CodePilot: Show Logs                                |                               |
-| CodePilot: Toggle Inline Suggestions                | ctrl+alt+i (macOS: cmd+alt+i) |
-| CodePilot: Explain Code                             | ctrl+alt+e (macOS: cmd+alt+e) |
-| CodePilot: Refactor Code                            | ctrl+alt+r (macOS: cmd+alt+r) |
-| CodePilot: Document Code                            | ctrl+alt+d (macOS: cmd+alt+d) |
-| CodePilot: Add Selection to Chat                    | ctrl+alt+l (macOS: cmd+alt+l) |
-| CodePilot: MCP Servers                              |                               |
-| CodePilot: Add / Edit MCP Servers                   |                               |
-| CodePilot: Reload MCP Servers                       |                               |
-| CodePilot: Clear Stored MCP Input Values            |                               |
-| CodePilot: Write Tests                              |                               |
-| CodePilot: Fix with CodePilot                       |                               |
-| CodePilot: Set API Key (OpenAI-compatible provider) |                               |
-| CodePilot: Set Brave Search API Key                 |                               |
+| Command                                                         | Shortcut                      |
+| --------------------------------------------------------------- | ----------------------------- |
+| CodePilot: Open Chat                                            | ctrl+alt+a (macOS: cmd+alt+a) |
+| CodePilot: New Chat                                             |                               |
+| CodePilot: Chat History                                         |                               |
+| CodePilot: Compact Chat (summarize older messages)              |                               |
+| CodePilot: Export Chat as Markdown                              |                               |
+| CodePilot: Open Scratch Folder                                  |                               |
+| CodePilot: Download an Embedding Model for the Workspace Index… |                               |
+| CodePilot: Index This Large Workspace                           |                               |
+| CodePilot: Retry Workspace Indexing                             |                               |
+| CodePilot: Enable Workspace Index (semantic search)             |                               |
+| CodePilot: Disable Workspace Index                              |                               |
+| CodePilot: Rebuild Workspace Index                              |                               |
+| CodePilot: Select Model                                         | ctrl+alt+s (macOS: cmd+alt+s) |
+| CodePilot: Refresh Models                                       |                               |
+| CodePilot: Download Model…                                      |                               |
+| CodePilot: Stop Generation                                      |                               |
+| CodePilot: Open Settings                                        |                               |
+| CodePilot: Show Logs                                            |                               |
+| CodePilot: Toggle Inline Suggestions                            | ctrl+alt+i (macOS: cmd+alt+i) |
+| CodePilot: Explain Code                                         | ctrl+alt+e (macOS: cmd+alt+e) |
+| CodePilot: Refactor Code                                        | ctrl+alt+r (macOS: cmd+alt+r) |
+| CodePilot: Document Code                                        | ctrl+alt+d (macOS: cmd+alt+d) |
+| CodePilot: Add Selection to Chat                                | ctrl+alt+l (macOS: cmd+alt+l) |
+| CodePilot: MCP Servers                                          |                               |
+| CodePilot: Add / Edit MCP Servers                               |                               |
+| CodePilot: Reload MCP Servers                                   |                               |
+| CodePilot: Clear Stored MCP Input Values                        |                               |
+| CodePilot: Write Tests                                          |                               |
+| CodePilot: Fix with CodePilot                                   |                               |
+| CodePilot: Set API Key (OpenAI-compatible provider)             |                               |
+| CodePilot: Set Brave Search API Key                             |                               |
 
 ## Renamed settings (1.x)
 
