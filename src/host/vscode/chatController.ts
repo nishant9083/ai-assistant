@@ -7,6 +7,7 @@ import type { AgentEvent } from '../../core/agent/events';
 import { CapabilityService, ModelSummary } from '../../core/capabilities/capabilityService';
 import { recommendModels } from '../../core/capabilities/recommend';
 import { pickEmbeddingModel } from '../../core/index/embeddingModels';
+import { pulledModelRole } from '../../core/capabilities/pulled';
 import type { CoreConfig } from '../../core/config/types';
 import { Message, newId, Part, textOf } from '../../core/protocol/messages';
 import type { ConnectionState, FromWebview, ModelPurpose, PullState, ToWebview, WebviewState } from '../../core/protocol/webview';
@@ -233,13 +234,9 @@ export class ChatController implements vscode.Disposable {
     if (this.apiKey && this.config.get().providers.active === 'openai-compatible') {
       this.provider = this.createProvider(this.config.get());
     }
-    const recent = (await this.store.list(this.host.workspaceId()))[0];
-    if (recent) {
-      const s = await this.store.load(recent.id);
-      if (s) {
-        this.session = s;
-      }
-    }
+    // CodePilot opens on a new chat (earlier chats are in History). It must stay the one the view
+    // shows: switching to another session here, after the view has drawn this one, sent the first
+    // message into the previous chat.
     await this.refreshSessions();
     void pruneScratch(this.host.storageDir(), [...this.sessions.map(s => s.id), this.session.id]).then(n => {
       if (n) {
@@ -558,21 +555,10 @@ export class ChatController implements vscode.Disposable {
         },
         abort.signal
       );
+      // the last steps ("writing manifest", "success") can be dropped by the throttling above
+      report?.({ model, status: 'done', fraction: 1 });
       update(undefined);
       this.host.log.info(`Pulled ${model}`);
-      if (purpose === 'completion' || purpose === 'embedding') {
-        const key = purpose === 'completion' ? 'completion' : 'embedding';
-        if (!this.config.get().models[key]) {
-          await this.config.update(`models.${key}`, model);
-        }
-        await this.refreshModels();
-      } else {
-        await this.refreshModels();
-        await this.selectModel(model);
-      }
-      const forWhat = purpose === 'completion' ? ' for inline completions' : purpose === 'embedding' ? ' for the workspace index' : '';
-      void vscode.window.showInformationMessage(`${model} is ready${forWhat}.`);
-      return true;
     } catch (err) {
       const cancelled = abort.signal.aborted;
       const error = cancelled ? 'Download cancelled.' : (err as Error).message;
@@ -583,6 +569,29 @@ export class ChatController implements vscode.Disposable {
     } finally {
       this.pullAbort = undefined;
     }
+    // the download is done: the rest (model list, settings) never holds up the progress notification
+    void this.usePulledModel(model, purpose).catch(err => this.host.log.warn(`After downloading ${model}: ${(err as Error).message}`));
+    return true;
+  }
+
+  /**
+   * Put a downloaded model to use: as the chat model, for completions, or — whatever it was downloaded
+   * for — as the embedding model when it is one (an embedding model can't chat).
+   */
+  private async usePulledModel(model: string, purpose: ModelPurpose): Promise<void> {
+    await this.refreshModels();
+    const { id: installed, role } = pulledModelRole(this.modelInfos, model, purpose, id => this.capabilities.peek(id));
+    if (role === 'chat') {
+      await this.selectModel(installed);
+    } else {
+      const key = role === 'completion' ? 'completion' : 'embedding';
+      if (!this.config.get().models[key]) {
+        await this.config.update(`models.${key}`, installed);
+      }
+      this.stateEmitter.fire();
+    }
+    const forWhat = role === 'completion' ? ' for inline completions' : role === 'embedding' ? ' for the workspace index' : '';
+    void vscode.window.showInformationMessage(`${installed} is ready${forWhat}.`);
   }
 
   private async doRefreshModels(): Promise<void> {
@@ -650,7 +659,8 @@ export class ChatController implements vscode.Disposable {
 
   async selectModel(model: string): Promise<void> {
     await this.config.update('models.chat', model);
-    await this.capabilities.get(model);
+    // a slow or unreachable server must not hold up whoever is waiting (e.g. a progress notification)
+    await this.capabilities.get(model, AbortSignal.timeout(15_000));
     this.rebuildSummaries();
     this.broadcastState({ currentModel: model, models: this.models });
     this.stateEmitter.fire();

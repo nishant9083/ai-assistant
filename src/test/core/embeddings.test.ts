@@ -2,6 +2,7 @@ import * as assert from 'assert';
 import * as http from 'http';
 import type { AddressInfo } from 'net';
 import { batches, BATCH_INPUTS, Embedder, normalize } from '../../core/index/embedder';
+import { pulledModelRole } from '../../core/capabilities/pulled';
 import { embeddingFormat, pickEmbeddingModel } from '../../core/index/embeddingModels';
 import { OllamaProvider } from '../../core/providers/ollama';
 import { OpenAICompatibleProvider } from '../../core/providers/openaiCompatible';
@@ -151,5 +152,19 @@ suite('core: embeddings', () => {
     await assert.rejects(e.embedQuery('b', new AbortController().signal), /vectors of different lengths \(2 and 3\)/);
     const none = new Embedder(() => ({ displayName: 'Plain' }) as unknown as LLMProvider, 'm');
     await assert.rejects(none.embedQuery('a', new AbortController().signal), /Plain does not support embeddings/);
+  });
+});
+
+suite('core: after a model download', () => {
+  const info = (id: string, embedding: boolean): ModelInfo => ({ id, provider: 'ollama', capabilities: caps(embedding) });
+  const models = [info('qwen3:8b', false), info('embeddinggemma:latest', true)];
+  const peek = (id: string) => models.find(m => m.id === id)?.capabilities;
+
+  test('finds the installed name and uses an embedding model for the index, whatever it was downloaded for', () => {
+    assert.deepStrictEqual(pulledModelRole(models, 'embeddinggemma', 'chat', peek), { id: 'embeddinggemma:latest', role: 'embedding' });
+    assert.deepStrictEqual(pulledModelRole(models, 'qwen3:8b', 'chat', peek), { id: 'qwen3:8b', role: 'chat' });
+    assert.deepStrictEqual(pulledModelRole(models, 'qwen3:8b', 'completion', peek), { id: 'qwen3:8b', role: 'completion' });
+    // not listed (yet): keep the name and the purpose
+    assert.deepStrictEqual(pulledModelRole(models, 'other', 'chat', peek), { id: 'other', role: 'chat' });
   });
 });

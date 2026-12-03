@@ -311,16 +311,26 @@ async function downloadWithProgress(controller: ChatController, model: string, p
   await vscode.window.withProgress(
     { location: vscode.ProgressLocation.Notification, title: `Downloading ${model}`, cancellable: true },
     async (progress, token) => {
-      token.onCancellationRequested(() => controller.cancelPull());
+      // Cancel stops the download and always closes the notification
+      const cancelled = new Promise<void>(resolve =>
+        token.onCancellationRequested(() => {
+          controller.cancelPull();
+          resolve();
+        })
+      );
       let done = 0;
-      await controller.pullModel(model, purpose, s => {
+      const pull = controller.pullModel(model, purpose, s => {
         const p = s.fraction !== undefined ? Math.round(s.fraction * 100) : undefined;
         const increment = p !== undefined && p > done ? p - done : 0;
         if (p !== undefined) {
           done = Math.max(done, p);
         }
-        progress.report({ message: `${s.status}${p !== undefined ? ` ${p}%` : ''}`, increment });
+        progress.report({
+          message: `${s.status === 'done' ? 'Done' : s.status}${p !== undefined && s.status !== 'done' ? ` ${p}%` : ''}`,
+          increment,
+        });
       });
+      await Promise.race([pull, cancelled]);
     }
   );
 }
