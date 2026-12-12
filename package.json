@@ -104,6 +104,11 @@
         "icon": "$(folder-opened)"
       },
       {
+        "command": "ai-assistant.showJobs",
+        "title": "Show Background Jobs",
+        "category": "CodePilot"
+      },
+      {
         "command": "ai-assistant.index.downloadModel",
         "title": "Download an Embedding Model for the Workspace Index…",
         "category": "CodePilot"
@@ -672,7 +677,7 @@
             "default": 120,
             "minimum": 1,
             "maximum": 1800,
-            "description": "Kill agent commands that run longer than this."
+            "description": "Agent commands still running after this many seconds are moved to the background (see /jobs), not killed."
           },
           "ai-assistant.commands.activateEnvironments": {
             "type": "boolean",

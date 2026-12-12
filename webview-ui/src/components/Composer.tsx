@@ -20,7 +20,7 @@ interface Chip {
   title?: string;
 }
 
-const BUILTIN_ACTIONS = new Set(['compact', 'new', 'retry', 'export']);
+const BUILTIN_ACTIONS = new Set(['compact', 'new', 'retry', 'export', 'jobs']);
 
 const CHIP_ICON: Record<AttachmentRef['kind'], string> = {
   file: 'file',
@@ -327,6 +327,9 @@ export function Composer({ state, onCancelEdit }: { state: UiState; onCancelEdit
         break;
       case 'export':
         post({ type: 'export_session' });
+        break;
+      case 'jobs':
+        post({ type: 'show_jobs' });
         break;
     }
   };

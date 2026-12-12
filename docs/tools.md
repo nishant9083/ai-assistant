@@ -136,8 +136,14 @@ told what kind of file it is and its size, with a hint for inspecting it (e.g. `
 
 - Commands run in a **hidden process** with no input, in the workspace folder. Their output streams live into the tool
   card; **Open in terminal** re-runs a command in a visible terminal.
-- Commands are killed after `ai-assistant.commands.timeoutSeconds` (default 120 s). The agent is told not to start
-  servers or watch modes.
+- A command still running after `ai-assistant.commands.timeoutSeconds` (default 120 s) is **moved to the background**, not
+  killed: the agent gets the output so far and a job id.
+- **Servers and watch modes** (`npm run dev`, `uvicorn`, …) are started with `background`: the agent gets the first
+  seconds of output and a job id, and the command keeps running. It follows the output with `command_output` and stops
+  the job with `stop_command`. The tool card shows **background #N**.
+- **`/jobs`** (or **CodePilot: Show Background Jobs**, or the status bar hover) lists background commands: see their
+  output, stop one, or stop them all. Background jobs keep running when you stop a turn; they are stopped when the chat
+  that started them is deleted and when VS Code closes.
 - Colours and pagers are switched off (`CI=1`, `NO_COLOR=1`, `GIT_PAGER=cat`) so output stays readable.
 
 ### Which shell

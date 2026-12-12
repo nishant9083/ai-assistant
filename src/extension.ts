@@ -9,6 +9,7 @@ import { clearStoredInputs, openMcpConfig } from './host/vscode/mcpHost';
 import { OutputLogger, VsCodeHost } from './host/vscode/vscodeHost';
 import { registerChatParticipant } from './host/vscode/chatParticipant';
 import { IndexController } from './host/vscode/indexController';
+import { showJobs } from './host/vscode/jobsUi';
 
 let controller: ChatController | undefined;
 
@@ -85,6 +86,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     'ai-assistant.index.downloadModel': () => pickEmbeddingModelToPull(c),
     'ai-assistant.index.confirm': () => index.current?.confirmLarge(),
     'ai-assistant.index.retry': () => index.restart(),
+    'ai-assistant.showJobs': () => showJobs(c.jobs),
     'ai-assistant.index.enable': () => enableIndex(c, index),
     'ai-assistant.index.disable': () => index.setEnabled(false),
     'ai-assistant.index.rebuild': () => index.rebuild(),

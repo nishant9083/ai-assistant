@@ -14,6 +14,7 @@ import { isInside, PathError } from '../tools/fsutil';
 import { scratchDirFor } from '../sessions/scratch';
 import type { ToolRegistry } from '../tools/registry';
 import { shortDescription, toolSearchTool, toolSignature } from '../tools/builtin/toolSearch';
+import type { BackgroundJobs } from '../tools/jobs';
 import { Tool, ToolContext, ToolError, toSpec, truncate, validateArgs } from '../tools/types';
 import { createWorkspaceFs, WorkspaceFs } from '../tools/workspaceFs';
 import { parseCompatCalls, toCompatHistory } from './compat';
@@ -35,6 +36,8 @@ export interface AgentDeps {
   /** answers ask_user questions; without it interactive tools are not offered */
   questions?: QuestionBroker;
   checkpoints?: CheckpointStore;
+  /** background jobs: run_command moves long-running commands there instead of killing them */
+  jobs?: BackgroundJobs;
   /** persist "always allow" rules (host settings) */
   persistRules?(rules: string[]): Promise<void>;
 }
@@ -146,6 +149,19 @@ function elideOldToolResults(messages: Message[], turnStart: number): Message[] 
  * Detect degenerate output: the last lines are a short block repeated over and over
  * (small models sometimes loop until they hit the token limit).
  */
+/**
+ * A finished reply with nothing to show or do: "an empty reply" (no text, thinking or tool call), or
+ * "only thinking" (the answer may have gone into the thinking channel). undefined for a normal reply.
+ */
+export function replyProblem(message: Message): string | undefined {
+  const has = (t: Part['type']) =>
+    message.parts.some(p => p.type === t && (p.type !== 'text' && p.type !== 'thinking' ? true : p.text.trim().length > 0));
+  if (has('text') || has('tool_call')) {
+    return undefined;
+  }
+  return has('thinking') ? 'a reply with only thinking (no answer, no tool call)' : 'an empty reply';
+}
+
 export function isRepeating(parts: Part[]): boolean {
   const last = parts[parts.length - 1];
   if (!last || last.type !== 'text' || last.text.length < 400) {
@@ -460,6 +476,7 @@ export class Agent {
     let stopGeneration = () => undefined as void;
     let cleanup = () => undefined as void;
     let usage: Usage | undefined;
+    let doneReason: string | undefined;
 
     const appendText = (type: 'text' | 'thinking', text: string) => {
       const last = parts[parts.length - 1];
@@ -539,6 +556,9 @@ export class Agent {
             capabilities.recordSpeed(o.model, chunk.usage.tokensPerSecond);
             yield { type: 'usage', messageId, usage: chunk.usage, contextWindow: o.numCtx };
             break;
+          case 'done':
+            doneReason = chunk.reason;
+            break;
         }
       }
 
@@ -558,6 +578,13 @@ export class Agent {
       }
 
       const message = finish('complete');
+      const problem = replyProblem(message);
+      if (problem && !o.signal.aborted) {
+        // not shown in the chat (an empty reply isn't even saved): logged to find out how often it happens
+        host.log.warn(
+          `${o.model} returned ${problem} (done reason: ${doneReason ?? 'none'}, ${usage?.completionTokens ?? '?'} output tokens, ${usage?.promptTokens ?? '?'} prompt tokens, ${o.tools.length} tools offered)`
+        );
+      }
       yield { type: 'message_end', message };
       return { message, calls, parseErrors, outcome: 'ok' };
     } catch (err) {
@@ -798,6 +825,8 @@ export class Agent {
               return res;
             }
           : undefined,
+      jobs: this.deps.jobs,
+      sessionId: turn.sessionId,
       deferredTools: () => turn.deferred,
       loadTools: names => names.forEach(n => turn.loaded.add(n)),
       workspaceRoot: this.deps.host.workspaceRoot(),

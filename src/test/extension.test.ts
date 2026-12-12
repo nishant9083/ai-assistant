@@ -37,6 +37,7 @@ suite('Extension Test Suite', () => {
       'ai-assistant.index.downloadModel',
       'ai-assistant.index.confirm',
       'ai-assistant.index.retry',
+      'ai-assistant.showJobs',
       'ai-assistant.index.enable',
       'ai-assistant.index.disable',
       'ai-assistant.index.rebuild',

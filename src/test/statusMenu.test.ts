@@ -18,6 +18,12 @@ suite('Status bar: dashboard hover', () => {
     assert.ok(md.supportThemeIcons && md.supportHtml);
   });
 
+  test('background jobs are listed while there are any', () => {
+    assert.doesNotMatch(dashboard({ ...base, index: { kind: 'off' } }).value, /Background jobs/);
+    const v = dashboard({ ...base, index: { kind: 'off' }, jobs: { running: 1, total: 3 } }).value;
+    assert.match(v, /\| \*\*Background jobs\*\* \| 1 running · 2 finished · \[Show\]\(command:ai-assistant\.showJobs/);
+  });
+
   test('the index row follows its state', () => {
     const row = (index: Parameters<typeof dashboard>[0]['index']) => dashboard({ ...base, index }).value;
     assert.match(row({ kind: 'no-model' }), /No embedding model · \[Download\]\(command:ai-assistant\.index\.download_?[Mm]odel/);

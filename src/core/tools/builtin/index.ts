@@ -6,6 +6,7 @@ import { codeTools } from './codeTools';
 import { editFileTool, writeFileTool } from './editTools';
 import { globTool, listDirTool, readFileTool } from './fileTools';
 import { grepTool } from './grep';
+import { commandOutputTool, stopCommandTool } from './jobTools';
 import { diagnosticsTool, todoTool } from './misc';
 import { runCommandTool } from './runCommand';
 import { semanticSearchTool } from './semanticSearch';
@@ -27,6 +28,8 @@ export function registerBuiltinTools(registry: ToolRegistry, host: Host, opts: B
     editFileTool as Tool<never>,
     writeFileTool as Tool<never>,
     runCommandTool as Tool<never>,
+    commandOutputTool as Tool<never>,
+    stopCommandTool as Tool<never>,
   ];
   if (host.diagnostics) {
     tools.push(diagnosticsTool as Tool<never>);

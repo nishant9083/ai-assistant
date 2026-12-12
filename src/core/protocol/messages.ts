@@ -65,6 +65,8 @@ export interface ToolResultMeta {
   shellPath?: string;
   /** run_command: workspace environments that were active, e.g. "Python venv .venv" */
   envs?: string;
+  /** run_command: the background job it became */
+  job?: number;
   /** ask_user: the answers, or dismissed */
   answers?: { question: string; answer: string; custom?: boolean }[];
   dismissed?: boolean;

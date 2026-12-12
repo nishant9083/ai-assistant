@@ -205,6 +205,11 @@ export const ToolCard = memo(function ToolCard({
             {res?.meta?.shell ?? String(call.args.shell)}
           </span>
         )}
+        {isCommand && res?.meta?.job !== undefined && (
+          <span className="exit job" title="Still running in the background — /jobs to see or stop it">
+            background #{res.meta.job}
+          </span>
+        )}
         {isCommand && res?.meta && res.meta.exitCode !== undefined && !res.meta.timedOut && (
           <span className={`exit ${res.meta.exitCode === 0 ? 'ok' : 'bad'}`}>exit {res.meta.exitCode ?? '?'}</span>
         )}

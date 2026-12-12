@@ -13,6 +13,7 @@ import {
 } from '../../util/shell';
 import { ensureScratch, SCRATCH_VAR, WORKSPACE_VAR } from '../../sessions/scratch';
 import { shownPath, toolPath } from '../paths';
+import { killTree, OutputLog } from '../jobs';
 import { Tool, ToolContext, ToolError, truncate } from '../types';
 
 interface RunArgs {
@@ -20,7 +21,11 @@ interface RunArgs {
   shell?: string;
   cwd?: string;
   timeout_seconds?: number;
+  background?: boolean;
 }
+
+/** With `background`, how long to collect startup output before returning. */
+export const BACKGROUND_STARTUP_MS = 5000;
 
 /** The shell the model asked for, or a ToolError naming the ones it can use. */
 function shellFor(a: RunArgs, ctx: ToolContext): ResolvedShell {
@@ -33,34 +38,11 @@ function shellFor(a: RunArgs, ctx: ToolContext): ResolvedShell {
 }
 
 const ANSI = /\x1b\[[0-9;?]*[ -/]*[@-~]|\x1b\][^\x07]*\x07|\r(?!\n)/g;
-const MAX_KEEP = 200_000;
-
-function killTree(pid: number | undefined): void {
-  if (!pid) {
-    return;
-  }
-  try {
-    if (process.platform === 'win32') {
-      spawn('taskkill', ['/pid', String(pid), '/T', '/F'], { windowsHide: true, stdio: 'ignore' });
-    } else {
-      process.kill(-pid, 'SIGTERM');
-      setTimeout(() => {
-        try {
-          process.kill(-pid, 'SIGKILL');
-        } catch {
-          // already gone
-        }
-      }, 2000);
-    }
-  } catch {
-    // already gone
-  }
-}
 
 export const runCommandTool: Tool<RunArgs> = {
   name: 'run_command',
   description:
-    "Run a shell command in the workspace (non-interactive, no stdin) and return its output and exit code. Use it for builds, tests, linters, git inspection and project scripts. Do NOT start long-running servers or watch modes — they will be killed at the timeout. Pick the shell with `shell` (the shells available are listed in the environment; default: the first) and write that shell's syntax — if a command fails because of the shell, another shell may do it more easily. The project's Python virtual environment / conda environment and node_modules/.bin are already active in every shell. To try something out, write a throwaway script to $CODEPILOT_SCRATCH/ and run it with cwd $CODEPILOT_SCRATCH, so nothing is left in the workspace; such a script reaches project files through $CODEPILOT_WORKSPACE (the workspace root).",
+    "Run a shell command in the workspace (non-interactive, no stdin) and return its output and exit code. Use it for builds, tests, linters, git inspection and project scripts. For commands that keep running — servers, watch modes, dev servers — set background: true: you get the first seconds of output and a job id, and the command keeps running; read its output later with command_output and stop it with stop_command. A command still running at its timeout is moved to the background the same way (not killed). Pick the shell with `shell` (the shells available are listed in the environment; default: the first) and write that shell's syntax — if a command fails because of the shell, another shell may do it more easily. The project's Python virtual environment / conda environment and node_modules/.bin are already active in every shell. To try something out, write a throwaway script to $CODEPILOT_SCRATCH/ and run it with cwd $CODEPILOT_SCRATCH, so nothing is left in the workspace; such a script reaches project files through $CODEPILOT_WORKSPACE (the workspace root).",
   parameters: {
     type: 'object',
     properties: {
@@ -74,7 +56,15 @@ export const runCommandTool: Tool<RunArgs> = {
         type: 'string',
         description: 'Working directory relative to the workspace root (default: root), or $CODEPILOT_SCRATCH for your scratch folder',
       },
-      timeout_seconds: { type: 'integer', description: 'Kill the command after this many seconds (default from settings, max 1800)' },
+      timeout_seconds: {
+        type: 'integer',
+        description:
+          'Wait at most this many seconds (default from settings, max 1800); a command still running then is moved to the background',
+      },
+      background: {
+        type: 'boolean',
+        description: `Start a long-running command (server, watcher) in the background: returns after ${BACKGROUND_STARTUP_MS / 1000}s with its output so far and a job id`,
+      },
     },
     required: ['command'],
   },
@@ -86,7 +76,7 @@ export const runCommandTool: Tool<RunArgs> = {
     const prefix = commandRulePrefix(a.command);
     return { rules: [`run_command(${prefix})`], label: `commands starting with \`${prefix.replace(/\*$/, '').trim()}\`` };
   },
-  summarize: a => `Run ${a.command}`,
+  summarize: a => `Run ${a.command}${a.background ? ' (in the background)' : ''}`,
   async preview(a, ctx) {
     const shell = pickShell(ctx.shells?.length ? ctx.shells : availableShells(''), a.shell);
     return { kind: 'command', command: a.command, cwd: shownPath(ctx, toolPath(ctx, a.cwd).abs), shell: shell?.label };
@@ -114,19 +104,11 @@ export const runCommandTool: Tool<RunArgs> = {
     const command = needsWindowsPathFix(shell) ? fixWindowsPathsForPosixShell(a.command) : a.command;
     const rewritten = command !== a.command;
 
-    return new Promise(resolve => {
-      let head = '';
-      let tail = '';
-      let total = 0;
-      const append = (s: string) => {
-        total += s.length;
-        if (head.length < MAX_KEEP / 4) {
-          head += s;
-        } else {
-          tail = (tail + s).slice(-MAX_KEEP * 0.75);
-        }
-      };
+    // with background, return after the startup output; a job registry is needed to keep it running
+    const waitMs = a.background && ctx.jobs ? Math.min(timeoutMs, BACKGROUND_STARTUP_MS) : timeoutMs;
 
+    return new Promise(resolve => {
+      const log = new OutputLog();
       const inv = shellInvocation(shell, command);
       const proc = spawn(inv.file, inv.args, {
         cwd,
@@ -150,25 +132,68 @@ export const runCommandTool: Tool<RunArgs> = {
 
       let timedOut = false;
       let cancelled = false;
-      const timer = setTimeout(() => {
-        timedOut = true;
-        killTree(proc.pid);
-      }, timeoutMs);
+      let jobId: number | undefined;
+      const rel = shownPath(ctx, cwd);
+      const envText = describeEnvs(envs);
+
       const onAbort = () => {
         cancelled = true;
         killTree(proc.pid);
       };
       ctx.signal.addEventListener('abort', onAbort, { once: true });
 
+      // output keeps going into the log after a move to the background; only the turn sees it live
       const onData = (d: Buffer) => {
         const s = d.toString('utf8').replace(ANSI, '');
-        append(s);
-        ctx.emit(s);
+        log.append(s);
+        if (jobId === undefined) {
+          ctx.emit(s);
+        }
       };
       proc.stdout?.on('data', onData);
       proc.stderr?.on('data', onData);
 
       let finished = false;
+      const header = (status: string) =>
+        `$ ${command}\n${rewritten ? `[Windows paths rewritten with forward slashes for ${shell.label}; write them that way yourself]\n` : ''}[${status}, ${((Date.now() - started) / 1000).toFixed(1)}s, cwd ${rel}, shell ${shell.id} (${shell.label})${envText ? `, active: ${envText}` : ''}]\n`;
+      const meta = (extra: object) => ({
+        command: a.command,
+        cwd: rel,
+        shell: shell.label,
+        shellPath: shell.path,
+        ...(envText ? { envs: envText } : {}),
+        ...extra,
+      });
+
+      const timer = setTimeout(() => {
+        if (finished) {
+          return;
+        }
+        if (!ctx.jobs) {
+          // no job registry (e.g. a host without one): the old behaviour
+          timedOut = true;
+          killTree(proc.pid);
+          return;
+        }
+        // still running: hand it over to the background jobs instead of killing it
+        finished = true;
+        ctx.signal.removeEventListener('abort', onAbort);
+        const output = log.text();
+        const job = ctx.jobs.adopt(proc, log, { command: a.command, cwd: rel, shell: shell.label, sessionId: ctx.sessionId }, log.total);
+        jobId = job.id;
+        const why = a.background
+          ? 'started in the background'
+          : `still running after ${waitMs / 1000}s — moved to the background, not killed`;
+        resolve({
+          content: truncate(
+            `${header(`${why}: job #${job.id}`)}${output.trim() || '(no output yet)'}\n\n` +
+              `Job #${job.id} keeps running. Read its new output with command_output (job_id ${job.id}); stop it with stop_command (job_id ${job.id}) when it is no longer needed.`,
+            ctx.maxResultChars
+          ),
+          meta: meta({ job: job.id }),
+        });
+      }, waitMs);
+
       const finish = (code: number | null, errMsg?: string) => {
         if (finished) {
           return;
@@ -176,8 +201,6 @@ export const runCommandTool: Tool<RunArgs> = {
         finished = true;
         clearTimeout(timer);
         ctx.signal.removeEventListener('abort', onAbort);
-        const output = tail ? `${head}\n… [${total - head.length - tail.length} characters omitted] …\n${tail}` : head;
-        const secs = ((Date.now() - started) / 1000).toFixed(1);
         let status: string;
         if (errMsg) {
           status = `failed to start: ${errMsg}`;
@@ -188,23 +211,10 @@ export const runCommandTool: Tool<RunArgs> = {
         } else {
           status = `exit code ${code}`;
         }
-        const rel = shownPath(ctx, cwd);
-        const envText = describeEnvs(envs);
         resolve({
-          content: truncate(
-            `$ ${command}\n${rewritten ? `[Windows paths rewritten with forward slashes for ${shell.label}; write them that way yourself]\n` : ''}[${status}, ${secs}s, cwd ${rel}, shell ${shell.id} (${shell.label})${envText ? `, active: ${envText}` : ''}]\n${output.trim() || '(no output)'}`,
-            ctx.maxResultChars
-          ),
+          content: truncate(`${header(status)}${log.text().trim() || '(no output)'}`, ctx.maxResultChars),
           isError: !!errMsg || cancelled || timedOut || code !== 0,
-          meta: {
-            exitCode: code,
-            timedOut,
-            command: a.command,
-            cwd: rel,
-            shell: shell.label,
-            shellPath: shell.path,
-            ...(envText ? { envs: envText } : {}),
-          },
+          meta: meta({ exitCode: code, timedOut }),
         });
       };
       proc.on('error', err => finish(null, err.message));

@@ -1169,6 +1169,9 @@ kbd {
 .exit.bad {
   color: var(--vscode-errorForeground);
 }
+.exit.job {
+  color: var(--vscode-charts-blue, var(--accent));
+}
 .diff-stat {
   font-size: 11px;
   font-family: var(--vscode-editor-font-family);

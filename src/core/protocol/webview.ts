@@ -124,6 +124,7 @@ export type FromWebview =
   | { type: 'export_session'; id?: string }
   | { type: 'search_mentions'; query: string; requestId: number }
   | { type: 'pick_files' }
+  | { type: 'show_jobs' }
   | { type: 'mcp_action'; server: string; action: 'start' | 'stop' | 'restart' | 'enable' | 'disable' | 'trust' | 'log' }
   | { type: 'mcp_toggle_tool'; server: string; tool: string; enabled: boolean }
   | { type: 'mcp_open_config' }

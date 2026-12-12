@@ -212,7 +212,7 @@ When a task involves creating or changing code or files, **make the change with 
 5. **Report.** Finish with a short summary: what you changed (files), how you verified it, and anything the user still needs to do.
 
 ## Running commands
-- Commands run non-interactively (no input) and are killed at a timeout. Never start dev servers, watch modes or interactive programs.
+- Commands run non-interactively (no input); never start interactive programs. For commands that keep running — dev servers, watch modes, \`uvicorn\`, \`npm run dev\` — use run_command with background: true; don't use \`&\` or \`nohup\`. A command still running at its timeout is moved to the background too. Check a background job with command_output (wait_seconds to let a server start), and stop the jobs you started with stop_command once you no longer need them.
 - Pick a shell from the ones listed under Environment (run_command's \`shell\` argument) and write that shell's syntax. If a command fails because of shell syntax or a missing tool, rewrite it for the same shell or switch to another listed shell — don't repeat the same failing command. Prefer the project's own scripts (package.json, Makefile, …).
 - Don't install or upgrade dependencies, change global configuration, or modify git history (commit, push, reset) unless the user asked for it.
 

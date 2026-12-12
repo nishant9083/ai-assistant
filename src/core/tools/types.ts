@@ -6,6 +6,7 @@ import type { QuestionResponse, UserQuestion } from '../protocol/questions';
 import type { RuleTargetKind } from '../permissions/rules';
 import type { JsonSchema, ToolSpec } from '../providers/types';
 import type { ResolvedShell } from '../util/shell';
+import type { BackgroundJobs } from './jobs';
 import type { WorkspaceFs } from './workspaceFs';
 
 export type { ToolRisk } from '../protocol/permissions';
@@ -27,6 +28,10 @@ export interface ToolContext {
   /** activate the workspace's language environments (Python venv, conda, node_modules/.bin) in commands */
   activateEnvs?: boolean;
   commandTimeoutMs: number;
+  /** background jobs (run_command background, command_output, stop_command); undefined = commands are killed at their timeout */
+  jobs?: BackgroundJobs;
+  /** the chat this call belongs to */
+  sessionId?: string;
   /** the agent's private scratch folder for this chat (absolute), if any */
   scratchDir?: string;
   /** the current model can see images, so tools may return them */

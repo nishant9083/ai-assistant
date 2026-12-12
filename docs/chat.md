@@ -89,6 +89,7 @@ context size.
 | `/new`                   | Start a new chat                                                                 |
 | `/retry`                 | Run the last message again                                                       |
 | `/export`                | Export the chat as Markdown                                                      |
+| `/jobs`                  | See and stop commands running in the background (servers, watchers)              |
 | `/mcp.<server>.<prompt>` | Run a prompt provided by an MCP server                                           |
 | `/<name>`                | Your own prompt files — see [Customizing](customization.md#prompt-commands)      |
 

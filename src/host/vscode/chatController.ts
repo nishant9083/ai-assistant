@@ -20,6 +20,8 @@ import { pruneScratch, removeScratch, scratchDirFor } from '../../core/sessions/
 import { resolveToolPath } from '../../core/tools/fsutil';
 import { availableShells } from '../../core/util/shell';
 import { CheckpointStore } from '../../core/checkpoints/checkpointStore';
+import { BackgroundJobs } from '../../core/tools/jobs';
+import { showJobs } from './jobsUi';
 import { ApprovalBroker } from '../../core/permissions/approvalBroker';
 import { QuestionBroker } from '../../core/agent/questionBroker';
 import type { QuestionResponse } from '../../core/protocol/questions';
@@ -59,6 +61,8 @@ export class ChatController implements vscode.Disposable {
   readonly tools = new ToolRegistry();
   readonly approvals = new ApprovalBroker();
   readonly questions = new QuestionBroker();
+  /** commands running in the background (servers, watchers) */
+  readonly jobs = new BackgroundJobs();
   readonly mcp: McpManager;
   private readonly secrets: vscode.SecretStorage;
   readonly permissions: PermissionService;
@@ -141,8 +145,11 @@ export class ChatController implements vscode.Disposable {
       approvals: this.approvals,
       questions: this.questions,
       checkpoints: this.checkpoints,
+      jobs: this.jobs,
       persistRules: rules => this.persistAllowRules(rules),
     });
+    const offJobs = this.jobs.onChange(() => this.stateEmitter.fire());
+    this.disposables.push({ dispose: offJobs });
     const offApprovals = this.approvals.onDidChange(() => this.broadcastState({ approvals: this.approvals.list(this.session.id) }));
     this.disposables.push({ dispose: offApprovals });
     const offQuestions = this.questions.onDidChange(() => this.broadcastState({ questions: this.questions.list(this.session.id) }));
@@ -151,6 +158,8 @@ export class ChatController implements vscode.Disposable {
       host.storageDir(),
       () => this.config.get().history.maxSessions,
       async id => {
+        // a deleted chat's background jobs (servers it started) are stopped
+        this.jobs.stopSession(id);
         await Promise.all([this.checkpoints.deleteSession(id), removeScratch(host.storageDir(), id)]);
       }
     );
@@ -254,6 +263,7 @@ export class ChatController implements vscode.Disposable {
       { name: 'new', description: 'Start a new chat', source: 'builtin' },
       { name: 'retry', description: 'Run the last message again', source: 'builtin' },
       { name: 'export', description: 'Export this chat as Markdown', source: 'builtin' },
+      { name: 'jobs', description: 'See and stop commands running in the background', source: 'builtin' },
     ];
     const mcp: SlashCommandInfo[] = this.mcp
       .list()
@@ -368,6 +378,8 @@ export class ChatController implements vscode.Disposable {
 
   dispose(): void {
     this.abort?.abort();
+    // no process outlives VS Code
+    this.jobs.stopAll();
     void this.mcp.dispose();
     this.disposables.forEach(d => d.dispose());
     this.stateEmitter.dispose();
@@ -720,6 +732,9 @@ export class ChatController implements vscode.Disposable {
         break;
       case 'run_mcp_prompt':
         await this.runMcpPrompt(msg.server, msg.prompt);
+        break;
+      case 'show_jobs':
+        await showJobs(this.jobs);
         break;
       case 'pick_files': {
         const { files, errors } = await pickFiles();

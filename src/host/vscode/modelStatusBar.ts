@@ -147,6 +147,7 @@ export class ModelStatusBar implements vscode.Disposable {
       inlineEnabled: cfg.get<boolean>('inline.enabled') ?? true,
       permissionMode: cfg.get<string>('permissions.mode') ?? 'manual',
       index: view,
+      jobs: { running: this.controller.jobs.running, total: this.controller.jobs.list().length },
     });
   }
 
@@ -168,6 +169,7 @@ export const DASHBOARD_COMMANDS = [
   'ai-assistant.index.retry',
   'ai-assistant.openChat',
   'ai-assistant.showLogs',
+  'ai-assistant.showJobs',
   'workbench.action.openSettings',
 ];
 
@@ -178,6 +180,8 @@ export interface DashboardInfo {
   inlineEnabled: boolean;
   permissionMode: string;
   index: IndexView;
+  /** background jobs: running and total */
+  jobs?: { running: number; total: number };
 }
 
 /** A command link; arguments are JSON-encoded as VS Code expects. */
@@ -258,6 +262,12 @@ export function dashboard(info: DashboardInfo): vscode.MarkdownString {
   );
   if (idx.detail) {
     rows.push(['', `<small>${idx.detail}</small>`]);
+  }
+  if (info.jobs?.total) {
+    rows.push([
+      '**Background jobs**',
+      `${info.jobs.running} running${info.jobs.total > info.jobs.running ? ` · ${info.jobs.total - info.jobs.running} finished` : ''} · ${link('Show', 'ai-assistant.showJobs', 'See, follow and stop background commands')}`,
+    ]);
   }
   rows.push(['**Permissions**', info.permissionMode.charAt(0).toUpperCase() + info.permissionMode.slice(1)]);
 
