@@ -3,7 +3,7 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import * as vscode from 'vscode';
-import type { CodebaseSearch, DiagnosticInfo, EnvironmentInfo, Host, Logger } from '../../core/host';
+import type { BuiltinSource, CodebaseSearch, DiagnosticInfo, EnvironmentInfo, Host, Logger } from '../../core/host';
 import { VsCodeCodeIntel } from './codeIntel';
 
 const MAX_EDITOR_CHARS = 200_000;
@@ -35,6 +35,15 @@ export class VsCodeHost implements Host {
     private readonly context: vscode.ExtensionContext,
     readonly log: Logger
   ) {}
+
+  /** The built-in skills and agents shipped in resources/builtin, unless switched off (ai-assistant.agent.builtins). */
+  builtins(): BuiltinSource | undefined {
+    const cfg = vscode.workspace.getConfiguration('ai-assistant.agent');
+    if (!cfg.get<boolean>('builtins', true)) {
+      return undefined;
+    }
+    return { dir: path.join(this.context.extensionPath, 'resources', 'builtin'), disabled: cfg.get<string[]>('disabledBuiltins', []) };
+  }
 
   private rgPath: string | null | undefined;
 
@@ -158,6 +167,7 @@ export class VsCodeHost implements Host {
       os: `${os.type()} ${os.release()} (${process.platform})`,
       workspaceName: folder?.name,
       workspaceRoot: folder?.uri.fsPath,
+      home: os.homedir(),
     };
     const editor = vscode.window.activeTextEditor ?? vscode.window.visibleTextEditors[0];
     if (editor && editor.document.uri.scheme !== 'output') {

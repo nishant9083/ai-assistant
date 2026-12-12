@@ -9,27 +9,29 @@ without asking depends on your [permissions](permissions.md).
 
 ## Built-in tools
 
-| Tool               | What it does                                     | Modes            | Needs approval                                   |
-| ------------------ | ------------------------------------------------ | ---------------- | ------------------------------------------------ |
-| `read_file`        | Read a file, an image, or pages of a PDF         | all              | No (unless the file is sensitive)                |
-| `list_dir`         | List a folder                                    | all              | No                                               |
-| `glob`             | Find files by name pattern                       | all              | No                                               |
-| `grep`             | Search file contents (ripgrep)                   | all              | No                                               |
-| `get_diagnostics`  | Errors and warnings from the Problems panel      | all              | No                                               |
-| `find_symbol`      | Find classes, functions, … by name               | all              | No                                               |
-| `file_outline`     | A file's structure with line ranges              | all              | No                                               |
-| `go_to_definition` | Where a symbol is defined                        | all              | No                                               |
-| `find_references`  | Every place a symbol is used                     | all              | No                                               |
-| `call_hierarchy`   | Who calls a function, or what it calls           | all              | No                                               |
-| `tool_search`      | Load tools that aren't loaded yet                | all              | No                                               |
-| `semantic_search`  | Find code by meaning in the workspace index      | all (index on)   | No                                               |
-| `todo_write`       | Keep a task list for the current job             | Plan, Agent      | No                                               |
-| `ask_user`         | Ask you up to 4 questions with suggested answers | all              | No                                               |
-| `web_search`       | Search the web                                   | all (if enabled) | In Auto mode: no                                 |
-| `web_fetch`        | Read a public web page as Markdown               | all (if enabled) | Yes, unless allowed by a rule                    |
-| `edit_file`        | Replace an exact piece of text in a file         | Agent            | Manual / Custom: yes; Auto: no                   |
-| `write_file`       | Create a file or replace its content             | Agent            | Manual / Custom: yes; Auto: no                   |
-| `run_command`      | Run a shell command                              | Agent            | Manual / Custom: yes; Auto: only if judged risky |
+| Tool               | What it does                                                    | Modes            | Needs approval                                      |
+| ------------------ | --------------------------------------------------------------- | ---------------- | --------------------------------------------------- |
+| `read_file`        | Read a file, an image, or pages of a PDF                        | all              | No (unless the file is sensitive)                   |
+| `list_dir`         | List a folder                                                   | all              | No                                                  |
+| `glob`             | Find files by name pattern                                      | all              | No                                                  |
+| `grep`             | Search file contents (ripgrep)                                  | all              | No                                                  |
+| `get_diagnostics`  | Errors and warnings from the Problems panel                     | all              | No                                                  |
+| `find_symbol`      | Find classes, functions, … by name                              | all              | No                                                  |
+| `file_outline`     | A file's structure with line ranges                             | all              | No                                                  |
+| `go_to_definition` | Where a symbol is defined                                       | all              | No                                                  |
+| `find_references`  | Every place a symbol is used                                    | all              | No                                                  |
+| `call_hierarchy`   | Who calls a function, or what it calls                          | all              | No                                                  |
+| `tool_search`      | Load tools that aren't loaded yet                               | all              | No                                                  |
+| `semantic_search`  | Find code by meaning in the workspace index                     | all (index on)   | No                                                  |
+| `todo_write`       | Keep a task list for the current job                            | Plan, Agent      | No                                                  |
+| `ask_user`         | Ask you up to 4 questions with suggested answers                | all              | No                                                  |
+| `skill`            | Load one of your [skills](customization.md#skills)              | all (if any)     | No                                                  |
+| `run_agent`        | Hand a task to a [custom agent](customization.md#custom-agents) | all (if any)     | No (the agent's own actions follow the usual rules) |
+| `web_search`       | Search the web                                                  | all (if enabled) | In Auto mode: no                                    |
+| `web_fetch`        | Read a public web page as Markdown                              | all (if enabled) | Yes, unless allowed by a rule                       |
+| `edit_file`        | Replace an exact piece of text in a file                        | Agent            | Manual / Custom: yes; Auto: no                      |
+| `write_file`       | Create a file or replace its content                            | Agent            | Manual / Custom: yes; Auto: no                      |
+| `run_command`      | Run a shell command                                             | Agent            | Manual / Custom: yes; Auto: only if judged risky    |
 
 File tools only work inside the open workspace folder and respect `.gitignore` and `files.exclude`.
 
@@ -98,6 +100,17 @@ wanted.
 
 The folder lives in VS Code's storage for CodePilot (`globalStorage/…/scratch/<chat id>`). The agent is told never to
 put the work you asked for there: deliverables always go into the workspace.
+
+## Your home folder
+
+The agent knows your home folder and CodePilot's user folder, `~/.codepilot` (your personal rules, prompts, skills,
+agents and MCP servers — see [Customizing](customization.md#where-customizations-live)). File tools can read and write
+files there as `~/.codepilot/…`, so the agent can help you write a personal skill or agent. **Every change in
+`~/.codepilot` asks for your approval, whatever the permission mode**, unless a permission rule allows it. Changes there
+are undone with the rest of the turn.
+
+Nothing else outside the workspace can be reached with file tools: `~/notes.txt`, `$HOME/…` or `%USERPROFILE%\…` are
+refused with an explanation, never mistaken for a folder named `~` in your project.
 
 ## Images
 

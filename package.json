@@ -616,6 +616,19 @@
             "type": "boolean",
             "default": true,
             "markdownDescription": "Send code-navigation and MCP tools to the model only when it loads them with `tool_search` (each is listed in one line instead). Saves context with every request, which matters most for small local models and many MCP tools. When off, all tools are sent every time."
+          },
+          "ai-assistant.agent.builtins": {
+            "type": "boolean",
+            "default": true,
+            "markdownDescription": "Offer CodePilot's built-in [skills and agents](https://github.com/nishant9083/ai-assistant/blob/main/docs/customization.md#built-in-skills-and-agents) (debugging, code review, tests, refactoring, research, …). Your own skills and agents with the same name replace them."
+          },
+          "ai-assistant.agent.disabledBuiltins": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "default": [],
+            "markdownDescription": "Names of built-in skills and agents to switch off, e.g. `[\"researcher\", \"performance\"]`."
           }
         }
       },

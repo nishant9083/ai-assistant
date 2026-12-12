@@ -7,7 +7,8 @@ import type { Tool } from '../tools/types';
 import { assessCommand } from './commandRisk';
 import { evaluateRules, RuleSet } from './rules';
 import { scratchDirFor } from '../sessions/scratch';
-import { resolveToolPath } from '../tools/fsutil';
+import { resolveToolPath, ToolPath } from '../tools/fsutil';
+import { userConfigDir } from '../customization/locations';
 
 export interface PermissionCheck {
   decision: 'allow' | 'ask' | 'deny';
@@ -51,6 +52,8 @@ export class PermissionService {
       config: () => CoreConfig;
       host: Host;
       classify?: CommandClassifier;
+      /** CodePilot's user folder (default ~/.codepilot) */
+      userDir?: () => string;
     }
   ) {}
 
@@ -97,12 +100,18 @@ export class PermissionService {
     return { allow: [...c.allow, ...p.allow], ask: [...c.ask, ...p.ask], deny: [...c.deny, ...p.deny] };
   }
 
-  private inScratch(sessionId: string, target: string): boolean {
+  /** Where a tool's path argument points; undefined when it can't be resolved (the tool reports that). */
+  private locate(sessionId: string, target: string): ToolPath | undefined {
     try {
       const host = this.deps.host;
-      return resolveToolPath(host.workspaceRoot(), scratchDirFor(host.storageDir(), sessionId), target).scratch;
+      return resolveToolPath(
+        host.workspaceRoot(),
+        scratchDirFor(host.storageDir(), sessionId),
+        target,
+        this.deps.userDir?.() ?? userConfigDir(host.homeDir?.())
+      );
     } catch {
-      return false;
+      return undefined;
     }
   }
 
@@ -132,9 +141,14 @@ export class PermissionService {
       return { decision: 'allow', reason: 'no side effects', approval: { by: 'mode' } };
     }
 
+    const where = (tool.risk === 'read' || tool.risk === 'write') && kind === 'path' && target ? this.locate(sessionId, target) : undefined;
     // the agent's own scratch folder: reading and writing there never touches the project
-    if ((tool.risk === 'read' || tool.risk === 'write') && kind === 'path' && target && this.inScratch(sessionId, target)) {
+    if (where?.scratch) {
       return { decision: 'allow', reason: 'scratch folder', approval: { by: 'mode', detail: 'scratch folder' } };
+    }
+    // ~/.codepilot holds the user's own rules, skills, agents and MCP servers: no mode changes them unasked
+    if (where?.user && tool.risk === 'write') {
+      return { decision: 'ask', reason: `${target} is in your CodePilot user folder (~/.codepilot), outside the workspace` };
     }
 
     // 2. sensitive files always need a human, whatever the mode

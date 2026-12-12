@@ -15,7 +15,11 @@ import { scratchDirFor } from '../sessions/scratch';
 import type { ToolRegistry } from '../tools/registry';
 import { shortDescription, toolSearchTool, toolSignature } from '../tools/builtin/toolSearch';
 import type { BackgroundJobs } from '../tools/jobs';
-import { Tool, ToolContext, ToolError, toSpec, truncate, validateArgs } from '../tools/types';
+import { Tool, ToolContext, ToolError, ToolResult, toSpec, truncate, validateArgs } from '../tools/types';
+import * as os from 'os';
+import { agentAllowsTool, capMode, loadAgents } from '../customization/agents';
+import { sourcesOf, userConfigDir } from '../customization/locations';
+import { loadSkills } from '../customization/skills';
 import { createWorkspaceFs, WorkspaceFs } from '../tools/workspaceFs';
 import { parseCompatCalls, toCompatHistory } from './compat';
 import type { AgentEvent } from './events';
@@ -51,11 +55,33 @@ export interface RunTurnOptions {
   userMessageId?: string;
   /** summary of compacted earlier conversation */
   summary?: string;
+  /** run the turn as this custom agent (see customization/agents.ts) */
+  agent?: string;
+  /**
+   * The turn is a subagent started with run_agent: its file changes go into the parent turn's checkpoint
+   * (`originals`), and it cannot start agents itself.
+   */
+  subagent?: {
+    originals: Map<string, string | null>;
+    /** the parent's run_agent call: the UI shows the subagent's approvals and questions on it */
+    callId: string;
+  };
 }
 
 /** Per-turn state shared by tool executions. */
 interface TurnState {
   sessionId: string;
+  /** the model and mode the turn runs with (a subagent starts from them) */
+  model: string;
+  mode: ChatMode;
+  /** this turn is a subagent */
+  subagent: boolean;
+  /** a subagent's approvals and questions are shown on this call of the parent (the UI knows only the parent's calls) */
+  uiCallId?: string;
+  /** the custom agent the turn runs as (prefixes a subagent's approval requests) */
+  agentName?: string;
+  /** CodePilot's user folder (~/.codepilot) */
+  userDir: string;
   signal: AbortSignal;
   maxResultChars: number;
   fs: WorkspaceFs;
@@ -292,15 +318,36 @@ export class Agent {
     const { capabilities, config, host, tools: registry } = this.deps;
     const turnId = newId('t');
     const cfg = config();
+    const root = host.workspaceRoot();
+    const home = host.homeDir?.() ?? os.homedir();
+    const capsOf = (m: string) => capabilities.get(m, opts.signal).catch(() => undefined);
 
-    let caps: ModelCapabilities | undefined;
-    try {
-      caps = await capabilities.get(opts.model, opts.signal);
-    } catch {
-      caps = undefined;
+    // a custom agent: its instructions, tools, model and mode
+    const sources = { ...sourcesOf(host), home };
+    const agentDefs = loadAgents(sources);
+    const persona = opts.agent ? agentDefs.find(a => a.name === opts.agent) : undefined;
+    const notices: string[] = [];
+    if (opts.agent && !persona) {
+      notices.push(`There is no agent "${opts.agent}" — answering as CodePilot.`);
     }
-    const resolved = resolveMode(opts.mode, caps, cfg.agent.compatToolCalling);
+    let model = opts.model;
+    let caps: ModelCapabilities | undefined;
+    if (persona?.model && persona.model !== opts.model) {
+      caps = await capsOf(persona.model);
+      if (caps) {
+        model = persona.model;
+      } else {
+        notices.push(`Agent ${persona.name} asks for model "${persona.model}", which is not available — using ${opts.model}.`);
+      }
+    }
+    caps ??= await capsOf(model);
+    const mode = opts.subagent ? capMode(persona?.mode, opts.mode) : opts.mode;
+
+    const resolved = resolveMode(mode, caps, cfg.agent.compatToolCalling);
     yield { type: 'turn_start', turnId, mode: resolved.mode, toolCalling: resolved.toolCalling };
+    for (const message of notices) {
+      yield { type: 'notice', level: 'warning', message };
+    }
     if (resolved.notice) {
       yield { type: 'notice', level: 'warning', code: 'mode_fallback', message: resolved.notice };
     }
@@ -308,10 +355,16 @@ export class Agent {
       yield { type: 'notice', level: 'info', code: 'compat', message: 'Using experimental prompt-based tool calling for this model.' };
     }
 
+    // agents the model may hand tasks to (not itself; a subagent none)
+    const delegates = opts.subagent ? [] : agentDefs.filter(a => a.name !== persona?.name);
     const tools =
       resolved.toolCalling === 'none'
         ? []
-        : registry.forMode(resolved.mode).filter(t => (!t.interactive || this.deps.questions) && (!t.available || t.available(host)));
+        : registry
+            .forMode(resolved.mode)
+            .filter(t => (!t.interactive || this.deps.questions) && (!t.available || t.available(host)))
+            .filter(t => !persona || agentAllowsTool(persona, t.name))
+            .filter(t => t.name !== 'run_agent' || delegates.length > 0);
     // deferred tools: listed in the prompt, sent once the model loads them with tool_search
     // (prompt-based tool calling describes every tool in the prompt anyway, so nothing is deferred there)
     const deferred = cfg.agent.toolSearch && resolved.toolCalling === 'native' ? tools.filter(t => t.deferrable) : [];
@@ -324,14 +377,17 @@ export class Agent {
         .flatMap(m => m.parts.filter(p => p.type === 'tool_call').map(p => (p as ToolCallPart).name))
         .filter(n => deferred.some(t => t.name === n))
     );
-    const numCtx = capabilities.effectiveContext(opts.model);
+    const numCtx = capabilities.effectiveContext(model);
     const maxResultChars = Math.max(4000, Math.min(60000, Math.floor(numCtx * CHARS_PER_TOKEN * 0.3)));
     const env = withShell(await host.environment(), cfg.commands.shell, host.log);
     if (cfg.commands.activateEnvironments) {
-      env.commandEnvs = describeEnvs(detectProjectEnvs(host.workspaceRoot())) || undefined;
+      env.commandEnvs = describeEnvs(detectProjectEnvs(root)) || undefined;
     }
+    env.home ??= home;
+    env.userDir ??= userConfigDir(home);
     const scratchDir = tools.length ? scratchDirFor(host.storageDir(), opts.sessionId) : undefined;
-    const projectRules = cfg.context.projectRules ? loadProjectRules(host.workspaceRoot()).text : '';
+    const projectRules = cfg.context.projectRules ? loadProjectRules(root).text : '';
+    const offersSkills = tools.some(t => t.name === 'skill');
     const system = buildSystemPrompt({
       env,
       projectRules: projectRules || undefined,
@@ -344,8 +400,13 @@ export class Agent {
       editorBudgetChars: Math.floor(numCtx * CHARS_PER_TOKEN * (tools.length ? 0.1 : 0.25)),
       vision: !!caps?.vision,
       scratchDir,
+      skills: offersSkills ? loadSkills(sources).filter(s => s.modelInvocable) : undefined,
+      agents: delegates,
+      // about a thousand tokens of descriptions with the built-ins: too much for an 8k window
+      briefCatalog: numCtx < 16_384,
+      persona: persona && { name: persona.name, instructions: persona.instructions, subagent: !!opts.subagent },
     });
-    const maxSteps = cfg.agent.maxSteps > 0 ? cfg.agent.maxSteps : capabilities.runtimeOf(opts.model).processor === 'cpu' ? 12 : 25;
+    const maxSteps = cfg.agent.maxSteps > 0 ? cfg.agent.maxSteps : capabilities.runtimeOf(model).processor === 'cpu' ? 12 : 25;
 
     // index of the message that started this turn: older tool output gets shortened
     let turnStart = history.length - 1;
@@ -359,10 +420,16 @@ export class Agent {
     const requestText = history[turnStart]?.parts.map(p => (p.type === 'text' ? p.text : '')).join(' ') ?? '';
     const turn: TurnState = {
       sessionId: opts.sessionId,
+      model,
+      mode: resolved.mode,
+      subagent: !!opts.subagent,
+      uiCallId: opts.subagent?.callId,
+      agentName: persona?.name,
+      userDir: env.userDir,
       signal: opts.signal,
       maxResultChars,
       fs: createWorkspaceFs(host, scratchDir),
-      originals: new Map(),
+      originals: opts.subagent?.originals ?? new Map(),
       answered: new Set(),
       vision: !!caps?.vision,
       scratchDir,
@@ -376,7 +443,7 @@ export class Agent {
       // always gets an answer summarizing what was found.
       const wrapUp = step === maxSteps;
       const result: StepResult = yield* this.callModel(wrapUp ? [...working, WRAP_UP_MESSAGE()] : working, {
-        model: opts.model,
+        model,
         signal: opts.signal,
         system,
         numCtx,
@@ -438,7 +505,8 @@ export class Agent {
       }
     }
 
-    if (turn.originals.size > 0 && this.deps.checkpoints) {
+    // a subagent's changes are saved with its parent's turn
+    if (!opts.subagent && turn.originals.size > 0 && this.deps.checkpoints) {
       try {
         const files = await this.deps.checkpoints.save(opts.sessionId, turnId, host.workspaceRoot(), turn.originals);
         yield {
@@ -688,9 +756,9 @@ export class Agent {
       const request: ApprovalRequest = {
         id: newId('apr'),
         sessionId: turn.sessionId,
-        callId: c.id,
+        callId: turn.uiCallId ?? c.id,
         tool: tool.name,
-        summary: base.summary,
+        summary: turn.uiCallId && turn.agentName ? `${turn.agentName}: ${base.summary}` : base.summary,
         risk: tool.risk,
         reason: check.reason,
         preview: preview ?? { kind: 'args', args: c.args },
@@ -699,7 +767,7 @@ export class Agent {
       };
       yield { type: 'approval_request', request };
       const decision = await this.deps.approvals.request(request, turn.signal);
-      yield { type: 'approval_resolved', requestId: request.id, callId: c.id, action: decision.action };
+      yield { type: 'approval_resolved', requestId: request.id, callId: request.callId, action: decision.action };
 
       if (decision.action === 'deny') {
         const note = decision.feedback?.trim();
@@ -724,7 +792,7 @@ export class Agent {
     }
 
     // 2. execution: read-only calls in parallel, everything else one by one with live output
-    const parallel = approved.filter(a => (a.tool.risk === 'read' || a.tool.risk === 'none') && !a.tool.interactive);
+    const parallel = approved.filter(a => (a.tool.risk === 'read' || a.tool.risk === 'none') && !a.tool.interactive && !a.tool.sequential);
     const sequential = approved.filter(a => !parallel.includes(a));
     if (parallel.length) {
       const done = await Promise.all(parallel.map(a => this.runTool(a.tool, a.call, turn, () => undefined, a.approval)));
@@ -818,10 +886,15 @@ export class Agent {
       askUser:
         questions && callId && push
           ? async (qs: UserQuestion[]) => {
-              const request: QuestionRequest = { id: newId('q'), sessionId: turn.sessionId, callId, questions: qs };
+              const request: QuestionRequest = {
+                id: newId('q'),
+                sessionId: turn.sessionId,
+                callId: turn.uiCallId ?? callId,
+                questions: qs,
+              };
               push({ type: 'question_request', request });
               const res = await questions.request(request, turn.signal);
-              push({ type: 'question_resolved', requestId: request.id, callId, dismissed: !!res.dismissed });
+              push({ type: 'question_resolved', requestId: request.id, callId: request.callId, dismissed: !!res.dismissed });
               return res;
             }
           : undefined,
@@ -840,6 +913,8 @@ export class Agent {
       commandTimeoutMs: Math.max(1, cfg.commands.timeoutSeconds) * 1000,
       vision: turn.vision,
       scratchDir: turn.scratchDir,
+      userDir: turn.userDir,
+      runAgent: !turn.subagent && callId ? (name, task) => this.runSubagent(turn, name, task, callId, emit, push) : undefined,
       beforeWrite: async abs => {
         // scratch files are the agent's own: no checkpoint, nothing to undo in the project
         if (turn.scratchDir && isInside(turn.scratchDir, abs)) {
@@ -850,6 +925,86 @@ export class Agent {
         }
       },
     };
+  }
+
+  /**
+   * run_agent: run a custom agent on `task` in a fresh context and return its final report. Its tool calls show as
+   * live output of the run_agent call; its approvals and questions are shown on that call too, and its file
+   * changes join the parent turn's checkpoint.
+   */
+  private async runSubagent(
+    turn: TurnState,
+    name: string,
+    task: string,
+    callId: string,
+    emit: (chunk: string) => void,
+    push: ((ev: AgentEvent) => void) | undefined
+  ): Promise<ToolResult> {
+    const agents = loadAgents(sourcesOf(this.deps.host));
+    const def = agents.find(a => a.name === name.trim().toLowerCase());
+    if (!def) {
+      throw new ToolError(`There is no agent "${name}". Agents: ${agents.map(a => a.name).join(', ') || 'none'}.`);
+    }
+    const history: Message[] = [{ id: newId('m'), role: 'user', createdAt: Date.now(), parts: [{ type: 'text', text: task }] }];
+    let report = '';
+    let error: string | undefined;
+    let calls = 0;
+    const firstLine = (s: string) =>
+      s
+        .split('\n')
+        .find(l => l.trim())
+        ?.trim()
+        .slice(0, 160) ?? '';
+    for await (const ev of this.runTurn(history, {
+      model: turn.model,
+      mode: turn.mode,
+      signal: turn.signal,
+      sessionId: turn.sessionId,
+      agent: def.name,
+      subagent: { originals: turn.originals, callId },
+    })) {
+      switch (ev.type) {
+        case 'tool_start':
+          calls++;
+          emit(`→ ${ev.summary}\n`);
+          break;
+        case 'tool_end':
+          if (ev.result.isError) {
+            emit(`  ✗ ${firstLine(ev.result.content)}\n`);
+          }
+          break;
+        case 'notice':
+          emit(`! ${ev.message}\n`);
+          break;
+        // already keyed to the run_agent call (TurnState.uiCallId), so the UI shows them on it
+        case 'approval_request':
+        case 'approval_resolved':
+        case 'question_request':
+        case 'question_resolved':
+          push?.(ev);
+          break;
+        case 'message_end': {
+          const text = ev.message.parts.map(p => (p.type === 'text' ? p.text : '')).join('');
+          if (ev.message.role === 'assistant' && text.trim()) {
+            report = text.trim();
+          }
+          break;
+        }
+        case 'error':
+          error = ev.message;
+          break;
+      }
+    }
+    if (turn.signal.aborted) {
+      throw new ToolError('Cancelled by the user.');
+    }
+    if (!report) {
+      return {
+        isError: true,
+        content: `Agent ${def.name} ${error ? `failed: ${error}` : 'finished without a report'} (after ${calls} tool calls).`,
+      };
+    }
+    return { content: `${report}\n\n— report from agent ${def.name} (${calls} tool calls)` };
   }
 
   private summarize(tool: Tool<never> | undefined, call: ToolCallPart): string {

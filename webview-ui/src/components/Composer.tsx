@@ -347,7 +347,7 @@ export function Composer({ state, onCancelEdit }: { state: UiState; onCancelEdit
           key: c.name,
           label: `/${c.name}`,
           detail: c.description,
-          icon: c.source === 'mcp' ? 'plug' : c.source === 'prompt-file' ? 'file-text' : 'symbol-event',
+          icon: { mcp: 'plug', 'prompt-file': 'file-text', skill: 'lightbulb', agent: 'hubot', builtin: 'symbol-event' }[c.source],
           pick: () => runSlash(c.name),
         }));
     }

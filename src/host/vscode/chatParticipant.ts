@@ -1,7 +1,7 @@
 import * as path from 'path';
 import * as vscode from 'vscode';
 import type { AgentEvent } from '../../core/agent/events';
-import { expandPromptCommand, loadPromptCommands } from '../../core/context/promptCommands';
+import { expandPromptCommand } from '../../core/context/promptCommands';
 import { Message, newId, Part } from '../../core/protocol/messages';
 import type { ChatMode } from '../../core/protocol/models';
 import type { ApprovalAction } from '../../core/protocol/permissions';
@@ -135,14 +135,16 @@ export function registerChatParticipant(context: vscode.ExtensionContext, contro
     let prompt = request.prompt;
     let attachSelection = false;
     let attachProblems = false;
+    let agent: string | undefined;
     const cmd = request.command;
     if (cmd === 'ask' || cmd === 'plan' || cmd === 'agent') {
       mode = cmd;
     } else if (cmd) {
-      const expanded = expandPromptCommand(`/${cmd} ${prompt}`, loadPromptCommands(controller.vscodeHost.workspaceRoot()));
+      const expanded = expandPromptCommand(`/${cmd} ${prompt}`, controller.promptCommands());
       if (expanded) {
         prompt = expanded.text;
         mode = expanded.command.mode ?? mode;
+        agent = expanded.command.agent;
         attachSelection = !!expanded.command.attachSelection;
         attachProblems = !!expanded.command.attachProblems;
       }
@@ -250,6 +252,7 @@ export function registerChatParticipant(context: vscode.ExtensionContext, contro
         signal: abort.signal,
         sessionId: NATIVE_SESSION,
         userMessageId: userMsg.id,
+        agent,
       })) {
         if (ev.type === 'question_request') {
           const qs = ev.request.questions;

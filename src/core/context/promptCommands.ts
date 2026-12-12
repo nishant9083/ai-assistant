@@ -2,6 +2,12 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import type { ChatMode } from '../protocol/models';
+import type { BuiltinSource } from '../host';
+import { loadAgents } from '../customization/agents';
+import { fmBool, fmString, parseFrontMatter, toCommandName } from '../customization/frontMatter';
+import { CustomizationScope, readDirSafe } from '../customization/locations';
+import { loadSkills, Skill, skillCommandTemplate } from '../customization/skills';
+import { CREATOR_PROMPTS } from '../customization/creators';
 
 export interface PromptCommand {
   name: string;
@@ -14,7 +20,13 @@ export interface PromptCommand {
   attachSelection?: boolean;
   /** attach problems for the current file */
   attachProblems?: boolean;
-  source: 'builtin' | 'prompt-file';
+  /** run the turn as this custom agent */
+  agent?: string;
+  /** a skill run as a command: the template is built from its SKILL.md when the command runs */
+  skill?: Skill;
+  source: 'builtin' | 'prompt-file' | 'skill' | 'agent';
+  /** where a skill or agent comes from */
+  scope?: CustomizationScope;
   file?: string;
 }
 
@@ -64,70 +76,90 @@ export const BUILTIN_PROMPTS: PromptCommand[] = [
     attachSelection: true,
     source: 'builtin',
   },
+  ...CREATOR_PROMPTS.map(p => ({ ...p, mode: 'agent' as const, source: 'builtin' as const })),
 ];
 
+const MODES: ChatMode[] = ['ask', 'plan', 'agent'];
+
 function parsePromptFile(file: string): PromptCommand | undefined {
-  const name = path
-    .basename(file, path.extname(file))
-    .toLowerCase()
-    .replace(/[^a-z0-9_.-]/g, '-');
+  // review.md, review.prompt.md (GitHub Copilot), review.txt, review.prompt
+  const name = toCommandName(path.basename(file).replace(/(\.prompt)?\.(md|txt)$|\.prompt$/i, ''));
   let text: string;
   try {
     text = fs.readFileSync(file, 'utf8');
   } catch {
     return undefined;
   }
-  let description = '';
-  let mode: ChatMode | undefined;
-  let attachSelection: boolean | undefined;
-  const fm = /^---\r?\n([\s\S]*?)\r?\n---\r?\n?/.exec(text);
-  if (fm) {
-    text = text.slice(fm[0].length);
-    for (const line of fm[1].split(/\r?\n/)) {
-      const m = /^(\w+)\s*:\s*(.*)$/.exec(line.trim());
-      if (!m) {
-        continue;
-      }
-      const v = m[2].replace(/^["']|["']$/g, '');
-      if (m[1] === 'description') {
-        description = v;
-      } else if (m[1] === 'mode' && ['ask', 'plan', 'agent'].includes(v)) {
-        mode = v as ChatMode;
-      } else if (m[1] === 'selection') {
-        attachSelection = v === 'true';
-      }
-    }
-  }
-  if (!text.trim()) {
+  const fm = parseFrontMatter(text);
+  const body = fm.body.trim();
+  if (!name || !body) {
     return undefined;
   }
+  const mode = fmString(fm, 'mode').toLowerCase() as ChatMode;
+  const agent = fmString(fm, 'agent').trim();
   return {
     name,
-    description: description || text.trim().split('\n')[0].slice(0, 80),
-    template: text.trim(),
-    mode,
-    attachSelection,
+    description: fmString(fm, 'description') || body.split('\n')[0].slice(0, 80),
+    template: body,
+    // `agent: ask|plan|agent` is GitHub Copilot's way to set the mode; another name is a custom agent
+    mode: MODES.includes(mode) ? mode : MODES.includes(agent as ChatMode) ? (agent as ChatMode) : undefined,
+    agent: agent && !MODES.includes(agent as ChatMode) ? toCommandName(agent) : undefined,
+    attachSelection: fmBool(fm, 'selection'),
     source: 'prompt-file',
     file,
   };
 }
 
-/** Prompt files from `.codepilot/prompts/*.md` (workspace) and `~/.codepilot/prompts/*.md` (user). */
-export function loadPromptCommands(root: string | undefined, home = os.homedir()): PromptCommand[] {
-  const dirs = [path.join(home, '.codepilot', 'prompts')];
+/** Prompt file folders, lowest priority first: other tools' folders, then CodePilot's; personal, then the project's. */
+function promptDirs(root: string | undefined, home: string): string[] {
+  const dirs = [path.join(home, '.claude', 'commands'), path.join(home, '.codepilot', 'prompts')];
   if (root) {
-    dirs.push(path.join(root, '.codepilot', 'prompts'));
+    dirs.push(path.join(root, '.github', 'prompts'), path.join(root, '.claude', 'commands'), path.join(root, '.codepilot', 'prompts'));
   }
+  return dirs;
+}
+
+const AGENT_GREETING =
+  '(The user opened a chat with you without a request yet. In one or two sentences, say what you can do for them, and ask what they need.)';
+
+/**
+ * Every slash command: the built-in prompts, skills (/<skill>), custom agents (/<agent>: the chat runs as that
+ * agent) and prompt files. On a name clash the later wins: prompt files over agents over skills over built-ins.
+ */
+export function loadPromptCommands(root: string | undefined, home = os.homedir(), builtins?: BuiltinSource): PromptCommand[] {
+  const sources = { root, home, builtins };
   const byName = new Map<string, PromptCommand>(BUILTIN_PROMPTS.map(p => [p.name, p]));
-  for (const dir of dirs) {
-    let files: string[] = [];
-    try {
-      files = fs.readdirSync(dir).filter(f => /\.(md|txt|prompt)$/i.test(f));
-    } catch {
-      continue;
+  for (const skill of loadSkills(sources)) {
+    if (skill.userInvocable) {
+      byName.set(skill.name, {
+        name: skill.name,
+        description: skill.description,
+        template: '',
+        skill,
+        source: 'skill',
+        scope: skill.scope,
+        file: skill.file,
+      });
     }
-    for (const f of files) {
-      const cmd = parsePromptFile(path.join(dir, f));
+  }
+  for (const def of loadAgents(sources)) {
+    byName.set(def.name, {
+      name: def.name,
+      description: def.description,
+      template: `$ARGUMENTS`,
+      mode: def.mode,
+      agent: def.name,
+      source: 'agent',
+      scope: def.scope,
+      file: def.file,
+    });
+  }
+  for (const dir of promptDirs(root, home)) {
+    for (const e of readDirSafe(dir)) {
+      if (!e.isFile() || !/\.(md|txt|prompt)$/i.test(e.name)) {
+        continue;
+      }
+      const cmd = parsePromptFile(path.join(dir, e.name));
       if (cmd) {
         byName.set(cmd.name, cmd);
       }
@@ -152,8 +184,17 @@ export function expandPromptCommand(input: string, commands: PromptCommand[]): E
     return undefined;
   }
   const args = (m[2] ?? '').trim();
-  const text = command.template.includes('$ARGUMENTS')
-    ? command.template.replace(/\$ARGUMENTS/g, args).trim()
-    : `${command.template}${args ? `\n\n${args}` : ''}`;
+  let template = command.template;
+  if (command.skill) {
+    try {
+      template = skillCommandTemplate(command.skill);
+    } catch {
+      return undefined; // the skill was removed since the list was read
+    }
+  }
+  let text = template.includes('$ARGUMENTS') ? template.replace(/\$ARGUMENTS/g, args).trim() : `${template}${args ? `\n\n${args}` : ''}`;
+  if (command.source === 'agent' && !text) {
+    text = AGENT_GREETING;
+  }
   return { text, command };
 }

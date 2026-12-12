@@ -1,4 +1,5 @@
 import * as fs from 'fs/promises';
+import * as os from 'os';
 import * as path from 'path';
 
 /** Convert a glob (gitignore-style subset: **, *, ?, {a,b}, [abc]) to a RegExp over '/'-separated paths. */
@@ -183,19 +184,36 @@ export function isInside(dir: string, abs: string): boolean {
 const SCRATCH_PREFIX = /^(?:\$\{?CODEPILOT_SCRATCH\}?|%CODEPILOT_SCRATCH%|\$env:CODEPILOT_SCRATCH)(?=[\\/]|$)/i;
 /** the same spellings of $CODEPILOT_WORKSPACE (the workspace root, as commands see it) */
 const WORKSPACE_PREFIX = /^(?:\$\{?CODEPILOT_WORKSPACE\}?|%CODEPILOT_WORKSPACE%|\$env:CODEPILOT_WORKSPACE)(?=[\\/]|$)/i;
+/** the home folder: "~", "$HOME", "${HOME}", "%USERPROFILE%", "$env:USERPROFILE", "$env:HOME" */
+const HOME_PREFIX = /^(?:~|\$\{?HOME\}?|%USERPROFILE%|\$env:(?:USERPROFILE|HOME))(?=[\\/]|$)/i;
 
 export interface ToolPath {
   abs: string;
   /** the path is in the agent's scratch folder, not the workspace */
   scratch: boolean;
+  /** the path is in CodePilot's user folder (~/.codepilot), not the workspace */
+  user?: boolean;
 }
 
 /**
  * Resolve a path a model passed to a tool: relative paths are in the workspace; the scratch folder is reached with
- * the `$CODEPILOT_SCRATCH/` prefix or its absolute path. Anything else outside the workspace is refused.
+ * the `$CODEPILOT_SCRATCH/` prefix or its absolute path; CodePilot's user folder (`userDir`, ~/.codepilot) with
+ * `~/.codepilot/…` or its absolute path. Anything else outside the workspace is refused.
  */
-export function resolveToolPath(root: string | undefined, scratchDir: string | undefined, p: string | undefined): ToolPath {
-  let input = (p ?? '.').trim() || '.';
+export function resolveToolPath(
+  root: string | undefined,
+  scratchDir: string | undefined,
+  p: string | undefined,
+  userDir?: string
+): ToolPath {
+  const original = (p ?? '.').trim() || '.';
+  let input = original;
+  let fromHome = false;
+  if (HOME_PREFIX.test(input)) {
+    // never a folder named "~" in the workspace: models mean their home folder
+    input = (userDir ? path.dirname(userDir) : os.homedir()) + input.replace(HOME_PREFIX, '');
+    fromHome = true;
+  }
   if (WORKSPACE_PREFIX.test(input)) {
     // a model that saw the variable in a command may use it in a path too: it is the workspace root
     input = '.' + input.replace(WORKSPACE_PREFIX, '');
@@ -210,33 +228,44 @@ export function resolveToolPath(root: string | undefined, scratchDir: string | u
     }
     return { abs, scratch: true };
   }
-  if (scratchDir) {
-    const native = fromPosixDrivePath(input);
-    if (path.isAbsolute(native) && isInside(scratchDir, path.resolve(native))) {
-      return { abs: path.resolve(native), scratch: true };
+  const native = fromPosixDrivePath(input);
+  if (path.isAbsolute(native)) {
+    const abs = path.resolve(native);
+    if (scratchDir && isInside(scratchDir, abs)) {
+      return { abs, scratch: true };
+    }
+    if (userDir && isInside(userDir, abs) && !(root && isInside(root, abs))) {
+      return { abs, scratch: false, user: true };
     }
   }
+  const alternatives = [
+    scratchDir ? '$CODEPILOT_SCRATCH/… for your scratch folder' : '',
+    userDir ? '~/.codepilot/… for your CodePilot user folder' : '',
+  ].filter(Boolean);
   if (!root) {
     throw new PathError(
-      scratchDir
-        ? 'No workspace folder is open; only the scratch folder ($CODEPILOT_SCRATCH/…) is available.'
-        : 'No workspace folder is open.'
+      alternatives.length ? `No workspace folder is open; use ${alternatives.join(', or ')}.` : 'No workspace folder is open.'
     );
   }
-  const abs = path.resolve(root, fromPosixDrivePath(input));
+  const abs = path.resolve(root, native);
   if (!isInside(root, abs)) {
+    const where = fromHome ? `"${original}" is in your home folder, outside the workspace` : `Path "${original}" is outside the workspace`;
     throw new PathError(
-      `Path "${input}" is outside the workspace. Use a path relative to the workspace root${scratchDir ? ', or $CODEPILOT_SCRATCH/… for your scratch folder' : ''}.`
+      `${where}. Use a path relative to the workspace root${alternatives.length ? `, or ${alternatives.join(', or ')}` : ''}.`
     );
   }
   return { abs, scratch: false };
 }
 
-/** How a path is shown to the model: relative to the workspace, or "$CODEPILOT_SCRATCH/…". */
-export function displayPath(root: string | undefined, scratchDir: string | undefined, abs: string): string {
+/** How a path is shown to the model: relative to the workspace, "$CODEPILOT_SCRATCH/…" or "~/.codepilot/…". */
+export function displayPath(root: string | undefined, scratchDir: string | undefined, abs: string, userDir?: string): string {
   if (scratchDir && isInside(scratchDir, abs)) {
     const rel = toPosix(path.relative(scratchDir, abs));
     return rel ? `$CODEPILOT_SCRATCH/${rel}` : '$CODEPILOT_SCRATCH';
+  }
+  if (userDir && isInside(userDir, abs) && !(root && isInside(root, abs))) {
+    const rel = toPosix(path.relative(userDir, abs));
+    return `~/${path.basename(userDir)}${rel ? `/${rel}` : ''}`;
   }
   return root ? toPosix(path.relative(root, abs)) || '.' : toPosix(abs);
 }

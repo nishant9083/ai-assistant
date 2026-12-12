@@ -37,7 +37,7 @@ export interface SessionView {
 export interface SlashCommandInfo {
   name: string;
   description: string;
-  source: 'builtin' | 'prompt-file' | 'mcp';
+  source: 'builtin' | 'prompt-file' | 'skill' | 'agent' | 'mcp';
   /** for MCP prompts */
   server?: string;
   prompt?: string;

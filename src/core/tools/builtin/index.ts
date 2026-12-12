@@ -3,6 +3,7 @@ import { ToolRegistry } from '../registry';
 import type { Tool } from '../types';
 import { askUserTool } from './askUser';
 import { codeTools } from './codeTools';
+import { runAgentTool, skillTool } from './customTools';
 import { editFileTool, writeFileTool } from './editTools';
 import { globTool, listDirTool, readFileTool } from './fileTools';
 import { grepTool } from './grep';
@@ -30,6 +31,9 @@ export function registerBuiltinTools(registry: ToolRegistry, host: Host, opts: B
     runCommandTool as Tool<never>,
     commandOutputTool as Tool<never>,
     stopCommandTool as Tool<never>,
+    // offered only when the user has skills / custom agents (see their available())
+    skillTool as Tool<never>,
+    runAgentTool as Tool<never>,
   ];
   if (host.diagnostics) {
     tools.push(diagnosticsTool as Tool<never>);

@@ -24,6 +24,53 @@ export interface SystemPromptInput {
   scratchDir?: string;
   /** tools not sent yet: loaded with tool_search (signature + one-line description) */
   deferredTools?: { signature: string; description: string }[];
+  /** skills the model can load with the skill tool */
+  skills?: { name: string; description: string }[];
+  /** list skills and agents by the first sentence of their description (small context windows) */
+  briefCatalog?: boolean;
+  /** custom agents the model can start with run_agent */
+  agents?: { name: string; description: string }[];
+  /** this turn runs as a custom agent: its instructions; subagent = started by the main agent with run_agent */
+  persona?: { name: string; instructions: string; subagent: boolean };
+}
+
+/** The custom agent this turn runs as. */
+function personaSection(p: NonNullable<SystemPromptInput['persona']>): string {
+  const lines = [
+    `# Agent: ${p.name}`,
+    `You are running as the "${p.name}" agent, defined by the user. Its instructions below come first: where they differ from the general guidance above, follow them.`,
+  ];
+  if (p.subagent) {
+    lines.push(
+      '',
+      'The main agent started you to do one task, given in the next message. You cannot see its conversation or ask it questions. Do the task with your tools, then end with a complete, self-contained report — your final message is the only thing the main agent receives. Include what you found or changed (with file paths) and anything left undone.'
+    );
+  }
+  lines.push('', p.instructions.trim());
+  return lines.join('\n');
+}
+
+function skillsSection(skills: { name: string; description: string }[], brief: boolean): string {
+  return `## Skills
+Skills are instructions the user or their team wrote for particular kinds of task. When a request matches a skill's description, load it with the skill tool **before** starting, and follow it. Load only the skills you need.
+${skills.map(s => `- ${s.name}: ${catalogLine(s.description, brief)}`).join('\n')}`;
+}
+
+function agentsSection(agents: { name: string; description: string }[], brief: boolean): string {
+  return `## Agents
+These agents can take on a task for you with run_agent. Each starts with an empty context, works with its own tools, and returns a report — so give it a complete, self-contained task. Use one when a task matches its description, or to keep a long search or review out of your own context; do small things yourself.
+${agents.map(a => `- ${a.name}: ${catalogLine(a.description, brief)}`).join('\n')}`;
+}
+
+/** A description in the skill/agent list: whole (up to 300 characters), or only its first sentence when context is tight. */
+function catalogLine(description: string, brief: boolean): string {
+  const line = oneLine(description, 300);
+  return brief ? oneLine(/^.*?[.!?](?=\s|$)/.exec(line)?.[0] ?? line, 140) : line;
+}
+
+function oneLine(s: string, max: number): string {
+  const t = s.replace(/\s+/g, ' ').trim();
+  return t.length > max ? `${t.slice(0, max - 1)}…` : t;
 }
 
 /** Code navigation through the language servers (find_symbol & co.). */
@@ -249,6 +296,18 @@ export function buildSystemPrompt(input: SystemPromptInput): string {
   };
   const lines: string[] = [PROMPTS[input.mode](ctx)];
 
+  if (input.persona) {
+    lines.push('', personaSection(input.persona));
+  }
+
+  if (input.skills?.length && ctx.has('skill')) {
+    lines.push('', skillsSection(input.skills, !!input.briefCatalog));
+  }
+
+  if (input.agents?.length && ctx.has('run_agent')) {
+    lines.push('', agentsSection(input.agents, !!input.briefCatalog));
+  }
+
   if (input.scratchDir && (ctx.has('write_file') || ctx.has('run_command'))) {
     lines.push('', scratchSection(ctx, input.scratchDir, env.workspaceRoot));
   }
@@ -299,6 +358,17 @@ export function buildSystemPrompt(input: SystemPromptInput): string {
     lines.push(`- Workspace: ${env.workspaceName}${env.workspaceRoot ? ` (${env.workspaceRoot})` : ''}`);
   } else {
     lines.push('- No workspace folder is open.');
+  }
+  if (env.home) {
+    lines.push(`- Home folder: ${env.home} (~)`);
+  }
+  if (env.userDir) {
+    const reach = ctx.has('read_file')
+      ? ` File tools reach it as ~/.codepilot/…${ctx.has('write_file') ? "; changes there always need the user's approval" : ''}.`
+      : '';
+    lines.push(
+      `- CodePilot's user folder: ${env.userDir} (~/.codepilot) — the user's personal rules.md, prompts/, skills/<name>/SKILL.md, agents/<name>.md and mcp.json, used in every project.${reach} The same folders under .codepilot/ in the workspace are the project's.`
+    );
   }
   lines.push(`- Date: ${new Date().toISOString().slice(0, 10)}`);
 

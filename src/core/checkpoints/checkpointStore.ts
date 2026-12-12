@@ -1,6 +1,8 @@
 import * as fs from 'fs/promises';
 import * as path from 'path';
 import type { WorkspaceFs } from '../tools/workspaceFs';
+import { displayPath } from '../tools/fsutil';
+import { userConfigDir } from '../customization/locations';
 
 interface StoredCheckpoint {
   turnId: string;
@@ -15,7 +17,10 @@ interface StoredCheckpoint {
 export class CheckpointStore {
   private readonly dir: string;
 
-  constructor(storageDir: string) {
+  constructor(
+    storageDir: string,
+    private readonly userDir = userConfigDir()
+  ) {
     this.dir = path.join(storageDir, 'checkpoints');
   }
 
@@ -29,7 +34,8 @@ export class CheckpointStore {
   async save(sessionId: string, turnId: string, root: string | undefined, originals: Map<string, string | null>): Promise<string[]> {
     const files = [...originals.entries()].map(([abs, original]) => ({
       abs,
-      rel: root ? path.relative(root, abs).split(path.sep).join('/') : abs,
+      // workspace-relative; ~/.codepilot/… for the user's skills and agents
+      rel: root ? displayPath(root, undefined, abs, this.userDir) : abs,
       original,
     }));
     const data: StoredCheckpoint = { turnId, createdAt: Date.now(), files };

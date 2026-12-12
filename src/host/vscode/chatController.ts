@@ -18,6 +18,7 @@ import type { ChatMode } from '../../core/protocol/models';
 import { Session, SessionMeta, SessionStore } from '../../core/sessions/sessionStore';
 import { pruneScratch, removeScratch, scratchDirFor } from '../../core/sessions/scratch';
 import { resolveToolPath } from '../../core/tools/fsutil';
+import { userConfigDir } from '../../core/customization/locations';
 import { availableShells } from '../../core/util/shell';
 import { CheckpointStore } from '../../core/checkpoints/checkpointStore';
 import { BackgroundJobs } from '../../core/tools/jobs';
@@ -40,7 +41,7 @@ import type { AttachmentRef } from '../../core/protocol/webview';
 import { mentionRefs, mergeRefs, pickFiles, resolveAttachments, searchMentions } from './attachments';
 import { McpManager } from '../../core/mcp/manager';
 import type { SlashCommandInfo } from '../../core/protocol/webview';
-import { expandPromptCommand, loadPromptCommands } from '../../core/context/promptCommands';
+import { expandPromptCommand, loadPromptCommands, PromptCommand } from '../../core/context/promptCommands';
 import { inputResolver, openMcpConfig, vscodeUserSources } from './mcpHost';
 import type { VsCodeHost } from './vscodeHost';
 
@@ -280,13 +281,22 @@ export class ChatController implements vscode.Disposable {
     return [...builtin, ...this.extraSlashCommands(), ...mcp];
   }
 
-  /** /explain, /fix … and prompt files from .codepilot/prompts */
+  /** Built-in prompts, skills, custom agents and prompt files, as slash commands. */
+  promptCommands(): PromptCommand[] {
+    return loadPromptCommands(this.host.workspaceRoot(), undefined, this.host.builtins());
+  }
+
+  /** /explain, /fix …, skills, agents and prompt files from .codepilot/prompts */
   private extraSlashCommands(): SlashCommandInfo[] {
-    return loadPromptCommands(this.host.workspaceRoot()).map(c => ({
-      name: c.name,
-      description: c.description + (c.source === 'prompt-file' ? ` (${path.basename(c.file ?? '')})` : ''),
-      source: c.source,
-    }));
+    const kind = (c: PromptCommand) => {
+      const builtin = c.scope === 'builtin' ? 'built-in ' : '';
+      return c.source === 'prompt-file'
+        ? ` (${path.basename(c.file ?? '')})`
+        : c.source === 'skill' || c.source === 'agent'
+          ? ` (${builtin}${c.source})`
+          : '';
+    };
+    return this.promptCommands().map(c => ({ name: c.name, description: c.description + kind(c), source: c.source }));
   }
 
   async mcpAction(server: string, action: 'start' | 'stop' | 'restart' | 'enable' | 'disable' | 'trust' | 'log'): Promise<void> {
@@ -829,10 +839,12 @@ export class ChatController implements vscode.Disposable {
     text = text.trim();
     // /explain, /fix, prompt files …
     let modeOverride: ChatMode | undefined;
-    const expanded = expandPromptCommand(text, loadPromptCommands(this.host.workspaceRoot()));
+    let agent: string | undefined;
+    const expanded = expandPromptCommand(text, this.promptCommands());
     if (expanded) {
       text = expanded.text;
       modeOverride = expanded.command.mode;
+      agent = expanded.command.agent;
       const editor = vscode.window.activeTextEditor ?? vscode.window.visibleTextEditors[0];
       const hasContext = attachments.some(a => a.kind === 'selection' || a.kind === 'file');
       if (expanded.command.attachSelection && !hasContext && editor) {
@@ -904,6 +916,7 @@ export class ChatController implements vscode.Disposable {
         sessionId: session.id,
         userMessageId: userMsg.id,
         summary: session.summary?.text,
+        agent,
       })) {
         this.onAgentEvent(session, ev);
       }
@@ -1195,11 +1208,11 @@ export class ChatController implements vscode.Disposable {
   }
 
   private async openDiff(rel: string, proposedContent: string): Promise<void> {
-    const root = this.host.workspaceRoot();
-    if (!root) {
+    // workspace-relative, or ~/.codepilot/… for the user's own skills and agents
+    const abs = this.resolveShownPath(rel);
+    if (!abs) {
       return;
     }
-    const abs = path.resolve(root, rel);
     const key = `/${Date.now()}/${rel}`;
     this.proposed.set(key, proposedContent);
     if (this.proposed.size > 20) {
@@ -1210,10 +1223,10 @@ export class ChatController implements vscode.Disposable {
     await vscode.commands.executeCommand('vscode.diff', left, right, `${path.basename(rel)} (proposed by CodePilot)`, { preview: true });
   }
 
-  /** A path from a tool result: workspace-relative, or in this chat's scratch folder ($CODEPILOT_SCRATCH/…). */
+  /** A path from a tool result: workspace-relative, in this chat's scratch folder ($CODEPILOT_SCRATCH/…) or in ~/.codepilot. */
   private resolveShownPath(p: string): string | undefined {
     try {
-      return resolveToolPath(this.host.workspaceRoot(), this.scratchDir(), p).abs;
+      return resolveToolPath(this.host.workspaceRoot(), this.scratchDir(), p, userConfigDir()).abs;
     } catch {
       return undefined;
     }

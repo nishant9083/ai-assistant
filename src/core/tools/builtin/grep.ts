@@ -2,7 +2,7 @@ import { spawn } from 'child_process';
 import * as fs from 'fs/promises';
 import * as path from 'path';
 import { DEFAULT_IGNORES, globToRegExp, loadIgnore, looksBinary, toPosix, walk } from '../fsutil';
-import { baseDir, toolPath } from '../paths';
+import { baseDir, shownPath, toolPath } from '../paths';
 import { Tool, ToolContext, ToolError, truncate } from '../types';
 
 interface GrepArgs {
@@ -54,8 +54,9 @@ export const grepTool: Tool<GrepArgs> = {
     if (lines.length === 0) {
       return { content: 'No matches found.' };
     }
-    if (target.scratch) {
-      lines = lines.map(l => `$CODEPILOT_SCRATCH/${l}`);
+    if (target.scratch || target.user) {
+      const prefix = shownPath(ctx, root);
+      lines = lines.map(l => `${prefix}/${l}`);
     }
     const more = lines.length > max ? `\n… more matches omitted; refine the pattern or path.` : '';
     return { content: truncate(lines.slice(0, max).join('\n') + more, ctx.maxResultChars) };

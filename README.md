@@ -35,8 +35,12 @@ own**. No account, no telemetry.
   change can be undone.
 - **MCP support.** Connect issue trackers, databases, browsers and more. Reads MCP configs from VS Code, Claude and
   Cursor as they are.
-- **Fits your project.** Follows `AGENTS.md` (and `CLAUDE.md`, `.cursorrules`, Copilot instructions), and turns your
-  saved prompts into slash commands.
+- **Skills and agents built in.** Methods for debugging, tests, reviews, security, performance and git, plus toolkits
+  for PDFs, a headless browser, Office files, databases, APIs and Docker. Helper agents explore code, review changes,
+  debug, write tests and research the web.
+- **Fits your project.** Follows `AGENTS.md` (and `CLAUDE.md`, `.cursorrules`, Copilot instructions). Add your own
+  skills, agents and slash commands, for one project or all of them in `~/.codepilot`, or reuse the ones written for
+  Claude Code, Copilot and Codex. `/init`, `/create-skill` and `/create-agent` have the agent write them for you.
 - **Everywhere in the editor.** A chat view with history, `@codepilot` in VS Code's chat, inline completions, and
   _Explain / Fix / Document / Refactor / Write tests_ from the editor menu.
 
@@ -74,7 +78,7 @@ agents. For inline completions, a small coder model such as `qwen2.5-coder:1.5b`
 | [Models](docs/models.md)                         | Providers, abilities, hardware and context size         |
 | [Tools](docs/tools.md)                           | Files, commands and shells, web search, questions       |
 | [Permissions](docs/permissions.md)               | Manual / Auto / Custom, rules, protected files          |
-| [Customizing](docs/customization.md)             | `AGENTS.md`, prompt commands, project settings          |
+| [Customizing](docs/customization.md)             | `AGENTS.md`, skills, agents, prompt commands            |
 | [MCP servers](docs/mcp.md)                       | Configuration formats, variables, trust                 |
 | [Editor integration](docs/editor.md)             | `@codepilot`, inline completions, code actions          |
 | [Settings reference](docs/settings.md)           | Every setting and command                               |

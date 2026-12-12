@@ -34,6 +34,10 @@ export interface ToolContext {
   sessionId?: string;
   /** the agent's private scratch folder for this chat (absolute), if any */
   scratchDir?: string;
+  /** CodePilot's user folder (~/.codepilot, absolute): file tools may reach it; writes there are always approved by the user */
+  userDir?: string;
+  /** run a custom agent on a task and return its final report (run_agent); undefined inside a subagent */
+  runAgent?(name: string, task: string): Promise<ToolResult>;
   /** the current model can see images, so tools may return them */
   vision: boolean;
   /** ask the user questions and wait for the answers; undefined when no UI can answer */
@@ -63,6 +67,8 @@ export interface Tool<A = Record<string, unknown>> {
   autoApprove?: boolean;
   /** waits for the user (never run in parallel with other tools) */
   interactive?: boolean;
+  /** runs on its own with live output even when its risk is read/none (it may ask for approvals) */
+  sequential?: boolean;
   /**
    * Not sent with every request: only its one-line signature is in the system prompt, and the model
    * loads it with tool_search when needed (saves context; see tools/builtin/toolSearch.ts).

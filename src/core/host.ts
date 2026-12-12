@@ -4,6 +4,14 @@
  */
 import type { SearchHit, SearchOptions } from './index/search';
 
+/** Where the built-in skills and agents are, and which the user switched off. */
+export interface BuiltinSource {
+  /** folder with skills/<name>/SKILL.md and agents/<name>.md */
+  dir: string;
+  /** names switched off */
+  disabled?: string[];
+}
+
 export interface Logger {
   info(msg: string, ...args: unknown[]): void;
   warn(msg: string, ...args: unknown[]): void;
@@ -31,6 +39,10 @@ export interface EnvironmentInfo {
   commandEnvs?: string;
   workspaceName?: string;
   workspaceRoot?: string;
+  /** the user's home folder (filled by core when the host leaves it out) */
+  home?: string;
+  /** CodePilot's user folder, ~/.codepilot (filled by core) */
+  userDir?: string;
   activeEditor?: EditorContext;
 }
 
@@ -122,6 +134,10 @@ export interface Host {
   /** directory for sessions, checkpoints, caches */
   storageDir(): string;
   workspaceRoot(): string | undefined;
+  /** the user's home folder, where ~/.codepilot is; default os.homedir() */
+  homeDir?(): string;
+  /** CodePilot's built-in skills and agents (a folder with skills/ and agents/); undefined when switched off */
+  builtins?(): BuiltinSource | undefined;
   /** stable id for the current workspace (used to group sessions) */
   workspaceId(): string | undefined;
   environment(): Promise<EnvironmentInfo>;

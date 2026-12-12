@@ -42,6 +42,29 @@ CodePilot 2 is a rewrite: from a chat window for Ollama into a local-first codin
   issue / PR templates and CI on Windows, macOS and Linux.
 - Fixed: deleting (or pruning) a chat now also deletes its saved checkpoints.
 
+### Skills, custom agents and your home folder
+
+- **Skills**: folders with a `SKILL.md` in `.codepilot/skills/` (project) or `~/.codepilot/skills/` (you). The agent sees
+  their names and descriptions, loads a skill with the new `skill` tool when a task matches, and reads its other files
+  as needed; you can run one as `/<skill>`.
+- **Custom agents**: Markdown files in `.codepilot/agents/` or `~/.codepilot/agents/` with their own instructions, tools,
+  mode and model. The agent hands them tasks with the new `run_agent` tool (each works in a fresh context and reports
+  back; its approvals appear on the `run_agent` card, and its changes are undone with the turn), and `/<agent>` runs
+  your message as that agent.
+- Skills, agents and prompt commands written for Claude Code (`.claude/`), GitHub Copilot (`.github/agents`,
+  `.github/prompts`, `.github/skills`) and Codex (`.agents/skills`) are read too, with their tool names mapped.
+- **Built-in skills** — `debugging`, `writing-tests`, `refactoring`, `code-review`, `security`, `performance`, `git`,
+  `dependency-upgrade`, `documentation`, `data-analysis`, `pdf`, `browser` (headless browser), `office-documents`,
+  `database`, `api-testing`, `docker` — the first four with ready-made scripts — and **built-in agents** — `explore`, `reviewer`, `debugger`,
+  `test-writer`, `researcher`. Your own files of the same name replace them; switch them off with
+  `ai-assistant.agent.builtins` or individually with `ai-assistant.agent.disabledBuiltins`. With a small context window
+  they are listed briefly.
+- **`/init`** writes or improves `AGENTS.md`; **`/create-skill`**, **`/create-agent`** and **`/create-prompt`** have
+  the agent write one with you, for the project or for you.
+- The agent knows your home folder and `~/.codepilot`. File tools reach `~/.codepilot/…`, and every change there asks
+  for approval in any permission mode. Paths starting with `~`, `$HOME` or `%USERPROFILE%` no longer resolve to a
+  folder named `~` inside the workspace; other home-folder paths are refused with an explanation.
+
 ### Agent, tools and prompts
 - **`web_search`** (DuckDuckGo with no setup, or SearXNG / Brave Search via `ai-assistant.web.*`) and **`web_fetch`** (public pages → Markdown via Mozilla Readability + linkedom + node-html-markdown; follows `#section` anchors; `start_index` paging; local / private addresses are blocked). In Auto mode searches run freely while page fetches ask, with "allow this site" rules.
 - **Separate system prompts for Ask, Plan and Agent**: each mode now has a complete prompt of its own (role, process, output format, tool guidance limited to the tools actually offered). Plan mode produces Goal / Findings / Approach / Steps / Risks; Agent mode follows understand → explore → implement → verify → report.

@@ -265,7 +265,7 @@ export const globTool: Tool<GlobArgs> = {
     });
     const matches = entries
       .filter(e => re.test(base === '.' ? e.rel : e.rel.slice(base.length + 1)))
-      .map(e => (target.scratch ? rel(ctx, e.abs) : e.rel));
+      .map(e => (target.scratch || target.user ? rel(ctx, e.abs) : e.rel));
     const LIMIT = 200;
     let out = matches.slice(0, LIMIT).join('\n') || 'No files matched.';
     if (matches.length > LIMIT) {

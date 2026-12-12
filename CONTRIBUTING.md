@@ -135,6 +135,11 @@ page rendering uses a native module, `@napi-rs/canvas`. Each package carries onl
 installs the one for the user's machine. A `.vsix` from `npm run vsix` only works fully on the platform it was built on
 (elsewhere, PDF pages fall back to their embedded pictures).
 
-One-time setup for publishing from CI: create an Azure DevOps personal access token with the **Marketplace > Manage**
-scope for the `nishant-vscode-ext` publisher, and save it as the `VSCE_PAT` secret of the `marketplace` environment
-(repository **Settings > Environments**), where you can also require an approval before each release.
+CI publishes with **trusted publishing** (OIDC), so no token is stored anywhere. One-time setup:
+
+- On the `nishant-vscode-ext` publisher's Marketplace management page, add a trusted publisher: GitHub Actions,
+  repository `nishant9083/ai-assistant`, workflow `ci.yml`, environment `marketplace`.
+- Create the `marketplace` environment in the repository (**Settings > Environments**). There you can also require an
+  approval before each release.
+
+The policy names the workflow file and the environment: renaming either stops publishing until the policy is updated.
