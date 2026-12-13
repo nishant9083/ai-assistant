@@ -952,7 +952,7 @@
     "@vscode/tree-sitter-wasm": "^0.3.1",
     "linkedom": "^0.18.15",
     "node-html-markdown": "^2.0.0",
-    "unpdf": "^2.2.3"
+    "unpdf": "^3.0.0"
   },
   "homepage": "https://github.com/nishant9083/ai-assistant#readme",
   "bugs": {
