@@ -23,7 +23,7 @@ jobs:
         os: [ubuntu-latest, windows-latest, macos-latest]
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-node@v4
         with:
           node-version: lts/*
@@ -40,7 +40,7 @@ jobs:
     name: Integration tests (VS Code)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-node@v4
         with:
           node-version: lts/*
@@ -72,7 +72,7 @@ jobs:
           - { target: darwin-x64, canvas: darwin-x64 }
           - { target: darwin-arm64, canvas: darwin-arm64 }
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-node@v4
         with:
           node-version: lts/*
@@ -121,7 +121,7 @@ jobs:
       contents: read
       id-token: write # lets vsce request the GitHub OIDC token the Marketplace exchanges for a session
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: The tag must match the version in package.json
         run: |
           version=$(node -p "require('./package.json').version")
