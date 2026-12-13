@@ -114,14 +114,16 @@ suite('core: tools in the scratch folder', () => {
     const { ctx, scratch } = scratchCtx();
     const r = await runCommandTool.execute(
       {
-        command: 'node -e "console.log(process.env.CODEPILOT_SCRATCH, process.cwd(), process.env.CODEPILOT_WORKSPACE)"',
+        command: 'node -e "console.log(JSON.stringify([process.env.CODEPILOT_SCRATCH, process.cwd(), process.env.CODEPILOT_WORKSPACE]))"',
         cwd: '$CODEPILOT_SCRATCH',
       },
       ctx
     );
     assert.ok(!r.isError, r.content);
-    const fwd = scratch.replace(/\\/g, '/');
-    assert.ok(r.content.includes(`${fwd} ${scratch} ${ctx.workspaceRoot!.replace(/\\/g, '/')}`), r.content);
+    const [scratchEnv, cwd, workspaceEnv] = JSON.parse(r.content.slice(r.content.lastIndexOf('\n') + 1)) as [string, string, string];
+    assert.strictEqual(fs.realpathSync(scratchEnv), fs.realpathSync(scratch));
+    assert.strictEqual(fs.realpathSync(cwd), fs.realpathSync(scratch));
+    assert.strictEqual(fs.realpathSync(workspaceEnv), fs.realpathSync(ctx.workspaceRoot!));
     assert.match(r.content, /cwd \$CODEPILOT_SCRATCH, shell /);
     assert.strictEqual(r.meta?.cwd, '$CODEPILOT_SCRATCH');
   });
