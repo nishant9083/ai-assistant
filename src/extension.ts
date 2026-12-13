@@ -1,203 +1,173 @@
 import * as vscode from 'vscode';
-import { OllamaClient } from './ollama/client';
-import { InlineSuggestionProvider } from './features/inlineSuggestions';
-import { ChatInterface } from './features/chatInterface';
-import { ContextProvider } from './features/contextProvider';
-import { ModelSelector } from './features/modelSelector';
-import { PromptTemplates } from './features/promptTemplates';
-import { CodeActionsProvider } from './features/codeActions';
-import { FileContextSelector } from './features/fileContextSelector';
+import { ChatController, PROPOSED_SCHEME } from './host/vscode/chatController';
+import { CHAT_VIEW_ID, ChatViewProvider } from './host/vscode/chatViewProvider';
+import { CodeActionKind, CodePilotCodeActions, selectForFix } from './host/vscode/codeActions';
+import { migrateLegacySettings, VsCodeConfigSource } from './host/vscode/config';
+import { InlineCompletionProvider } from './host/vscode/inlineCompletions';
+import { enableIndex, ModelStatusBar, pickEmbeddingModelToPull, pickModel, pickModelToPull } from './host/vscode/modelStatusBar';
+import { clearStoredInputs, openMcpConfig } from './host/vscode/mcpHost';
+import { OutputLogger, VsCodeHost } from './host/vscode/vscodeHost';
+import { IndexController } from './host/vscode/indexController';
+import { showJobs } from './host/vscode/jobsUi';
 
-export function activate(context: vscode.ExtensionContext) {
-  console.log('CodePilot is now active!');
-  
-  // Initialize components
-  const ollamaClient = new OllamaClient();
-  const contextProvider = new ContextProvider();
-  const promptTemplates = new PromptTemplates();
-  const fileContextSelector = new FileContextSelector();
-  
-  const inlineSuggestionProvider = new InlineSuggestionProvider(ollamaClient, contextProvider);
-  const modelSelector = new ModelSelector(ollamaClient);
-  const codeActionsProvider = new CodeActionsProvider(ollamaClient, contextProvider, promptTemplates);
-  const chatInterface = new ChatInterface(ollamaClient, contextProvider, context, promptTemplates, fileContextSelector);
-  
-  // Connect the chat interface to the code actions provider
-  codeActionsProvider.setCodeActionHandler(chatInterface);
-  
-  // Register inline suggestion provider
-  const inlineCompletionProvider = vscode.languages.registerInlineCompletionItemProvider(
-    { pattern: '**' }, // All files
-    inlineSuggestionProvider
-  );
-  
-  // Register code actions provider
-  const codeActionProvider = vscode.languages.registerCodeActionsProvider(
-    { pattern: '**' },
-    codeActionsProvider,
-    {
-      providedCodeActionKinds: [vscode.CodeActionKind.RefactorRewrite]
-    }
-  );
-  
-  // Register commands
-  const askOllamaCommand = vscode.commands.registerCommand('ai-assistant.askOllama', () => {
-    chatInterface.open();
-  });
-  
-  const toggleInlineSuggestionsCommand = vscode.commands.registerCommand(
-    'ai-assistant.toggleInlineSuggestions',
-    () => {
-      const enabled = inlineSuggestionProvider.toggleEnabled();
-      vscode.window.showInformationMessage(
-        `Inline suggestions ${enabled ? 'enabled' : 'disabled'}`
-      );
-    }
-  );
-  
-  const configureOllamaCommand = vscode.commands.registerCommand(
-    'ai-assistant.configureOllama',
-    async () => {
-      await vscode.commands.executeCommand(
-        'workbench.action.openSettings',
-        'ai-assistant'
-      );
-    }
-  );
-  
-  const selectModelCommand = vscode.commands.registerCommand(
-    'ai-assistant.selectModel',
-    async () => {
-      await modelSelector.selectModel();
-    }
-  );
-  
-  const selectContextFilesCommand = vscode.commands.registerCommand(
-    'ai-assistant.selectContextFiles',
-    async () => {
-      await fileContextSelector.selectFiles();
-    }
-  );
-  
-  // Code action commands
-  const explainCodeCommand = vscode.commands.registerCommand(
-    'ai-assistant.explainCode',
-    async (document: vscode.TextDocument, range: vscode.Range, selectedText: string) => {
-      if (!document || !range) {
-        const editor = vscode.window.activeTextEditor;
-        if (editor) {
-          document = editor.document;
-          range = editor.selection;
-          selectedText = editor.document.getText(range);
-        } else {
-          vscode.window.showErrorMessage('No active text editor or selection');
-          return;
-        }
-      }
-      
-      await codeActionsProvider.performCodeAction('explain', document, range, selectedText);
-    }
-  );
-  
-  const refactorCodeCommand = vscode.commands.registerCommand(
-    'ai-assistant.refactorCode',
-    async (document: vscode.TextDocument, range: vscode.Range, selectedText: string) => {
-      if (!document || !range) {
-        const editor = vscode.window.activeTextEditor;
-        if (editor) {
-          document = editor.document;
-          range = editor.selection;
-          selectedText = editor.document.getText(range);
-        } else {
-          vscode.window.showErrorMessage('No active text editor or selection');
-          return;
-        }
-      }
-      
-      await codeActionsProvider.performCodeAction('refactor', document, range, selectedText);
-    }
-  );
-  
-  const documentCodeCommand = vscode.commands.registerCommand(
-    'ai-assistant.documentCode',
-    async (document: vscode.TextDocument, range: vscode.Range, selectedText: string) => {
-      if (!document || !range) {
-        const editor = vscode.window.activeTextEditor;
-        if (editor) {
-          document = editor.document;
-          range = editor.selection;
-          selectedText = editor.document.getText(range);
-        } else {
-          vscode.window.showErrorMessage('No active text editor or selection');
-          return;
-        }
-      }
-      
-      await codeActionsProvider.performCodeAction('document', document, range, selectedText);
-    }
-  );
-  
-  // Add stop generation command
-  const stopGenerationCommand = vscode.commands.registerCommand(
-    'ai-assistant.stopGeneration',
-    () => {
-      if (chatInterface) {
-        chatInterface.stopGeneration();
-      }
-    }
-  );
-  
-  // Add clear chat history command
-  const clearChatHistoryCommand = vscode.commands.registerCommand(
-    'ai-assistant.clearChatHistory',
-    async () => {
-      const answer = await vscode.window.showWarningMessage(
-        'Are you sure you want to clear all chat history? This cannot be undone.',
-        'Yes', 'No'
-      );
-      
-      if (answer === 'Yes') {
-        // This requires access to the ChatHistoryService
-        // We'll have the chatInterface expose this functionality
-        await vscode.commands.executeCommand('ai-assistant.askOllama'); // First make sure chat is open
-        vscode.commands.executeCommand('ai-assistant.clearCurrentChatHistory');
-      }
-    }
-  );
-  
-  // Handle webview messages
-  context.subscriptions.push(vscode.window.registerWebviewPanelSerializer('aiAssistantChat', {
-    async deserializeWebviewPanel(webviewPanel: vscode.WebviewPanel, state: any) {
-      webviewPanel.webview.onDidReceiveMessage(
-        async message => {
-          if (message.command === 'stopGeneration') {
-            chatInterface.stopGeneration();
-          }
-        }
-      );
-    }
-  }));
-  
-  // Add disposables to context
+let controller: ChatController | undefined;
+
+export async function activate(context: vscode.ExtensionContext): Promise<void> {
+  const logger = new OutputLogger();
+  context.subscriptions.push(logger);
+
+  await migrateLegacySettings(m => logger.info(m));
+
+  const host = new VsCodeHost(context, logger);
+  const config = new VsCodeConfigSource();
+  controller = new ChatController(host, config, context);
+  const chatView = new ChatViewProvider(context.extensionUri, controller);
+  const index = new IndexController(context, host, controller);
+  const statusBar = new ModelStatusBar(controller, index);
+  const inline = new InlineCompletionProvider(controller, config);
+
   context.subscriptions.push(
-    inlineCompletionProvider,
-    codeActionProvider,
-    askOllamaCommand,
-    toggleInlineSuggestionsCommand,
-    configureOllamaCommand,
-    selectModelCommand,
-    selectContextFilesCommand,
-    explainCodeCommand,
-    refactorCodeCommand,
-    documentCodeCommand,
-    stopGenerationCommand,
-    clearChatHistoryCommand,
-    modelSelector
+    config,
+    controller,
+    index,
+    statusBar,
+    vscode.window.registerWebviewViewProvider(CHAT_VIEW_ID, chatView, {
+      webviewOptions: { retainContextWhenHidden: true },
+    }),
+    inline,
+    vscode.languages.registerInlineCompletionItemProvider({ pattern: '**' }, inline),
+    vscode.workspace.registerTextDocumentContentProvider(PROPOSED_SCHEME, {
+      provideTextDocumentContent: uri => controller?.proposed.get(uri.path) ?? '',
+    }),
+    vscode.languages.registerCodeActionsProvider({ pattern: '**' }, new CodePilotCodeActions(), {
+      providedCodeActionKinds: CodePilotCodeActions.kinds,
+    })
   );
+
+  const c = controller;
+  const runCodeAction = async (kind: CodeActionKind) => {
+    if (!vscode.window.activeTextEditor) {
+      void vscode.window.showWarningMessage('CodePilot: open a file first.');
+      return;
+    }
+    await chatView.reveal();
+    await c.send(`/${kind}`);
+  };
+
+  const commands: Record<string, (...args: unknown[]) => unknown> = {
+    'ai-assistant.openChat': () => chatView.reveal(),
+    'ai-assistant.newChat': async () => {
+      await chatView.reveal();
+      c.newChat();
+    },
+    'ai-assistant.showHistory': async () => {
+      await chatView.reveal();
+      c.showHistory();
+    },
+    'ai-assistant.selectModel': () => pickModel(c),
+    'ai-assistant.pullModel': () => pickModelToPull(c),
+    'ai-assistant.showMcp': async () => {
+      await chatView.reveal();
+      c.showMcp();
+    },
+    'ai-assistant.openMcpConfig': () => openMcpConfig(host.workspaceRoot()),
+    'ai-assistant.reloadMcp': () => c.mcp.reload(),
+    'ai-assistant.clearMcpInputs': async () => {
+      await clearStoredInputs(context, c.mcp);
+      void vscode.window.showInformationMessage('CodePilot: stored MCP input values cleared. Restart servers to enter them again.');
+    },
+    'ai-assistant.compactChat': async () => {
+      await chatView.reveal();
+      await c.compact(true);
+    },
+    'ai-assistant.exportChat': () => c.exportSession(),
+    'ai-assistant.openScratchFolder': () => c.openScratchFolder(),
+    'ai-assistant.index.downloadModel': () => pickEmbeddingModelToPull(c),
+    'ai-assistant.index.confirm': () => index.current?.confirmLarge(),
+    'ai-assistant.index.retry': () => index.restart(),
+    'ai-assistant.showJobs': () => showJobs(c.jobs),
+    'ai-assistant.index.enable': () => enableIndex(c, index),
+    'ai-assistant.index.disable': () => index.setEnabled(false),
+    'ai-assistant.index.rebuild': () => index.rebuild(),
+    'ai-assistant.refreshModels': () => c.refreshModels(),
+    'ai-assistant.stopGeneration': () => c.stop(),
+    'ai-assistant.openSettings': () =>
+      vscode.commands.executeCommand('workbench.action.openSettings', '@ext:nishant-vscode-ext.code-pilot'),
+    'ai-assistant.showLogs': () => logger.channel.show(),
+    'ai-assistant.toggleInlineSuggestions': async () => {
+      const enabled = !config.get().inline.enabled;
+      await config.update('inline.enabled', enabled);
+      void vscode.window.showInformationMessage(`CodePilot inline suggestions ${enabled ? 'enabled' : 'disabled'}`);
+    },
+    'ai-assistant.explainCode': () => runCodeAction('explain'),
+    'ai-assistant.refactorCode': () => runCodeAction('refactor'),
+    'ai-assistant.documentCode': () => runCodeAction('doc'),
+    'ai-assistant.writeTests': () => runCodeAction('tests'),
+    'ai-assistant.fixCode': async (uri?: unknown, range?: unknown) => {
+      if (uri instanceof vscode.Uri && range instanceof vscode.Range) {
+        await selectForFix(uri, range);
+      }
+      await runCodeAction('fix');
+    },
+    'ai-assistant.addSelectionToChat': async () => {
+      const editor = vscode.window.activeTextEditor;
+      if (!editor || editor.selection.isEmpty) {
+        return;
+      }
+      const file = vscode.workspace.asRelativePath(editor.document.uri);
+      const sel = editor.selection;
+      await chatView.reveal();
+      c.prefill(
+        `\`${file}\` lines ${sel.start.line + 1}-${sel.end.line + 1}:\n\`\`\`${editor.document.languageId}\n${editor.document.getText(sel)}\n\`\`\`\n`,
+        false
+      );
+    },
+  };
+
+  // v1 command ids kept as aliases so existing keybindings keep working (remove in 2.1).
+  const aliases: Record<string, string> = {
+    'ai-assistant.askOllama': 'ai-assistant.openChat',
+    'ai-assistant.configureOllama': 'ai-assistant.openSettings',
+  };
+
+  for (const [id, fn] of Object.entries(commands)) {
+    context.subscriptions.push(vscode.commands.registerCommand(id, fn));
+  }
+  for (const [legacy, target] of Object.entries(aliases)) {
+    context.subscriptions.push(vscode.commands.registerCommand(legacy, () => commands[target]()));
+  }
+
+  context.subscriptions.push(
+    vscode.commands.registerCommand('ai-assistant.setBraveKey', async () => {
+      const key = await vscode.window.showInputBox({
+        title: 'Brave Search API key',
+        prompt: 'Get one at https://brave.com/search/api — stored in VS Code secret storage. Leave empty to remove.',
+        password: true,
+        ignoreFocusOut: true,
+      });
+      if (key !== undefined) {
+        await c.setBraveKey(key.trim());
+        if (key.trim()) {
+          await config.update('web.searchProvider', 'brave');
+        }
+      }
+    }),
+    vscode.commands.registerCommand('ai-assistant.setApiKey', async () => {
+      const key = await vscode.window.showInputBox({
+        title: 'API key for the OpenAI-compatible provider',
+        prompt: 'Stored in VS Code secret storage. Leave empty to remove the key.',
+        password: true,
+        ignoreFocusOut: true,
+      });
+      if (key !== undefined) {
+        await c.setApiKey(key.trim());
+      }
+    })
+  );
+
+  void controller.init().catch(err => logger.error(`Init failed: ${(err as Error).message}`));
 }
 
-export function deactivate() {
-  // Make sure to abort any pending requests on extension deactivation
-  const ollamaClient = new OllamaClient();
-  ollamaClient.abortAllRequests();
+export function deactivate(): void {
+  controller?.stop();
 }

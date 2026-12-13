@@ -1,0 +1,144 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: Checks (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+          check-latest: true
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run lint -- --max-warnings 0
+      - run: npm run format:check
+      - run: npm run test:unit
+      - run: npm run package
+
+  integration:
+    name: Integration tests (VS Code)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+          check-latest: true
+          cache: npm
+      - run: npm ci
+      - run: xvfb-run -a npm test
+
+  # One .vsix per VS Code platform. They differ only in the native @napi-rs/canvas binary
+  # (PDF page rendering, see src/core/documents/pdf.ts); the Marketplace serves each user the
+  # package for their platform. All are built on Linux: the binary for the target is swapped in.
+  # An odd minor version (2.1.x) is a pre-release, an even one (2.2.x) a stable release: the
+  # Marketplace has no 2.0.0-beta style versions, and pre-release users opt in per extension.
+  package:
+    name: Package (${{ matrix.target }})
+    needs: check
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { target: win32-x64, canvas: win32-x64-msvc }
+          - { target: win32-arm64, canvas: win32-arm64-msvc }
+          - { target: linux-x64, canvas: linux-x64-gnu }
+          - { target: linux-arm64, canvas: linux-arm64-gnu }
+          - { target: linux-armhf, canvas: linux-arm-gnueabihf }
+          - { target: alpine-x64, canvas: linux-x64-musl }
+          - { target: alpine-arm64, canvas: linux-arm64-musl }
+          - { target: darwin-x64, canvas: darwin-x64 }
+          - { target: darwin-arm64, canvas: darwin-arm64 }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+          check-latest: true
+          cache: npm
+      - run: npm ci
+      - name: Use the @napi-rs/canvas binary for ${{ matrix.target }}
+        run: |
+          set -euo pipefail
+          version=$(node -p "require('@napi-rs/canvas/package.json').version")
+          pkg="@napi-rs/canvas-${{ matrix.canvas }}"
+          # drop the build machine's binary, add the target's (same version as @napi-rs/canvas)
+          rm -rf node_modules/@napi-rs/canvas-*/
+          mkdir -p "node_modules/$pkg"
+          npm pack "$pkg@$version" --pack-destination "$RUNNER_TEMP" --silent
+          tar -xzf "$RUNNER_TEMP/napi-rs-canvas-${{ matrix.canvas }}-$version.tgz" -C "node_modules/$pkg" --strip-components=1
+          ls -l node_modules/$pkg/*.node
+      - name: Pre-release or stable
+        id: channel
+        run: |
+          minor=$(node -p "require('./package.json').version.split('.')[1]")
+          if [ $((minor % 2)) -eq 1 ]; then echo "flag=--pre-release" >> "$GITHUB_OUTPUT"; fi
+      - run: npx vsce package ${{ steps.channel.outputs.flag }} --target ${{ matrix.target }} --out codepilot-${{ matrix.target }}.vsix
+      - name: Check the package contains exactly one canvas binary, the target's
+        run: |
+          set -euo pipefail
+          binaries=$(unzip -Z1 codepilot-${{ matrix.target }}.vsix | grep -E 'canvas-[^/]+/.*\.node$')
+          echo "$binaries"
+          test "$(echo "$binaries" | wc -l)" -eq 1
+          echo "$binaries" | grep -q "canvas-${{ matrix.canvas }}/"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: codepilot-${{ matrix.target }}
+          path: codepilot-${{ matrix.target }}.vsix
+
+  # Runs for a version tag (git tag v2.1.0 && git push origin v2.1.0) once everything above passed.
+  # Signs in with trusted publishing (OIDC), no token: the publisher's Marketplace policy trusts this
+  # repository's ci.yml in the `marketplace` environment, so renaming either breaks publishing.
+  publish:
+    name: Publish to the Marketplace
+    needs: [check, integration, package]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    environment: marketplace
+    permissions:
+      contents: read
+      id-token: write # lets vsce request the GitHub OIDC token the Marketplace exchanges for a session
+    steps:
+      - uses: actions/checkout@v4
+      - name: The tag must match the version in package.json
+        run: |
+          version=$(node -p "require('./package.json').version")
+          test "${GITHUB_REF_NAME}" = "v${version}" || { echo "Tag ${GITHUB_REF_NAME} does not match package.json version ${version}"; exit 1; }
+      - uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+          check-latest: true
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: codepilot-*
+          merge-multiple: true
+          path: vsix
+      - name: Pre-release or stable
+        id: channel
+        run: |
+          minor=$(node -p "require('./package.json').version.split('.')[1]")
+          if [ $((minor % 2)) -eq 1 ]; then echo "flag=--pre-release" >> "$GITHUB_OUTPUT"; fi
+      # --oidc needs vsce 4.1 or newer (4.0 sent the token with the wrong auth scheme)
+      - run: npx --yes @vscode/vsce@^4.1.1 publish --oidc ${{ steps.channel.outputs.flag }} --packagePath vsix/*.vsix

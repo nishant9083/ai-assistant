@@ -3,3 +3,10 @@ dist
 node_modules
 .vscode-test/
 *.vsix
+
+# internal planning notes (not tracked)
+docs/development/upgrade-plan.md
+
+# Python bytecode (from running the built-in skills' scripts)
+__pycache__/
+*.pyc

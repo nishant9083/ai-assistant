@@ -1,28 +1,33 @@
 {
   "name": "code-pilot",
   "displayName": "CodePilot AI Assistant",
-  "description": "A powerful AI coding assistant powered by Ollama models",
-  "version": "1.0.0",
+  "description": "Local-first AI coding agent for VS Code: chat, plan and implement changes with models running on your machine (Ollama, LM Studio, OpenAI-compatible).",
+  "version": "2.1.0",
   "publisher": "nishant-vscode-ext",
   "license": "MIT",
   "engines": {
     "vscode": "^1.98.0"
   },
   "categories": [
-    "Other",
+    "AI",
+    "Chat",
     "Programming Languages",
     "Machine Learning",
-    "Education"
+    "Other"
   ],
   "keywords": [
     "ai",
+    "agent",
     "assistant",
     "codepilot",
     "ollama",
+    "lm studio",
+    "local llm",
     "llm",
     "chat",
     "copilot",
-    "code"
+    "mcp",
+    "code completion"
   ],
   "icon": "resources/bot128.png",
   "repository": {
@@ -30,62 +35,232 @@
     "url": "https://github.com/nishant9083/ai-assistant"
   },
   "activationEvents": [
-    "onStartupFinished",
-    "onLanguage"
+    "onStartupFinished"
   ],
   "main": "./dist/extension.js",
-  "files": [],
   "contributes": {
+    "icons": {
+      "codepilot-bot": {
+        "description": "CodePilot",
+        "default": {
+          "fontPath": "resources/codepilot.ttf",
+          "fontCharacter": "\\E000"
+        }
+      }
+    },
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "codepilot",
+          "title": "CodePilot",
+          "icon": "resources/bot.svg"
+        }
+      ]
+    },
+    "views": {
+      "codepilot": [
+        {
+          "type": "webview",
+          "id": "codepilot.chatView",
+          "name": "Chat"
+        }
+      ]
+    },
     "commands": [
       {
-        "command": "ai-assistant.askOllama",
-        "title": "CodePilot: Chat"
+        "command": "ai-assistant.openChat",
+        "title": "Open Chat",
+        "category": "CodePilot",
+        "icon": "$(codepilot-bot)"
       },
       {
-        "command": "ai-assistant.toggleInlineSuggestions",
-        "title": "CodePilot: Toggle Inline Suggestions"
+        "command": "ai-assistant.newChat",
+        "title": "New Chat",
+        "category": "CodePilot",
+        "icon": "$(add)"
       },
       {
-        "command": "ai-assistant.configureOllama",
-        "title": "CodePilot: Configure"
+        "command": "ai-assistant.showHistory",
+        "title": "Chat History",
+        "category": "CodePilot",
+        "icon": "$(history)"
+      },
+      {
+        "command": "ai-assistant.compactChat",
+        "title": "Compact Chat (summarize older messages)",
+        "category": "CodePilot",
+        "icon": "$(fold)"
+      },
+      {
+        "command": "ai-assistant.exportChat",
+        "title": "Export Chat as Markdown",
+        "category": "CodePilot",
+        "icon": "$(export)"
+      },
+      {
+        "command": "ai-assistant.openScratchFolder",
+        "title": "Open Scratch Folder",
+        "category": "CodePilot",
+        "icon": "$(folder-opened)"
+      },
+      {
+        "command": "ai-assistant.showJobs",
+        "title": "Show Background Jobs",
+        "category": "CodePilot"
+      },
+      {
+        "command": "ai-assistant.index.downloadModel",
+        "title": "Download an Embedding Model for the Workspace Index…",
+        "category": "CodePilot"
+      },
+      {
+        "command": "ai-assistant.index.confirm",
+        "title": "Index This Large Workspace",
+        "category": "CodePilot"
+      },
+      {
+        "command": "ai-assistant.index.retry",
+        "title": "Retry Workspace Indexing",
+        "category": "CodePilot"
+      },
+      {
+        "command": "ai-assistant.index.enable",
+        "title": "Enable Workspace Index (semantic search)",
+        "category": "CodePilot"
+      },
+      {
+        "command": "ai-assistant.index.disable",
+        "title": "Disable Workspace Index",
+        "category": "CodePilot"
+      },
+      {
+        "command": "ai-assistant.index.rebuild",
+        "title": "Rebuild Workspace Index",
+        "category": "CodePilot"
       },
       {
         "command": "ai-assistant.selectModel",
-        "title": "CodePilot: Select AI Model"
+        "title": "Select Model",
+        "category": "CodePilot",
+        "icon": "$(codepilot-bot)"
       },
       {
-        "command": "ai-assistant.explainCode",
-        "title": "CodePilot: Explain Code"
+        "command": "ai-assistant.refreshModels",
+        "title": "Refresh Models",
+        "category": "CodePilot",
+        "icon": "$(refresh)"
       },
       {
-        "command": "ai-assistant.refactorCode",
-        "title": "CodePilot: Refactor Code"
-      },
-      {
-        "command": "ai-assistant.documentCode",
-        "title": "CodePilot: Document Code"
-      },
-      {
-        "command": "ai-assistant.selectContextFiles",
-        "title": "CodePilot: Select Files for Context"
+        "command": "ai-assistant.pullModel",
+        "title": "Download Model…",
+        "category": "CodePilot",
+        "icon": "$(cloud-download)"
       },
       {
         "command": "ai-assistant.stopGeneration",
-        "title": "CodePilot: Stop AI Generation",
+        "title": "Stop Generation",
+        "category": "CodePilot",
         "icon": "$(debug-stop)"
+      },
+      {
+        "command": "ai-assistant.openSettings",
+        "title": "Open Settings",
+        "category": "CodePilot",
+        "icon": "$(settings-gear)"
+      },
+      {
+        "command": "ai-assistant.showLogs",
+        "title": "Show Logs",
+        "category": "CodePilot",
+        "icon": "$(output)"
+      },
+      {
+        "command": "ai-assistant.toggleInlineSuggestions",
+        "title": "Toggle Inline Suggestions",
+        "category": "CodePilot"
+      },
+      {
+        "command": "ai-assistant.explainCode",
+        "title": "Explain Code",
+        "category": "CodePilot"
+      },
+      {
+        "command": "ai-assistant.refactorCode",
+        "title": "Refactor Code",
+        "category": "CodePilot"
+      },
+      {
+        "command": "ai-assistant.documentCode",
+        "title": "Document Code",
+        "category": "CodePilot"
+      },
+      {
+        "command": "ai-assistant.addSelectionToChat",
+        "title": "Add Selection to Chat",
+        "category": "CodePilot"
+      },
+      {
+        "command": "ai-assistant.askOllama",
+        "title": "Chat (legacy)",
+        "category": "CodePilot"
+      },
+      {
+        "command": "ai-assistant.configureOllama",
+        "title": "Configure (legacy)",
+        "category": "CodePilot"
+      },
+      {
+        "command": "ai-assistant.showMcp",
+        "title": "MCP Servers",
+        "category": "CodePilot",
+        "icon": "$(plug)"
+      },
+      {
+        "command": "ai-assistant.openMcpConfig",
+        "title": "Add / Edit MCP Servers",
+        "category": "CodePilot"
+      },
+      {
+        "command": "ai-assistant.reloadMcp",
+        "title": "Reload MCP Servers",
+        "category": "CodePilot"
+      },
+      {
+        "command": "ai-assistant.clearMcpInputs",
+        "title": "Clear Stored MCP Input Values",
+        "category": "CodePilot"
+      },
+      {
+        "command": "ai-assistant.writeTests",
+        "title": "Write Tests",
+        "category": "CodePilot"
+      },
+      {
+        "command": "ai-assistant.fixCode",
+        "title": "Fix with CodePilot",
+        "category": "CodePilot"
+      },
+      {
+        "command": "ai-assistant.setApiKey",
+        "title": "Set API Key (OpenAI-compatible provider)",
+        "category": "CodePilot"
+      },
+      {
+        "command": "ai-assistant.setBraveKey",
+        "title": "Set Brave Search API Key",
+        "category": "CodePilot"
       }
     ],
-    "keybindings":[
+    "keybindings": [
+      {
+        "command": "ai-assistant.openChat",
+        "key": "ctrl+alt+a",
+        "mac": "cmd+alt+a"
+      },
       {
         "command": "ai-assistant.selectModel",
         "key": "ctrl+alt+s",
         "mac": "cmd+alt+s",
-        "when": "editorTextFocus"
-      },
-      {
-        "command": "ai-assistant.askOllama",
-        "key": "ctrl+alt+a",
-        "mac": "cmd+alt+a",
         "when": "editorTextFocus"
       },
       {
@@ -111,85 +286,681 @@
         "key": "ctrl+alt+d",
         "mac": "cmd+alt+d",
         "when": "editorHasSelection"
+      },
+      {
+        "command": "ai-assistant.addSelectionToChat",
+        "key": "ctrl+alt+l",
+        "mac": "cmd+alt+l",
+        "when": "editorHasSelection"
       }
     ],
     "menus": {
+      "view/title": [
+        {
+          "command": "ai-assistant.newChat",
+          "when": "view == codepilot.chatView",
+          "group": "navigation@1"
+        },
+        {
+          "command": "ai-assistant.showHistory",
+          "when": "view == codepilot.chatView",
+          "group": "navigation@2"
+        },
+        {
+          "command": "ai-assistant.selectModel",
+          "when": "view == codepilot.chatView",
+          "group": "1_model@1"
+        },
+        {
+          "command": "ai-assistant.refreshModels",
+          "when": "view == codepilot.chatView",
+          "group": "1_model@2"
+        },
+        {
+          "command": "ai-assistant.pullModel",
+          "when": "view == codepilot.chatView",
+          "group": "1_model@3"
+        },
+        {
+          "command": "ai-assistant.openSettings",
+          "when": "view == codepilot.chatView",
+          "group": "2_settings@1"
+        },
+        {
+          "command": "ai-assistant.showLogs",
+          "when": "view == codepilot.chatView",
+          "group": "2_settings@2"
+        },
+        {
+          "command": "ai-assistant.exportChat",
+          "when": "view == codepilot.chatView",
+          "group": "1_chat@1"
+        },
+        {
+          "command": "ai-assistant.openScratchFolder",
+          "when": "view == codepilot.chatView",
+          "group": "1_chat@2"
+        },
+        {
+          "command": "ai-assistant.compactChat",
+          "when": "view == codepilot.chatView",
+          "group": "1_chat@2"
+        },
+        {
+          "command": "ai-assistant.showMcp",
+          "when": "view == codepilot.chatView",
+          "group": "navigation@3"
+        }
+      ],
       "editor/context": [
         {
-          "when": "editorHasSelection",
+          "submenu": "codepilot.editor",
+          "group": "1_codepilot",
+          "when": "editorTextFocus"
+        }
+      ],
+      "codepilot.editor": [
+        {
+          "command": "ai-assistant.addSelectionToChat",
+          "group": "1@1"
+        },
+        {
           "command": "ai-assistant.explainCode",
-          "group": "ai-assistant"
+          "group": "2@1"
         },
         {
-          "when": "editorHasSelection",
           "command": "ai-assistant.refactorCode",
-          "group": "ai-assistant"
+          "group": "2@2"
         },
         {
-          "when": "editorHasSelection",
           "command": "ai-assistant.documentCode",
-          "group": "ai-assistant"
+          "group": "2@3"
+        },
+        {
+          "command": "ai-assistant.writeTests",
+          "group": "2@4"
+        },
+        {
+          "command": "ai-assistant.fixCode",
+          "group": "2@5"
+        }
+      ],
+      "commandPalette": [
+        {
+          "command": "ai-assistant.askOllama",
+          "when": "false"
+        },
+        {
+          "command": "ai-assistant.configureOllama",
+          "when": "false"
+        },
+        {
+          "command": "ai-assistant.explainCode",
+          "when": "editorHasSelection"
+        },
+        {
+          "command": "ai-assistant.refactorCode",
+          "when": "editorHasSelection"
+        },
+        {
+          "command": "ai-assistant.documentCode",
+          "when": "editorHasSelection"
+        },
+        {
+          "command": "ai-assistant.addSelectionToChat",
+          "when": "editorHasSelection"
+        },
+        {
+          "command": "ai-assistant.writeTests",
+          "when": "editorHasSelection"
         }
       ]
     },
-    "configuration": {
-      "title": "CodePilot",
-      "properties": {
-        "ai-assistant.ollamaServerUrl": {
-          "type": "string",
-          "default": "http://localhost:11434",
-          "description": "URL of the Ollama server"
-        },
-        "ai-assistant.defaultModel": {
-          "type": "string",
-          "default": "gemma3:1b",
-          "description": "Default Ollama model to use"
-        },
-        "ai-assistant.chatHistoryEnabled": {
-          "type": "boolean",
-          "default": true,
-          "description": "Enable chat history storage"
-        },
-        "ai-assistant.maxChatsToKeep": {
-          "type": "number",
-          "default": 50,
-          "description": "Maximum number of chat histories to keep"
-        },
-        "ai-assistant.autoAssociateWorkspaces": {
-          "type": "boolean",
-          "default": true,
-          "description": "Automatically associate chats with the current workspace"
+    "submenus": [
+      {
+        "id": "codepilot.editor",
+        "label": "CodePilot"
+      }
+    ],
+    "configuration": [
+      {
+        "title": "Provider",
+        "order": 1,
+        "properties": {
+          "ai-assistant.providers.active": {
+            "type": "string",
+            "enum": [
+              "ollama",
+              "openai-compatible"
+            ],
+            "enumDescriptions": [
+              "Ollama (recommended for local models)",
+              "Any OpenAI-compatible server: LM Studio, llama.cpp, vLLM, Jan, LocalAI, or a hosted API"
+            ],
+            "default": "ollama",
+            "description": "Which model server CodePilot talks to.",
+            "order": 0
+          },
+          "ai-assistant.providers.ollama.baseUrl": {
+            "type": "string",
+            "default": "http://localhost:11434",
+            "description": "URL of the Ollama server."
+          },
+          "ai-assistant.providers.openaiCompatible.baseUrl": {
+            "type": "string",
+            "default": "http://localhost:1234/v1",
+            "markdownDescription": "Base URL of the OpenAI-compatible API (ending in `/v1`). LM Studio: `http://localhost:1234/v1`, llama.cpp: `http://localhost:8080/v1`. Set an API key with **CodePilot: Set API Key**."
+          },
+          "ai-assistant.providers.openaiCompatible.name": {
+            "type": "string",
+            "default": "LM Studio",
+            "description": "Display name for the OpenAI-compatible server."
+          }
+        }
+      },
+      {
+        "title": "Models",
+        "order": 2,
+        "properties": {
+          "ai-assistant.models.chat": {
+            "type": "string",
+            "default": "",
+            "markdownDescription": "Model used for chat and the agent. Empty = pick automatically (prefers local models with tool support). Change it quickly with **CodePilot: Select Model**."
+          },
+          "ai-assistant.models.completion": {
+            "type": "string",
+            "default": "",
+            "markdownDescription": "Model for inline completions. Empty = use the chat model. Models with fill-in-the-middle support (e.g. `qwen2.5-coder`) work best."
+          },
+          "ai-assistant.models.utility": {
+            "type": "string",
+            "default": "",
+            "markdownDescription": "Small, fast model for chat titles, summaries and risk checks. Empty = use the chat model."
+          },
+          "ai-assistant.models.embedding": {
+            "type": "string",
+            "default": "",
+            "examples": [
+              "embeddinggemma",
+              "nomic-embed-text",
+              "qwen3-embedding:0.6b"
+            ],
+            "markdownDescription": "Embedding model for the workspace index (semantic code search). Empty = the first embedding model installed on the server. Changing it rebuilds the index."
+          },
+          "ai-assistant.models.overrides": {
+            "type": "object",
+            "default": {},
+            "markdownDescription": "Override detected capabilities per model, e.g. `{\"my-model:latest\": {\"tools\": true, \"contextLength\": 32768}}`.",
+            "additionalProperties": {
+              "type": "object",
+              "properties": {
+                "tools": {
+                  "type": "boolean"
+                },
+                "vision": {
+                  "type": "boolean"
+                },
+                "thinking": {
+                  "type": "boolean"
+                },
+                "insert": {
+                  "type": "boolean"
+                },
+                "contextLength": {
+                  "type": "number"
+                }
+              }
+            }
+          }
+        }
+      },
+      {
+        "title": "Chat",
+        "order": 3,
+        "properties": {
+          "ai-assistant.chat.temperature": {
+            "type": "number",
+            "default": 0.4,
+            "minimum": 0,
+            "maximum": 2,
+            "description": "Sampling temperature for chat."
+          },
+          "ai-assistant.chat.showThinking": {
+            "type": "boolean",
+            "default": true,
+            "description": "Show the reasoning of thinking models (collapsed)."
+          },
+          "ai-assistant.context.maxContextTokens": {
+            "type": "number",
+            "default": 0,
+            "minimum": 0,
+            "markdownDescription": "Context window to request from the model. `0` = automatic, based on the model limit and whether it runs on GPU, partially offloaded, or CPU. A size set for one model in the model picker (`#ai-assistant.context.perModel#`) takes precedence."
+          },
+          "ai-assistant.context.perModel": {
+            "type": "object",
+            "default": {},
+            "additionalProperties": {
+              "type": "number",
+              "minimum": 2048
+            },
+            "markdownDescription": "Context window per model, overriding `#ai-assistant.context.maxContextTokens#`, e.g. `{\"qwen3:8b\": 32768}`. Easiest to set from the model picker in the chat view. Capped at the model's own limit."
+          },
+          "ai-assistant.history.maxSessions": {
+            "type": "number",
+            "default": 100,
+            "minimum": 1,
+            "description": "Maximum number of chat sessions to keep."
+          },
+          "ai-assistant.context.autoCompact": {
+            "type": "boolean",
+            "default": true,
+            "description": "When a conversation gets close to the model's context window, summarize older messages automatically instead of dropping them."
+          },
+          "ai-assistant.context.projectRules": {
+            "type": "boolean",
+            "default": true,
+            "markdownDescription": "Include project instruction files in every request: `AGENTS.md`, `CODEPILOT.md`, `.codepilot/rules.md`, `CLAUDE.md`, `.github/copilot-instructions.md`, `.cursorrules`, plus your personal `~/.codepilot/rules.md`."
+          }
+        }
+      },
+      {
+        "title": "Agent",
+        "order": 3.5,
+        "properties": {
+          "ai-assistant.agent.defaultMode": {
+            "type": "string",
+            "enum": [
+              "ask",
+              "plan",
+              "agent"
+            ],
+            "enumDescriptions": [
+              "Questions about code; read-only tools when the model supports them",
+              "Investigate the codebase and produce a step-by-step plan",
+              "Work through tasks autonomously with tools"
+            ],
+            "default": "agent",
+            "description": "Mode used for new chats. Plan and Agent need a model with tool support (or compat tool calling)."
+          },
+          "ai-assistant.agent.maxSteps": {
+            "type": "number",
+            "default": 0,
+            "minimum": 0,
+            "maximum": 200,
+            "markdownDescription": "Maximum model calls (tool steps) per turn before the agent pauses. `0` = automatic (12 on CPU, 25 otherwise)."
+          },
+          "ai-assistant.agent.compatToolCalling": {
+            "type": "boolean",
+            "default": false,
+            "markdownDescription": "**Experimental.** Allow Plan and Agent modes on models without native tool support by describing tools in the prompt and parsing `<tool_call>` blocks from the reply. Reliability depends heavily on the model."
+          },
+          "ai-assistant.agent.toolSearch": {
+            "type": "boolean",
+            "default": true,
+            "markdownDescription": "Send code-navigation and MCP tools to the model only when it loads them with `tool_search` (each is listed in one line instead). Saves context with every request, which matters most for small local models and many MCP tools. When off, all tools are sent every time."
+          },
+          "ai-assistant.agent.builtins": {
+            "type": "boolean",
+            "default": true,
+            "markdownDescription": "Offer CodePilot's built-in [skills and agents](https://github.com/nishant9083/ai-assistant/blob/main/docs/customization.md#built-in-skills-and-agents) (debugging, code review, tests, refactoring, research, …). Your own skills and agents with the same name replace them."
+          },
+          "ai-assistant.agent.disabledBuiltins": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "default": [],
+            "markdownDescription": "Names of built-in skills and agents to switch off, e.g. `[\"researcher\", \"performance\"]`."
+          }
+        }
+      },
+      {
+        "title": "Permissions",
+        "order": 3.6,
+        "properties": {
+          "ai-assistant.permissions.mode": {
+            "type": "string",
+            "enum": [
+              "manual",
+              "auto",
+              "custom"
+            ],
+            "enumDescriptions": [
+              "Ask before every file change and command",
+              "Apply edits inside the workspace and run commands judged safe automatically; ask for risky ones",
+              "Only actions matching allow rules run automatically; everything else asks"
+            ],
+            "default": "manual",
+            "description": "How the agent's actions are approved."
+          },
+          "ai-assistant.permissions.allow": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "default": [],
+            "markdownDescription": "Rules for actions that run without asking, e.g. `run_command(npm test*)`, `edit_file(src/**)`, `read_file`. Applies in every mode. Rules can also be placed in `.codepilot/settings.json` under `permissions`."
+          },
+          "ai-assistant.permissions.ask": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "default": [],
+            "markdownDescription": "Rules for actions that always ask, even in Auto mode, e.g. `run_command(git commit*)`."
+          },
+          "ai-assistant.permissions.deny": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "default": [],
+            "markdownDescription": "Rules for actions that are always blocked, e.g. `run_command(git push*)`, `read_file(**/.env*)`. Deny rules win over everything."
+          },
+          "ai-assistant.permissions.autoAllowReads": {
+            "type": "boolean",
+            "default": true,
+            "description": "In Manual mode, let the agent read and search workspace files without asking."
+          },
+          "ai-assistant.permissions.modelClassifier": {
+            "type": "boolean",
+            "default": true,
+            "markdownDescription": "In Auto mode, ask a model (`#ai-assistant.models.utility#` or the chat model) whether commands the built-in rules can't classify are safe. When off, such commands always ask."
+          },
+          "ai-assistant.commands.timeoutSeconds": {
+            "type": "number",
+            "default": 120,
+            "minimum": 1,
+            "maximum": 1800,
+            "description": "Agent commands still running after this many seconds are moved to the background (see /jobs), not killed."
+          },
+          "ai-assistant.commands.activateEnvironments": {
+            "type": "boolean",
+            "default": true,
+            "markdownDescription": "Activate the workspace's language environments in every agent command, whichever shell it uses: a Python virtual environment or conda environment in `.venv`, `venv`, `env`, `.env` or `.conda`, and `node_modules/.bin`. Done with environment variables and `PATH`, like the activate scripts."
+          },
+          "ai-assistant.commands.shell": {
+            "type": "string",
+            "default": "auto",
+            "examples": [
+              "auto",
+              "gitbash",
+              "bash",
+              "zsh",
+              "sh",
+              "fish",
+              "pwsh",
+              "powershell",
+              "cmd",
+              "C:\\Program Files\\Git\\bin\\bash.exe",
+              "/bin/zsh"
+            ],
+            "markdownDescription": "Default shell for the agent's `run_command` tool. The model is told every shell installed on this machine and may pick another one per command; this one is used when it doesn't choose.\n\n- `auto` (default): **Windows** — Git Bash → PowerShell 7 (`pwsh`) → Windows PowerShell → `cmd`; **macOS / Linux** — `bash` → `zsh` → `pwsh` → `sh`.\n- A name: `gitbash`, `bash`, `zsh`, `sh`, `fish`, `pwsh`, `powershell`, `cmd`.\n- A full path to one of those executables, e.g. `C:\\Program Files\\Git\\bin\\bash.exe` or `/opt/homebrew/bin/bash`.\n\nIf the configured shell isn't found, `auto` is used and a warning is logged. WSL's `bash.exe` is never picked automatically."
+          }
+        }
+      },
+      {
+        "title": "Workspace index",
+        "order": 3.62,
+        "properties": {
+          "ai-assistant.index.exclude": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "default": [],
+            "examples": [
+              [
+                "fixtures/",
+                "**/*.generated.ts"
+              ]
+            ],
+            "markdownDescription": "Files and folders the workspace index skips, as `.gitignore` patterns, in addition to `.gitignore`, `#files.exclude#`, dependency and build folders, lockfiles and minified files. The index is turned on per workspace from the CodePilot status bar menu."
+          },
+          "ai-assistant.index.maxFileSizeKb": {
+            "type": "number",
+            "default": 512,
+            "minimum": 1,
+            "markdownDescription": "Files larger than this (in KB) are not indexed."
+          }
+        }
+      },
+      {
+        "title": "Web",
+        "order": 3.65,
+        "properties": {
+          "ai-assistant.web.enabled": {
+            "type": "boolean",
+            "default": true,
+            "markdownDescription": "Let the model search the web (`web_search`) and read public pages (`web_fetch`). Queries are sent to the selected search provider."
+          },
+          "ai-assistant.web.searchProvider": {
+            "type": "string",
+            "enum": [
+              "duckduckgo",
+              "searxng",
+              "brave"
+            ],
+            "enumDescriptions": [
+              "DuckDuckGo — no setup (may rate-limit heavy use)",
+              "Your own SearXNG instance (private; set the URL below)",
+              "Brave Search API (needs an API key: CodePilot: Set Brave Search API Key)"
+            ],
+            "default": "duckduckgo",
+            "description": "Search engine used by web_search."
+          },
+          "ai-assistant.web.searxngUrl": {
+            "type": "string",
+            "default": "",
+            "markdownDescription": "Base URL of a SearXNG instance, e.g. `http://localhost:8888`. The instance must allow the `json` output format."
+          }
+        }
+      },
+      {
+        "title": "MCP",
+        "order": 3.7,
+        "properties": {
+          "ai-assistant.mcp.enabled": {
+            "type": "boolean",
+            "default": true,
+            "description": "Connect to MCP servers and offer their tools to the agent."
+          },
+          "ai-assistant.mcp.servers": {
+            "type": "object",
+            "default": {},
+            "markdownDescription": "MCP servers defined in settings, in VS Code (`servers`) or Claude (`mcpServers`) format, e.g. `{\"fs\": {\"command\": \"npx\", \"args\": [\"-y\", \"@modelcontextprotocol/server-filesystem\", \".\"]}}`. Servers are also read from `.vscode/mcp.json`, `.mcp.json`, `.cursor/mcp.json`, `.codepilot/mcp.json`, `~/.codepilot/mcp.json` and your VS Code user MCP config."
+          },
+          "ai-assistant.mcp.disabledServers": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "default": [],
+            "description": "MCP servers that should not be started."
+          },
+          "ai-assistant.mcp.disabledTools": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "default": [],
+            "markdownDescription": "MCP tools hidden from the agent, as `server/tool`."
+          },
+          "ai-assistant.mcp.toolTimeoutSeconds": {
+            "type": "number",
+            "default": 120,
+            "minimum": 5,
+            "description": "Timeout for a single MCP tool call."
+          }
+        }
+      },
+      {
+        "title": "Inline Suggestions",
+        "order": 4,
+        "properties": {
+          "ai-assistant.inline.enabled": {
+            "type": "boolean",
+            "default": true,
+            "description": "Show AI inline code suggestions while typing."
+          },
+          "ai-assistant.inline.debounceMs": {
+            "type": "number",
+            "default": 350,
+            "minimum": 0,
+            "description": "Delay after typing before requesting a suggestion."
+          }
+        }
+      },
+      {
+        "title": "Deprecated",
+        "order": 99,
+        "properties": {
+          "ai-assistant.ollamaServerUrl": {
+            "type": "string",
+            "markdownDeprecationMessage": "Replaced by `#ai-assistant.providers.ollama.baseUrl#` (migrated automatically)."
+          },
+          "ai-assistant.defaultModel": {
+            "type": "string",
+            "markdownDeprecationMessage": "Replaced by `#ai-assistant.models.chat#` (migrated automatically)."
+          },
+          "ai-assistant.maxChatsToKeep": {
+            "type": "number",
+            "markdownDeprecationMessage": "Replaced by `#ai-assistant.history.maxSessions#` (migrated automatically)."
+          }
         }
       }
-    }
+    ],
+    "walkthroughs": [
+      {
+        "id": "codepilot.gettingStarted",
+        "title": "Get started with CodePilot",
+        "description": "Run a local AI coding agent in VS Code: connect a model server, download a model and start working.",
+        "steps": [
+          {
+            "id": "server",
+            "title": "Install and start Ollama",
+            "description": "CodePilot runs models on your machine. Install Ollama (or use LM Studio / any OpenAI-compatible server) and start it.\n[Download Ollama](https://ollama.com/download)\n[Check connection](command:ai-assistant.refreshModels)",
+            "media": {
+              "markdown": "resources/walkthrough/server.md"
+            },
+            "completionEvents": [
+              "onCommand:ai-assistant.refreshModels"
+            ]
+          },
+          {
+            "id": "model",
+            "title": "Download a model",
+            "description": "Pick a model sized for this machine. Models with tool support unlock Plan and Agent mode.\n[Download a model](command:ai-assistant.pullModel)\n[Select an installed model](command:ai-assistant.selectModel)",
+            "media": {
+              "markdown": "resources/walkthrough/model.md"
+            },
+            "completionEvents": [
+              "onCommand:ai-assistant.pullModel",
+              "onCommand:ai-assistant.selectModel"
+            ]
+          },
+          {
+            "id": "chat",
+            "title": "Open the chat",
+            "description": "Ask about your code, plan a change, or let the agent implement it.\n[Open chat](command:ai-assistant.openChat)",
+            "media": {
+              "markdown": "resources/walkthrough/chat.md"
+            },
+            "completionEvents": [
+              "onCommand:ai-assistant.openChat",
+              "onView:codepilot.chatView"
+            ]
+          },
+          {
+            "id": "permissions",
+            "title": "Decide what the agent may do",
+            "description": "Manual asks before every change and command; Auto only asks for risky ones; Custom follows your rules.\n[Permission settings](command:workbench.action.openSettings?%5B%22ai-assistant.permissions%22%5D)",
+            "media": {
+              "markdown": "resources/walkthrough/permissions.md"
+            },
+            "completionEvents": [
+              "onSettingChanged:ai-assistant.permissions.mode"
+            ]
+          },
+          {
+            "id": "customize",
+            "title": "Teach it about your project",
+            "description": "Add an AGENTS.md with your conventions, reusable prompts in .codepilot/prompts, and MCP servers for extra tools.\n[Add MCP servers](command:ai-assistant.openMcpConfig)",
+            "media": {
+              "markdown": "resources/walkthrough/customize.md"
+            }
+          }
+        ]
+      }
+    ]
   },
   "scripts": {
     "vscode:prepublish": "npm run package",
-    "compile": "webpack",
-    "watch": "webpack --watch",
-    "package": "webpack --mode production --devtool hidden-source-map",
+    "build:webview": "vite build --config webview-ui/vite.config.ts",
+    "watch:webview": "vite build --watch --config webview-ui/vite.config.ts",
+    "watch:extension": "webpack --watch",
+    "compile": "npm run build:webview && webpack",
+    "watch": "npm run build:webview && webpack --watch",
+    "package": "npm run build:webview && webpack --mode production --devtool hidden-source-map",
+    "typecheck": "tsc -p . --noEmit && tsc -p webview-ui --noEmit",
+    "lint": "eslint src webview-ui/src",
+    "lint:fix": "eslint src webview-ui/src --fix",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "check": "npm run typecheck && npm run lint -- --max-warnings 0 && npm run format:check && npm run test:unit",
+    "docs:settings": "node scripts/generate-settings-doc.mjs && prettier --write docs/settings.md",
     "compile-tests": "tsc -p . --outDir out",
     "watch-tests": "tsc -p . -w --outDir out",
     "pretest": "npm run compile-tests && npm run compile && npm run lint",
-    "lint": "eslint src",
-    "test": "vscode-test"
+    "test": "vscode-test",
+    "test:unit": "tsc -p . --outDir out && mocha --ui tdd \"out/test/core/**/*.test.js\"",
+    "vsix": "vsce package"
   },
   "devDependencies": {
     "@types/mocha": "^10.0.10",
     "@types/node": "20.x",
+    "@types/react": "^18.3.32",
+    "@types/react-dom": "^18.3.7",
     "@types/vscode": "^1.98.0",
     "@typescript-eslint/eslint-plugin": "^8.25.0",
     "@typescript-eslint/parser": "^8.25.0",
-    "@vscode/test-cli": "^0.0.10",
+    "@vitejs/plugin-react": "^4.7.0",
+    "@vscode/codicons": "^0.0.46-24",
+    "@vscode/test-cli": "^0.0.16",
     "@vscode/test-electron": "^2.4.1",
+    "@vscode/vsce": "^3.9.2",
+    "dompurify": "^3.5.0",
     "eslint": "^9.21.0",
+    "eslint-config-prettier": "^10.1.9",
+    "eslint-plugin-react-hooks": "^5.2.0",
+    "highlight.js": "^11.12.0",
+    "marked": "^15.0.12",
+    "pdf-lib": "^1.17.1",
+    "prettier": "^3.10.1",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
     "ts-loader": "^9.5.2",
     "typescript": "^5.7.3",
+    "vite": "^6.4.6",
     "webpack": "^5.98.0",
     "webpack-cli": "^6.0.1"
   },
   "dependencies": {
-    "axios": "^1.8.4",
-    "node-fetch": "^3.3.2"
-  }
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "@mozilla/readability": "^0.6.0",
+    "@napi-rs/canvas": "^1.2.1",
+    "@vscode/tree-sitter-wasm": "^0.3.1",
+    "linkedom": "^0.18.15",
+    "node-html-markdown": "^2.0.0",
+    "unpdf": "^2.2.3"
+  },
+  "homepage": "https://github.com/nishant9083/ai-assistant#readme",
+  "bugs": {
+    "url": "https://github.com/nishant9083/ai-assistant/issues"
+  },
+  "galleryBanner": {
+    "color": "#1e1e1e",
+    "theme": "dark"
+  },
+  "qna": "https://github.com/nishant9083/ai-assistant/discussions"
 }

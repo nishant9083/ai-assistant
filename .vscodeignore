@@ -1,24 +1,49 @@
+# Sources and build inputs (the extension ships the bundles in dist/)
+src/**
+webview-ui/**
+out/**
+scripts/**
+node_modules/**
+# except the native PDF page renderer, which can't be bundled (the binary for the build platform is included)
+!node_modules/@napi-rs/**
+# and the tree-sitter runtime with the grammars the index uses (loaded from disk, see src/core/index/treeSitter.ts)
+!node_modules/@vscode/tree-sitter-wasm/package.json
+!node_modules/@vscode/tree-sitter-wasm/LICENSE
+!node_modules/@vscode/tree-sitter-wasm/wasm/tree-sitter.js
+!node_modules/@vscode/tree-sitter-wasm/wasm/tree-sitter.wasm
+!node_modules/@vscode/tree-sitter-wasm/wasm/tree-sitter-{typescript,tsx,javascript,python,go,rust,java,c-sharp,cpp,ruby,php}.wasm
+webpack.config.js
+eslint.config.mjs
+**/tsconfig.json
+**/*.ts
+**/*.map
+
+# Tests and tooling
 .vscode/**
 .vscode-test/**
-src/**
-.gitignore
-.yarnrc
-webpack.config.js
-vsc-extension-quickstart.md
-**/tsconfig.json
-**/*.map
-**/*.ts
 **/.vscode-test.*
-out/test/**
-test/**
-.eslintrc.json
-eslint.config.mjs
-node_modules/**
-!node_modules/marked/**
-!node_modules/glob/**
-!node_modules/mocha/**
-.git/**
 .github/**
-screenshots/**
+.git/**
+.gitignore
+.gitattributes
+.editorconfig
+.prettierrc.json
+.prettierignore
+.yarnrc
+*.vsix
+
+# Docs for the website / contributors (README, CHANGELOG and LICENSE are packaged)
 docs/**
-examples/**
+CONTRIBUTING.md
+CODE_OF_CONDUCT.md
+SECURITY.md
+AGENTS.md
+
+# Unused images
+resources/image.png
+resources/bot.png
+resources/bot128_white.png
+
+# Python bytecode
+**/__pycache__/**
+**/*.pyc

@@ -1,0 +1,11 @@
+{
+  "printWidth": 140,
+  "singleQuote": true,
+  "arrowParens": "avoid",
+  "trailingComma": "es5",
+  "endOfLine": "lf",
+  "overrides": [
+    { "files": "*.md", "options": { "printWidth": 120, "proseWrap": "preserve" } },
+    { "files": ["package.json", "package-lock.json"], "options": { "printWidth": 80 } }
+  ]
+}
