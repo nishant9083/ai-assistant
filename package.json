@@ -2,7 +2,7 @@
   "name": "code-pilot",
   "displayName": "CodePilot AI Assistant",
   "description": "Local-first AI coding agent for VS Code: chat, plan and implement changes with models running on your machine (Ollama, LM Studio, OpenAI-compatible).",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "publisher": "nishant-vscode-ext",
   "license": "MIT",
   "engines": {

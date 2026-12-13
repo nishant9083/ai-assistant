@@ -1,6 +1,7 @@
 import { decodeEntities, htmlToText } from '../../util/htmlToText';
 import { Tool, ToolContext, ToolError, ToolResult, truncate } from '../types';
 import { formatBytes, IMAGE_FORMATS, MAX_IMAGE_BYTES, sniffImage } from '../../util/images';
+import { CODEPILOT_VERSION } from '../../version';
 
 export interface WebSearchConfig {
   provider: 'duckduckgo' | 'searxng' | 'brave';
@@ -15,7 +16,7 @@ export interface SearchResult {
   snippet: string;
 }
 
-const USER_AGENT = 'Mozilla/5.0 (compatible; CodePilot/2.0; +https://marketplace.visualstudio.com)';
+const USER_AGENT = `Mozilla/5.0 (compatible; CodePilot/${CODEPILOT_VERSION}; +https://marketplace.visualstudio.com)`;
 const FETCH_TIMEOUT_MS = 20_000;
 const MAX_BYTES = 3 * 1024 * 1024;
 

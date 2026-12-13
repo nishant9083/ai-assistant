@@ -52,6 +52,8 @@ jobs:
   # One .vsix per VS Code platform. They differ only in the native @napi-rs/canvas binary
   # (PDF page rendering, see src/core/documents/pdf.ts); the Marketplace serves each user the
   # package for their platform. All are built on Linux: the binary for the target is swapped in.
+  # An odd minor version (2.1.x) is a pre-release, an even one (2.2.x) a stable release: the
+  # Marketplace has no 2.0.0-beta style versions, and pre-release users opt in per extension.
   package:
     name: Package (${{ matrix.target }})
     needs: check
@@ -88,7 +90,12 @@ jobs:
           npm pack "$pkg@$version" --pack-destination "$RUNNER_TEMP" --silent
           tar -xzf "$RUNNER_TEMP/napi-rs-canvas-${{ matrix.canvas }}-$version.tgz" -C "node_modules/$pkg" --strip-components=1
           ls -l node_modules/$pkg/*.node
-      - run: npx vsce package --target ${{ matrix.target }} --out codepilot-${{ matrix.target }}.vsix
+      - name: Pre-release or stable
+        id: channel
+        run: |
+          minor=$(node -p "require('./package.json').version.split('.')[1]")
+          if [ $((minor % 2)) -eq 1 ]; then echo "flag=--pre-release" >> "$GITHUB_OUTPUT"; fi
+      - run: npx vsce package ${{ steps.channel.outputs.flag }} --target ${{ matrix.target }} --out codepilot-${{ matrix.target }}.vsix
       - name: Check the package contains exactly one canvas binary, the target's
         run: |
           set -euo pipefail
@@ -101,7 +108,7 @@ jobs:
           name: codepilot-${{ matrix.target }}
           path: codepilot-${{ matrix.target }}.vsix
 
-  # Runs for a version tag (git tag v2.0.0 && git push origin v2.0.0) once everything above passed.
+  # Runs for a version tag (git tag v2.1.0 && git push origin v2.1.0) once everything above passed.
   # Signs in with trusted publishing (OIDC), no token: the publisher's Marketplace policy trusts this
   # repository's ci.yml in the `marketplace` environment, so renaming either breaks publishing.
   publish:
@@ -128,5 +135,10 @@ jobs:
           pattern: codepilot-*
           merge-multiple: true
           path: vsix
+      - name: Pre-release or stable
+        id: channel
+        run: |
+          minor=$(node -p "require('./package.json').version.split('.')[1]")
+          if [ $((minor % 2)) -eq 1 ]; then echo "flag=--pre-release" >> "$GITHUB_OUTPUT"; fi
       # --oidc needs vsce 4.1 or newer (4.0 sent the token with the wrong auth scheme)
-      - run: npx --yes @vscode/vsce@^4.1.1 publish --oidc --packagePath vsix/*.vsix
+      - run: npx --yes @vscode/vsce@^4.1.1 publish --oidc ${{ steps.channel.outputs.flag }} --packagePath vsix/*.vsix

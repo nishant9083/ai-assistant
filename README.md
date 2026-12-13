@@ -92,7 +92,8 @@ Brave) can be turned off with `ai-assistant.web.enabled`. Keys are kept in VS Co
 
 ## Upgrading from 1.x
 
-Version 2 is a rewrite. Your settings are migrated automatically; chats saved by 1.x are not shown (their files are
+Version 2 is a rewrite, available as a **pre-release** for now: on CodePilot's page in the Extensions view, choose
+**Switch to Pre-Release Version**. (Switch back the same way.) Your settings are migrated automatically; chats saved by 1.x are not shown (their files are
 left untouched). See the [changelog](CHANGELOG.md) for everything that changed.
 
 ## Contributing

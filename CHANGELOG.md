@@ -2,9 +2,11 @@
 
 All notable changes to CodePilot are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/).
 
-## [2.0.0] - [Unreleased]
+## [2.1.0] - 2026-12-13 (pre-release)
 
-CodePilot 2 is a rewrite: from a chat window for Ollama into a local-first coding agent.
+CodePilot 2 is a rewrite: from a chat window for Ollama into a local-first coding agent. It is published as a
+**pre-release** first: in the Extensions view, choose **Switch to Pre-Release Version** on CodePilot to try it. The first
+stable 2.x release will be 2.2.0.
 
 ### Highlights
 

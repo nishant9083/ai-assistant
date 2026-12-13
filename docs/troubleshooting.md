@@ -77,7 +77,7 @@ Chats, checkpoints and model speed measurements live in the extension's global s
 
 Settings from 1.x are migrated automatically on first start (`ai-assistant.ollamaServerUrl` →
 `ai-assistant.providers.ollama.baseUrl`, `ai-assistant.defaultModel` → `ai-assistant.models.chat`,
-`ai-assistant.maxChatsToKeep` → `ai-assistant.history.maxSessions`). Chats from 1.x are not shown in 2.0; their files are
+`ai-assistant.maxChatsToKeep` → `ai-assistant.history.maxSessions`). Chats from 1.x are not shown in 2.x; their files are
 left untouched in the extension's storage folder. The prompt template picker from 1.x is replaced by slash commands and
 prompt files — see [Customizing](customization.md#prompt-commands).
 

@@ -125,10 +125,15 @@ Small PRs are reviewed fastest. For larger changes, open an issue or discussion 
 
 ## Releasing (maintainers)
 
-1. Update the version in `package.json` and move _Unreleased_ in `CHANGELOG.md` to the new version.
-2. `npm run check && npm test`, then `npm run vsix` and try the `.vsix` in a clean VS Code profile.
-3. Tag `vX.Y.Z` and push the tag (`git tag v2.0.0 && git push origin v2.0.0`). CI builds one `.vsix` per platform and,
-   when all checks pass, publishes them to the Marketplace (the `publish` job in `.github/workflows/ci.yml`).
+1. Pick the version: an **odd minor** version (`2.1.x`, `2.3.x`) is a **pre-release**, an **even** one (`2.2.x`) a
+   stable release. The Marketplace doesn't accept versions like `2.2.0-beta`; users opt in to pre-releases per
+   extension. Raise the patch number for each new pre-release, and keep stable versions above the pre-releases they
+   replace so pre-release users move to them.
+2. `npm version X.Y.Z --no-git-tag-version` and move _Unreleased_ in `CHANGELOG.md` to the new version.
+3. `npm run check && npm test`, then `npm run vsix` and try the `.vsix` in a clean VS Code profile.
+4. Tag `vX.Y.Z` and push the tag (`git tag v2.1.0 && git push origin v2.1.0`). CI builds one `.vsix` per platform and,
+   when all checks pass, publishes them to the Marketplace (the `publish` job in `.github/workflows/ci.yml`), as a
+   pre-release for an odd minor version.
 
 The extension is published as **platform-specific packages** (`win32-x64`, `darwin-arm64`, `linux-x64`, …) because PDF
 page rendering uses a native module, `@napi-rs/canvas`. Each package carries only its platform's binary, and VS Code

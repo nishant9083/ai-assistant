@@ -25,8 +25,9 @@ import {
 } from './config';
 import { McpTrustStore } from './trust';
 import { McpCallResult, mcpToolResult } from './result';
+import { CODEPILOT_VERSION } from '../version';
 
-const CLIENT_INFO = { name: 'codepilot', version: '2.0.0' };
+const CLIENT_INFO = { name: 'codepilot', version: CODEPILOT_VERSION };
 const CONNECT_TIMEOUT_MS = 30_000;
 const MAX_LOG = 200;
 
