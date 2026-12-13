@@ -926,7 +926,7 @@
     "@typescript-eslint/parser": "^8.25.0",
     "@vitejs/plugin-react": "^4.7.0",
     "@vscode/codicons": "^0.0.46-24",
-    "@vscode/test-cli": "^0.0.10",
+    "@vscode/test-cli": "^0.0.16",
     "@vscode/test-electron": "^2.4.1",
     "@vscode/vsce": "^3.9.2",
     "dompurify": "^3.5.0",
