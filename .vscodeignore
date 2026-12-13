@@ -43,3 +43,7 @@ AGENTS.md
 resources/image.png
 resources/bot.png
 resources/bot128_white.png
+
+# Python bytecode
+**/__pycache__/**
+**/*.pyc

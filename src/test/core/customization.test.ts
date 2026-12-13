@@ -311,14 +311,16 @@ suite('customization: built-in skill scripts', function () {
   const skills = path.resolve(__dirname, '../../../resources/builtin/skills');
   const script = (skill: string, file: string) => path.join(skills, skill, 'scripts', file);
   const python = ['python3', 'python'].find(p => spawnSync(p, ['--version']).status === 0);
+  // no __pycache__ folders next to the shipped scripts
+  const env = { ...process.env, PYTHONDONTWRITEBYTECODE: '1' };
   const run = (args: string[]) => {
-    const r = spawnSync(python!, args, { encoding: 'utf8' });
+    const r = spawnSync(python!, args, { encoding: 'utf8', env });
     // Python writes \r\n to a Windows console pipe
     return { code: r.status, out: r.stdout.replace(/\r\n/g, '\n'), err: r.stderr };
   };
   /** run Python code that writes test fixtures */
   const py = (code: string, ...args: string[]) => {
-    const r = spawnSync(python!, ['-c', code, ...args], { encoding: 'utf8' });
+    const r = spawnSync(python!, ['-c', code, ...args], { encoding: 'utf8', env });
     assert.strictEqual(r.status, 0, r.stderr);
   };
 
@@ -341,7 +343,14 @@ suite('customization: built-in skill scripts', function () {
       ['office-documents', 'office.py'],
       ['database', 'sqlite.py'],
     ]) {
-      const r = run(['-m', 'py_compile', script(skill, file)]);
+      // compiled into a temporary file: py_compile ignores PYTHONDONTWRITEBYTECODE
+      const out = path.join(tmp('cp-pyc-'), `${file}c`);
+      const r = run([
+        '-c',
+        'import py_compile, sys; py_compile.compile(sys.argv[1], cfile=sys.argv[2], doraise=True)',
+        script(skill, file),
+        out,
+      ]);
       assert.strictEqual(r.code, 0, `${file}: ${r.err}`);
     }
   });

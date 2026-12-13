@@ -187,6 +187,14 @@ const WORKSPACE_PREFIX = /^(?:\$\{?CODEPILOT_WORKSPACE\}?|%CODEPILOT_WORKSPACE%|
 /** the home folder: "~", "$HOME", "${HOME}", "%USERPROFILE%", "$env:USERPROFILE", "$env:HOME" */
 const HOME_PREFIX = /^(?:~|\$\{?HOME\}?|%USERPROFILE%|\$env:(?:USERPROFILE|HOME))(?=[\\/]|$)/i;
 
+/**
+ * The rest of a path after one of the prefixes above, with "/" separators. "%USERPROFILE%\x" and "$env:…\x" are
+ * Windows spellings whose backslashes are separators, also when the agent runs on macOS or Linux.
+ */
+function afterPrefix(input: string, prefix: RegExp): string {
+  return input.replace(prefix, '').replace(/\\/g, '/');
+}
+
 export interface ToolPath {
   abs: string;
   /** the path is in the agent's scratch folder, not the workspace */
@@ -211,18 +219,18 @@ export function resolveToolPath(
   let fromHome = false;
   if (HOME_PREFIX.test(input)) {
     // never a folder named "~" in the workspace: models mean their home folder
-    input = (userDir ? path.dirname(userDir) : os.homedir()) + input.replace(HOME_PREFIX, '');
+    input = (userDir ? path.dirname(userDir) : os.homedir()) + afterPrefix(input, HOME_PREFIX);
     fromHome = true;
   }
   if (WORKSPACE_PREFIX.test(input)) {
     // a model that saw the variable in a command may use it in a path too: it is the workspace root
-    input = '.' + input.replace(WORKSPACE_PREFIX, '');
+    input = '.' + afterPrefix(input, WORKSPACE_PREFIX);
   }
   if (SCRATCH_PREFIX.test(input)) {
     if (!scratchDir) {
       throw new PathError('There is no scratch folder here. Use a path relative to the workspace root.');
     }
-    const abs = path.resolve(scratchDir, '.' + input.replace(SCRATCH_PREFIX, ''));
+    const abs = path.resolve(scratchDir, '.' + afterPrefix(input, SCRATCH_PREFIX));
     if (!isInside(scratchDir, abs)) {
       throw new PathError(`Path "${input}" leaves the scratch folder.`);
     }

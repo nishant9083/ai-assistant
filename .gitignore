@@ -6,3 +6,7 @@ node_modules
 
 # internal planning notes (not tracked)
 docs/development/upgrade-plan.md
+
+# Python bytecode (from running the built-in skills' scripts)
+__pycache__/
+*.pyc
