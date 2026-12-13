@@ -60,7 +60,7 @@ src/
     context/       compaction, project rules, prompt commands, session utilities
     mcp/           MCP client: config discovery, trust, tool/prompt bridging
     sessions/ checkpoints/ config/ protocol/ util/
-  host/vscode/     VS Code integration: controller, webview provider, @codepilot participant,
+  host/vscode/     VS Code integration: controller, webview provider,
                    inline completions, code actions, status bar, settings
   extension.ts     activation and commands
   test/            unit tests (test/core) and integration tests
@@ -73,7 +73,7 @@ Key ideas:
 - **`src/core` knows nothing about VS Code.** Everything it needs from the editor goes through the `Host` interface
   (`core/host.ts`). This keeps the door open for a command-line version that reuses the same engine.
 - **The agent emits events** (`core/agent/events.ts`): text, tool calls, approvals, questions, file changes. The webview
-  and the `@codepilot` participant are just renderers of that stream.
+  is just a renderer of that stream.
 - **Tools declare their risk** (`none`, `read`, `write`, `execute`, `network`); the `PermissionService` decides whether a
   call runs, asks or is blocked. Tools never ask for permission themselves.
 

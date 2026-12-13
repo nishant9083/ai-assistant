@@ -1,6 +1,6 @@
 /**
  * Connects requests from the agent (approvals, questions) with whichever UI answers them
- * (webview card, native chat, CLI prompt). A request is settled by `resolve`, or with the
+ * (webview card, CLI prompt). A request is settled by `resolve`, or with the
  * cancel value when the turn's signal aborts.
  */
 export class RequestBroker<Req extends { id: string; sessionId: string }, Res> {

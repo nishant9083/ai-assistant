@@ -33,7 +33,6 @@ suite('Extension Test Suite', () => {
       'ai-assistant.exportChat',
       'ai-assistant.fixCode',
       'ai-assistant.setApiKey',
-      'ai-assistant.resolveApproval',
       'ai-assistant.index.downloadModel',
       'ai-assistant.index.confirm',
       'ai-assistant.index.retry',

@@ -4,7 +4,7 @@ import type { ApprovalAction, ApprovalRequest, CheckpointInfo } from '../protoco
 import type { QuestionRequest } from '../protocol/questions';
 
 /**
- * Events emitted while running a turn. UIs (webview, VS Code chat participant, CLI)
+ * Events emitted while running a turn. UIs (webview, CLI)
  * are renderers of this stream.
  */
 export type AgentEvent =

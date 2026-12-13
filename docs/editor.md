@@ -4,22 +4,8 @@ title: Editor integration
 
 # Editor integration
 
-## `@codepilot` in VS Code's chat
-
-If you use VS Code's built-in Chat view, mention **@codepilot** to use CodePilot there with the same agent, models,
-tools and permissions:
-
-```text
-@codepilot /agent add a health-check endpoint and a test for it
-```
-
-| Command                                           | Mode / action                                     |
-| ------------------------------------------------- | ------------------------------------------------- |
-| `/ask`, `/plan`, `/agent`                         | Run the message in that mode                      |
-| `/explain`, `/fix`, `/doc`, `/refactor`, `/tests` | The same prompt commands as in the CodePilot view |
-
-Approvals appear as buttons in the response, questions from the agent as a picker at the top of the window, and file
-changes as diffs with an **Undo these changes** button. The chat history comes from VS Code's chat.
+CodePilot works in its own chat view (the bot icon in the activity bar) and from the editor. It doesn't add a
+participant to VS Code's built-in Chat view: VS Code has deprecated chat participants.
 
 ## Inline completions
 

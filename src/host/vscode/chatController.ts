@@ -25,10 +25,9 @@ import { BackgroundJobs } from '../../core/tools/jobs';
 import { showJobs } from './jobsUi';
 import { ApprovalBroker } from '../../core/permissions/approvalBroker';
 import { QuestionBroker } from '../../core/agent/questionBroker';
-import type { QuestionResponse } from '../../core/protocol/questions';
 import { createModelClassifier } from '../../core/permissions/modelClassifier';
 import { PermissionService } from '../../core/permissions/permissionService';
-import type { ApprovalDecision, PermissionMode } from '../../core/protocol/permissions';
+import type { PermissionMode } from '../../core/protocol/permissions';
 import { registerBuiltinTools } from '../../core/tools/builtin';
 import { createWorkspaceFs } from '../../core/tools/workspaceFs';
 import { ToolRegistry } from '../../core/tools/registry';
@@ -400,28 +399,6 @@ export class ChatController implements vscode.Disposable {
   /** the model server in use */
   get llm(): LLMProvider {
     return this.provider;
-  }
-
-  get vscodeHost(): VsCodeHost {
-    return this.host;
-  }
-
-  get defaultMode(): ChatMode {
-    return this.config.get().agent.defaultMode;
-  }
-
-  /** Restore a checkpoint taken outside the sidebar (e.g. native chat). */
-  async restoreCheckpoint(sessionId: string, turnId: string): Promise<void> {
-    const ok = await vscode.window.showWarningMessage('Revert the files changed in this response?', { modal: true }, 'Revert');
-    if (ok !== 'Revert') {
-      return;
-    }
-    try {
-      const files = await this.checkpoints.restore(sessionId, turnId, createWorkspaceFs(this.host));
-      void vscode.window.showInformationMessage(`CodePilot: reverted ${files.length} file(s).`);
-    } catch (err) {
-      void vscode.window.showErrorMessage(`CodePilot: could not revert: ${(err as Error).message}`);
-    }
   }
 
   getProvider(): LLMProvider {
@@ -1151,14 +1128,6 @@ export class ChatController implements vscode.Disposable {
   async setPermissionMode(mode: PermissionMode): Promise<void> {
     await this.config.update('permissions.mode', mode);
     this.broadcastState({ permissionMode: mode });
-  }
-
-  resolveQuestion(id: string, response: QuestionResponse): void {
-    this.questions.resolve(id, response);
-  }
-
-  resolveApproval(id: string, decision: ApprovalDecision): void {
-    this.approvals.resolve(id, decision);
   }
 
   /** "Always allow": add rules to workspace settings (or user settings without a workspace). */

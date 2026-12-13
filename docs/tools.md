@@ -211,8 +211,7 @@ Turn both off with `ai-assistant.web.enabled: false`.
 
 When a decision is genuinely yours — an ambiguous requirement, a trade-off between approaches, a risky step — the agent
 can ask. Each question has one or two suggested answers and an _Other_ field for your own. Your answers go straight back
-to the agent. **Skip** tells it to continue with sensible defaults. In `@codepilot` chat the questions appear as a
-picker at the top of the window.
+to the agent. **Skip** tells it to continue with sensible defaults.
 
 ## MCP tools
 

@@ -109,8 +109,7 @@ Text after a command is passed along: `/tests focus on edge cases`.
 ## Undo
 
 Every turn that changes files creates a checkpoint. The bar under the turn lists the changed files; **Undo** restores
-them to how they were before that turn (new files are deleted). In `@codepilot` chat, use the **Undo these changes**
-button.
+them to how they were before that turn (new files are deleted).
 
 ## History and context
 

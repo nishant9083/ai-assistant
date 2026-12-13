@@ -41,7 +41,7 @@ own**. No account, no telemetry.
 - **Fits your project.** Follows `AGENTS.md` (and `CLAUDE.md`, `.cursorrules`, Copilot instructions). Add your own
   skills, agents and slash commands, for one project or all of them in `~/.codepilot`, or reuse the ones written for
   Claude Code, Copilot and Codex. `/init`, `/create-skill` and `/create-agent` have the agent write them for you.
-- **Everywhere in the editor.** A chat view with history, `@codepilot` in VS Code's chat, inline completions, and
+- **Everywhere in the editor.** A chat view with history, inline completions, and
   _Explain / Fix / Document / Refactor / Write tests_ from the editor menu.
 
 ## Quick start
@@ -80,7 +80,7 @@ agents. For inline completions, a small coder model such as `qwen2.5-coder:1.5b`
 | [Permissions](docs/permissions.md)               | Manual / Auto / Custom, rules, protected files          |
 | [Customizing](docs/customization.md)             | `AGENTS.md`, skills, agents, prompt commands            |
 | [MCP servers](docs/mcp.md)                       | Configuration formats, variables, trust                 |
-| [Editor integration](docs/editor.md)             | `@codepilot`, inline completions, code actions          |
+| [Editor integration](docs/editor.md)             | Inline completions, code actions                        |
 | [Settings reference](docs/settings.md)           | Every setting and command                               |
 | [Troubleshooting & FAQ](docs/troubleshooting.md) | Connection problems, performance, privacy               |
 
