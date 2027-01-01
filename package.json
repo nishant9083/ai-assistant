@@ -946,7 +946,7 @@
     "webpack-cli": "^6.0.1"
   },
   "dependencies": {
-    "@modelcontextprotocol/sdk": "^1.32.2",
+    "@modelcontextprotocol/sdk": "^1.32.3",
     "@mozilla/readability": "^0.6.0",
     "@napi-rs/canvas": "^1.2.1",
     "@vscode/tree-sitter-wasm": "^0.3.1",
